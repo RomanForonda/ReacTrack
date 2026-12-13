@@ -1,7 +1,7 @@
 # ⚗️ ReacTrack
 
 A simple, mobile-friendly electronic lab notebook for organic chemistry.
-Available in **English and Spanish** (⚙️ Settings, top right).
+Available in **English and Spanish** (⚙️ Settings, at the bottom of the side bar).
 
 Live version: https://romanforonda.github.io/ReacTrack/
 
@@ -21,7 +21,7 @@ Live version: https://romanforonda.github.io/ReacTrack/
 ## What it does
 
 - **Notebooks**, one per project, each with its own code prefix (e.g. `LIG-001`).
-  Filter the list by **status** or **tag**, and sort it by date or code.
+  Filter the list by **status** or **tag**, and sort it by date or code..
 - **Reactions** with general data, **tags**, a **reaction scheme** drawn from SMILES,
   conditions, procedure, purification and notes.
 - **Reagents and solvents table**: one row per compound with MW, mass, mmol, eq,
@@ -59,6 +59,8 @@ Live version: https://romanforonda.github.io/ReacTrack/
   works offline (PWA); timers; insert time; print / PDF, SI and vial labels with QR;
   synthetic route; tags and filters; dark mode; structure editor (JSME);
   substructure search (RDKit); sync between devices (Supabase).
+- **v0.10** – New look: side bar with notebooks and recent reactions (slides in
+  with ☰ on the phone), clean white design with blue accents, rounded buttons.
 
 ## Cloud sync (one-time setup)
 
@@ -104,6 +106,7 @@ change wins. Files are downloaded to a device the first time they are opened the
 | `sync.js`        | **Account and sync** between devices (Supabase)              |
 | `config.js`      | Address and public key of your Supabase project              |
 | `theme.js`       | **Light / dark** mode                                        |
+| `sidebar.js`     | The **side bar**: menu, notebooks, recent reactions, account  |
 | `backup.js`      | The **full backup** (export/import)                          |
 | `structures.js`  | **Drawing of molecules and schemes**, formula and MW from SMILES |
 | `pubchem.js`     | The **connection to PubChem**                                |

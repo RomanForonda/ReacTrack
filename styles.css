@@ -1,25 +1,32 @@
 /* =============================================================
    ReacTrack · styles.css
    LOOK of the page: colours, sizes, margins.
-   "Mobile first" design: made for the phone first and,
-   at the end of the file, adjustments for big screens.
+   Clean style: white background, a side bar on the left, soft grey
+   lines, rounded buttons and blue for what matters.
+   "Mobile first": made for the phone first and, further down,
+   adjustments for big screens (@media (min-width: …)).
    ============================================================= */
 
 /* --- Reusable colours and sizes ---
    Change a value here and it changes in the whole application. */
 :root {
-  --color-primary: #2563eb;
+  --color-primary: #2563eb;     /* main blue: buttons, links, active items */
+  --color-primary-soft: #eaf1ff; /* very light blue: selected item backgrounds */
   --color-danger: #dc2626;
-  --color-background: #f4f6f8;
-  --color-card: #ffffff;
-  --color-text: #1f2937;
-  --color-muted: #6b7280;
-  --color-border: #d1d5db;
-  --color-field: #ffffff;      /* background of buttons and text fields */
+  --color-background: #ffffff;  /* page */
+  --color-sidebar: #f5f8fc;     /* side bar (a touch of blue) */
+  --color-card: #ffffff;        /* cards and form blocks */
+  --color-hover: #f1f5f9;       /* background when the pointer is over something */
+  --color-text: #0f172a;
+  --color-muted: #64748b;
+  --color-border: #e5e7eb;
+  --color-field: #ffffff;       /* background of buttons and text fields */
   --color-soft-danger: #fef2f2; /* background of the hazard summary */
   --color-soft-ok: #ecfdf5;     /* background of the closed-reaction banner */
-  --radius: 10px;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --radius: 14px;
+  --sidebar-width: 268px;
+  --top-bar-height: 3.5rem;
+  --shadow: none;
   color-scheme: light;
 }
 
@@ -28,25 +35,26 @@
    background, like paper, so they look the same as in a publication. */
 [data-theme="dark"] {
   --color-primary: #60a5fa;
+  --color-primary-soft: rgba(96, 165, 250, 0.16);
   --color-danger: #f87171;
-  --color-background: #0f172a;
-  --color-card: #1e293b;
-  --color-text: #e5e7eb;
-  --color-muted: #9ca3af;
-  --color-border: #374151;
-  --color-field: #111827;
+  --color-background: #1b1d22;
+  --color-sidebar: #141619;
+  --color-card: #22252b;
+  --color-hover: #2a2e35;
+  --color-text: #ececec;
+  --color-muted: #a1a1aa;
+  --color-border: #33373e;
+  --color-field: #22252b;
   --color-soft-danger: #3b1d1d;
   --color-soft-ok: #12312a;
-  --shadow: none;
   color-scheme: dark; /* scroll bars, date pickers… also dark */
 }
 
-[data-theme="dark"] .top-bar,
 [data-theme="dark"] .btn-primary,
 [data-theme="dark"] .counter:not(:empty),
 [data-theme="dark"] .badge-current {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
+  background: #2563eb;
+  border-color: #2563eb;
   color: white;
 }
 
@@ -62,7 +70,7 @@
 [data-theme="dark"] .label-structure {
   background: white;
   color: #1f2937;
-  border-radius: 8px;
+  border-radius: 10px;
   --color-text: #1f2937;
   --color-muted: #6b7280;
 }
@@ -79,54 +87,25 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--color-background);
   color: var(--color-text);
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* --- Top bar --- */
-.top-bar {
-  background: var(--color-primary);
-  color: white;
-  padding: 0.75rem 1rem;
-  position: sticky; /* stays at the top when scrolling */
-  top: 0;
-  z-index: 10;
-  display: flex; /* logo and title on the same line */
-  align-items: center;
-  gap: 0.6rem;
+/* Thin, discreet scroll bars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
 }
 
-.logo {
-  height: 2rem;
-  width: auto;
-}
-
-.top-bar h1 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-/* Round buttons on the right of the top bar: sync (cloud) and settings (gear) */
-.top-button {
-  width: 40px;
-  min-height: 40px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.15);
-  color: white;
-}
-
-#btn-sync {
-  margin-left: auto; /* pushes both buttons to the right */
-  position: relative;
-}
-
-.top-button svg {
-  width: 22px;
-  height: 22px;
+/* Common look of the line icons (all the <svg> buttons) */
+.icon-button svg,
+.sidebar svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -134,19 +113,271 @@ body {
   stroke-linejoin: round;
 }
 
+/* Square button with only an icon (☰, cloud, new…) */
+.icon-button {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.icon-button:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.logo {
+  height: 1.75rem;
+  width: auto;
+}
+
+
+/* =============================================================
+   SIDE BAR (sidebar.js)
+   ============================================================= */
+.sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  width: min(85vw, var(--sidebar-width));
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.6rem 0.6rem calc(0.6rem + env(safe-area-inset-bottom));
+  background: var(--color-sidebar);
+  border-right: 1px solid var(--color-border);
+  /* Phone: outside the screen until ☰ is pressed */
+  transform: translateX(-100%);
+  transition: transform 0.25s ease;
+}
+
+.menu-open .sidebar {
+  transform: none;
+}
+
+/* Dark layer behind the open side bar (phone only) */
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+.menu-open .sidebar-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.4rem 0.6rem;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--color-primary);
+}
+
+.sidebar-close {
+  margin-left: auto;
+}
+
+/* Every row of the side bar: icon + text, no border, grey when pointed at */
+.sidebar-new,
+.main-menu button,
+.sidebar-item,
+.sidebar-account {
+  width: 100%;
+  min-height: 40px;
+  justify-content: flex-start;
+  gap: 0.65rem;
+  padding: 0.45rem 0.6rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.93rem;
+  text-align: left;
+}
+
+.sidebar-new:hover,
+.main-menu button:hover,
+.sidebar-item:hover,
+.sidebar-account:hover {
+  background: var(--color-hover);
+}
+
+/* "New reaction": the most visible row */
+.sidebar-new {
+  font-weight: 600;
+  color: var(--color-primary);
+  border: 1px solid var(--color-border);
+  background: var(--color-background);
+  margin-bottom: 0.4rem;
+}
+
+.main-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.main-menu button.active,
+.sidebar-item.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+/* Notebooks and recent reactions: this part scrolls if it is long */
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-top: 0.5rem;
+}
+
+.sidebar-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.6rem 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.sidebar-label .icon-button {
+  width: 28px;
+  min-height: 28px;
+}
+
+.sidebar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sidebar-item {
+  min-height: 36px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.9rem;
+}
+
+.sidebar-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis; /* long names → "…" */
+  white-space: nowrap;
+}
+
+.sidebar-item-detail {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.sidebar-empty {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* Account at the bottom: letter in a circle + name */
+.sidebar-account {
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0 0 10px 10px;
+  padding-top: 0.7rem;
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: white;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.account-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.account-text strong {
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-text small {
+  font-size: 0.75rem;
+}
+
+
+/* =============================================================
+   TOP BAR AND PAGE
+   ============================================================= */
+.top-bar {
+  position: sticky; /* stays at the top when scrolling */
+  top: 0;
+  z-index: 10;
+  height: var(--top-bar-height);
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.5rem;
+  padding-top: env(safe-area-inset-top);
+  background: color-mix(in srgb, var(--color-background) 88%, transparent);
+  backdrop-filter: blur(8px); /* what scrolls below looks blurred */
+}
+
+.top-title {
+  flex: 1;
+  min-width: 0;
+  padding-left: 0.25rem;
+  font-weight: 600;
+  font-size: 1.05rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#btn-sync {
+  position: relative;
+}
+
 /* Sync states: no account = faded; syncing = pulsing; ok = green dot; error = red dot */
-#btn-sync[data-state="off"] { opacity: 0.6; }
+#btn-sync[data-state="off"] { opacity: 0.55; }
 #btn-sync[data-state="syncing"] svg { animation: pulse 1s ease-in-out infinite alternate; }
 #btn-sync[data-state="ok"]::after,
 #btn-sync[data-state="error"]::after {
   content: "";
   position: absolute;
-  right: 5px;
-  bottom: 5px;
+  right: 7px;
+  bottom: 8px;
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  border: 2px solid var(--color-primary);
+  border: 2px solid var(--color-background);
   background: #22c55e;
 }
 #btn-sync[data-state="error"]::after { background: #ef4444; }
@@ -156,33 +387,49 @@ body {
   to { opacity: 0.3; }
 }
 
+/* The content, centred in a comfortable reading width */
 main {
-  max-width: 900px;
+  max-width: 860px;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 0.5rem 1rem 2rem;
 }
 
-/* --- Buttons --- */
+
+/* =============================================================
+   BUTTONS AND FIELDS
+   ============================================================= */
 button,
 .btn {
   font: inherit;
-  font-size: 1rem;
-  padding: 0.6rem 1rem;
+  font-size: 0.95rem;
+  padding: 0.55rem 1.1rem;
   min-height: 44px; /* comfortable size to tap with a finger */
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.35rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: 999px; /* rounded "pill" buttons */
   background: var(--color-field);
   color: var(--color-text);
   cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+button:hover,
+.btn:hover {
+  background: var(--color-hover);
 }
 
 .btn-primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: white;
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  background: #1d4ed8;
 }
 
 .btn-danger {
@@ -190,18 +437,27 @@ button,
   border-color: var(--color-danger);
 }
 
-/* --- Text fields --- */
 input,
 select,
 textarea {
   font: inherit;
   font-size: 16px; /* below 16px the iPhone zooms in while typing */
   width: 100%;
-  padding: 0.55rem 0.7rem;
+  padding: 0.6rem 0.8rem;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--color-field);
   color: var(--color-text);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+/* Field being typed in: blue outline */
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
 }
 
 textarea {
@@ -210,24 +466,25 @@ textarea {
 
 label {
   display: block;
-  margin-bottom: 0.75rem;
-  font-size: 0.9rem;
+  margin-bottom: 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 500;
   color: var(--color-muted);
 }
 
 label input,
-label select {
-  margin-top: 0.25rem;
+label select,
+label textarea {
+  margin-top: 0.3rem;
 }
 
 /* --- Form blocks (each <fieldset> is a "card") --- */
 fieldset {
-  border: none;
+  border: 1px solid var(--color-border);
   background: var(--color-card);
-  border-radius: var(--radius);
-  padding: 1rem;
+  border-radius: 18px;
+  padding: 1.1rem 1.1rem 0.6rem;
   margin: 0 0 1rem;
-  box-shadow: var(--shadow);
   min-width: 0; /* without this, a wide table stretches the card off the phone screen */
 }
 
@@ -235,8 +492,9 @@ legend {
   float: left; /* trick so the title stays inside the card */
   width: 100%;
   padding: 0;
-  margin-bottom: 0.75rem;
-  font-weight: 600;
+  margin-bottom: 0.85rem;
+  font-weight: 650;
+  font-size: 1rem;
 }
 
 legend + * {
@@ -286,15 +544,16 @@ h3 {
 
 .card {
   background: var(--color-card);
-  border-radius: var(--radius);
-  padding: 0.75rem 1rem;
-  margin-bottom: 0.5rem;
-  box-shadow: var(--shadow);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 0.6rem;
   cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
 }
 
 .card:hover {
-  outline: 2px solid var(--color-primary);
+  border-color: var(--color-primary);
 }
 
 .card-header {
@@ -348,70 +607,23 @@ h3 {
 
 .filters {
   display: flex;
+  flex-wrap: wrap; /* on the phone, what does not fit goes to the next line */
   gap: 0.5rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 
-/* --- Main menu ---
-   Phone: bar fixed at the bottom. Big screens: below the blue bar
-   (see the end of the file). */
-.main-menu {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 10;
-  display: flex;
-  background: var(--color-card);
-  border-top: 1px solid var(--color-border);
-  padding-bottom: env(safe-area-inset-bottom); /* space for the iPhone home bar */
-}
-
-.main-menu button {
-  flex: 1; /* three buttons of the same width */
-  flex-direction: column; /* icon above the text */
-  gap: 0.1rem;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  font-size: 0.75rem;
-  line-height: 1.2;
-  text-align: center; /* long labels ("All notebooks") can take two lines */
-  color: var(--color-muted);
-  padding: 0.4rem 0.2rem;
-}
-
-.main-menu svg {
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentColor; /* the icon lines take the colour of the text */
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.main-menu button.active {
-  color: var(--color-primary);
-  font-weight: 600;
-}
-
-/* Space at the end of the page so the menu does not cover the content */
-body {
-  padding-bottom: 4.5rem;
-}
-
-/* --- Window to create/edit a notebook --- */
+/* --- Windows (dialogs) --- */
 dialog {
-  width: min(92vw, 440px);
-  border: none;
-  border-radius: var(--radius);
-  padding: 1.25rem;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  width: min(92vw, 460px);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: 1.4rem;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
 }
 
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.4); /* darkens what is behind */
+  background: rgba(15, 23, 42, 0.45); /* darkens what is behind */
+  backdrop-filter: blur(2px);
 }
 
 dialog h2 {
@@ -747,28 +959,36 @@ fieldset:disabled #btn-add-component {
 }
 
 /* --- Editor tabs (Experiment / Papers / Photos) --- */
+/* A grey "pill" with the tabs inside; the active one is white */
 .tabs {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.2rem;
   margin-bottom: 1rem;
-  border-bottom: 2px solid var(--color-border);
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--color-hover);
 }
 
 .tab {
-  flex: 1; /* the three tabs have the same width */
+  flex: 1; /* the tabs have the same width */
+  min-height: 38px;
   border: none;
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--color-muted);
-  margin-bottom: -2px; /* sits on top of the line below */
-  border-bottom: 2px solid transparent;
+  font-size: 0.9rem;
+}
+
+.tab:hover {
+  background: transparent;
+  color: var(--color-text);
 }
 
 .tab.active {
   color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
   font-weight: 600;
-  background: var(--color-card);
+  background: var(--color-background);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
 }
 
 /* Small number with the amount of papers/photos (empty = not shown) */
@@ -979,13 +1199,14 @@ label.mini input {
   font-size: 0.75rem;
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
-  background: var(--color-background);
+  background: var(--color-hover);
   border: 1px solid var(--color-border);
   color: var(--color-muted);
 }
 
 .filters select {
-  min-width: 0; /* three selectors share the width on the phone */
+  flex: 1 1 9.5rem; /* at least ~150 px each; they share the rest */
+  min-width: 0;
 }
 
 /* --- Timers --- */
@@ -1121,7 +1342,7 @@ dialog {
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius);
   background: var(--color-card);
-  box-shadow: var(--shadow);
+  border: 1px solid var(--color-border);
 }
 
 .substructure summary {
@@ -1283,51 +1504,63 @@ dialog {
   }
 }
 
-/* Four tabs must fit on a phone: smaller text, less padding */
+/* Phone: the four tabs may slide sideways if they do not fit */
 @media (max-width: 699px) {
+  .tabs {
+    overflow-x: auto;
+    scrollbar-width: none; /* slides with the finger, without a visible bar */
+  }
+
   .tab {
-    padding: 0.5rem 0.2rem;
-    font-size: 0.85rem;
+    flex: 1 0 auto; /* as wide as their text, never squashed */
+    padding: 0.4rem 0.75rem;
+    font-size: 0.82rem;
   }
 }
 
-/* --- Big screens (tablet / computer) --- */
+/* --- Tablet and computer: two columns in the form --- */
 @media (min-width: 700px) {
   .grid {
     display: grid;
     grid-template-columns: 1fr 1fr; /* two columns */
     column-gap: 1rem;
   }
+}
 
-  /* The menu moves from the bottom to the top, just below the blue bar */
-  .main-menu {
-    position: sticky;
-    top: 3.5rem; /* height of the blue bar */
-    bottom: auto;
-    justify-content: center;
-    border-top: none;
-    border-bottom: 1px solid var(--color-border);
+/* --- Computer: the side bar is always visible --- */
+@media (min-width: 900px) {
+  .sidebar {
+    width: var(--sidebar-width);
+    transform: none;
+    transition: transform 0.25s ease;
   }
 
-  .main-menu button {
-    flex: 0 0 auto; /* as wide as its text */
-    padding: 0.4rem 1.25rem;
-    flex-direction: row; /* icon next to the text */
-    gap: 0.4rem;
-    font-size: 0.95rem;
-    border-bottom: 2px solid transparent;
+  .sidebar-close,
+  .sidebar-backdrop,
+  .top-new {
+    display: none; /* not needed: the bar does not cover the page */
   }
 
-  .main-menu button.active {
-    border-bottom-color: var(--color-primary);
+  /* The page starts to the right of the bar */
+  .content {
+    margin-left: var(--sidebar-width);
+    transition: margin-left 0.25s ease;
   }
 
-  body {
-    padding-bottom: 1rem;
+  /* ☰ on a computer folds the bar away to have more room */
+  .sidebar-folded .sidebar {
+    transform: translateX(-100%);
   }
 
-  /* The menu already sits below the blue bar: the timers scroll with the page */
-  .timer-bar {
-    position: static;
+  .sidebar-folded .content {
+    margin-left: 0;
+  }
+
+  .sidebar-folded .top-new {
+    display: inline-flex;
+  }
+
+  main {
+    padding: 0.5rem 2rem 3rem;
   }
 }

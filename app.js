@@ -152,13 +152,12 @@ function showView(viewId) {
   for (const id of VIEWS) {
     document.getElementById(id).hidden = id !== viewId;
   }
-  // The menu is hidden in the editor (that is what "← Back" is for)
-  mainMenu.hidden = viewId === 'view-editor';
   for (const button of mainMenu.querySelectorAll('button')) {
     button.classList.toggle('active', button.dataset.view === viewId);
   }
 
   paintView(viewId); // after showing it: the schemes need to be visible
+  paintSidebar();    // (sidebar.js)
   window.scrollTo(0, 0);
 }
 
@@ -171,7 +170,7 @@ function paintView(viewId) {
 
 mainMenu.addEventListener('click', (event) => {
   const button = event.target.closest('button');
-  if (button) showView(button.dataset.view);
+  if (button && canLeaveEditor()) showView(button.dataset.view); // canLeaveEditor: sidebar.js
 });
 
 // After changing the language (i18n.js): redraw the texts written by
@@ -179,6 +178,7 @@ mainMenu.addEventListener('click', (event) => {
 function refreshTexts() {
   paintTimers();    // (timers.js)
   paintSyncPanel(); // (sync.js)
+  paintSidebar();   // (sidebar.js)
   if (activeView === 'view-editor') {
     repaintComponentTexts(); // (components.js)
     applyReadOnly();
@@ -679,7 +679,10 @@ async function paintAttachments() {
 // 11. EVENTS: what happens when buttons are pressed or text is typed
 // -------------------------------------------------------------
 
-document.getElementById('btn-new-reaction').addEventListener('click', () => {
+// There are several "New reaction" buttons (side bar, top bar, notebook):
+// all of them have the class "new-reaction".
+document.querySelectorAll('.new-reaction').forEach(button => button.addEventListener('click', () => {
+  if (!canLeaveEditor()) return;
   openEditor({
     id: newId(),
     notebookId: currentNotebookId,
@@ -690,7 +693,7 @@ document.getElementById('btn-new-reaction').addEventListener('click', () => {
     attachments: [],
     created: new Date().toISOString(),
   });
-});
+}));
 
 // A single "listener" for the clicks inside the form:
 // ✕ buttons (table and attachments) and tabs.

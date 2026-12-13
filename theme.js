@@ -17,7 +17,7 @@ function applyTheme() {
   const dark = theme === 'dark' || (theme === 'auto' && darkQuery.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   // Colour of the phone's status bar
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#111827' : '#2563eb';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#1b1d22' : '#ffffff';
 }
 
 const themeSelect = document.getElementById('theme-select');

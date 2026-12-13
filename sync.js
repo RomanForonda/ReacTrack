@@ -239,6 +239,7 @@ async function pushFiles() {
 // so what is being typed is not lost)
 function repaintAfterSync() {
   if (activeView !== 'view-editor') paintView(activeView);
+  paintSidebar(); // (sidebar.js)
 }
 
 
@@ -269,6 +270,7 @@ function syncPanelButton(textKey, action, className = '') {
 }
 
 function paintSyncPanel() {
+  paintAccount(); // name in the side bar (sidebar.js)
   syncPanel.innerHTML = '';
 
   if (!syncClient) { // config.js not filled in

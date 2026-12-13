@@ -186,6 +186,7 @@ notebookForm.addEventListener('submit', () => {
   }
   saveNotebooks();
   paintNotebooks();
+  paintSidebar(); // (sidebar.js)
 });
 
 document.getElementById('btn-cancel-notebook').addEventListener('click', () => {
@@ -200,4 +201,5 @@ document.getElementById('btn-delete-notebook').addEventListener('click', () => {
   prepareNotebooks(); // in case it was the current one or the last one
   notebookDialog.close();
   paintNotebooks();
+  paintSidebar(); // (sidebar.js)
 });
