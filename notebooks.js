@@ -13,6 +13,7 @@ let editingNotebook = null; // the one open in the edit window
 
 function saveNotebooks() {
   saveList(NOTEBOOKS_KEY, notebooks);
+  scheduleSync(); // (sync.js)
 }
 
 function currentNotebook() {
@@ -54,6 +55,7 @@ function prepareNotebooks() {
   for (const exp of experiments) {
     if (!findNotebook(exp.notebookId)) {
       exp.notebookId = currentNotebookId;
+      exp.modified = new Date().toISOString();
       changed++;
     }
   }
@@ -173,6 +175,7 @@ notebookForm.addEventListener('submit', () => {
     // Prefix in capitals and without spaces: "lig " → "LIG"
     prefix: notebookForm.elements.prefix.value.trim().toUpperCase().replace(/\s+/g, ''),
     description: notebookForm.elements.description.value.trim(),
+    modified: new Date().toISOString(), // date of the last change (for the synchronisation)
   };
   if (editingNotebook) {
     Object.assign(editingNotebook, data); // copies the new data on top
@@ -192,6 +195,7 @@ document.getElementById('btn-cancel-notebook').addEventListener('click', () => {
 document.getElementById('btn-delete-notebook').addEventListener('click', () => {
   if (!confirm(t('notebookDialog.confirmDelete', { name: editingNotebook.name }))) return;
   notebooks = notebooks.filter(n => n !== editingNotebook);
+  recordDeletion('notebook', editingNotebook.id); // also on the other devices (sync.js)
   saveNotebooks();
   prepareNotebooks(); // in case it was the current one or the last one
   notebookDialog.close();

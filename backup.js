@@ -39,7 +39,7 @@ async function exportBackup() {
     const files = {};
     for (const exp of experiments) {
       for (const attachment of exp.attachments ?? []) {
-        const file = await readFile(attachment.id);
+        const file = await readFileAnywhere(attachment); // also from the cloud (sync.js)
         if (file) files[attachment.id] = await fileToText(file);
       }
     }

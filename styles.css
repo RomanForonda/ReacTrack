@@ -15,9 +15,58 @@
   --color-text: #1f2937;
   --color-muted: #6b7280;
   --color-border: #d1d5db;
+  --color-field: #ffffff;      /* background of buttons and text fields */
+  --color-soft-danger: #fef2f2; /* background of the hazard summary */
+  --color-soft-ok: #ecfdf5;     /* background of the closed-reaction banner */
   --radius: 10px;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  color-scheme: light;
 }
+
+/* --- Dark mode (theme.js puts data-theme="dark" on <html>) ---
+   Only the colours change. The molecule drawings keep a white
+   background, like paper, so they look the same as in a publication. */
+[data-theme="dark"] {
+  --color-primary: #60a5fa;
+  --color-danger: #f87171;
+  --color-background: #0f172a;
+  --color-card: #1e293b;
+  --color-text: #e5e7eb;
+  --color-muted: #9ca3af;
+  --color-border: #374151;
+  --color-field: #111827;
+  --color-soft-danger: #3b1d1d;
+  --color-soft-ok: #12312a;
+  --shadow: none;
+  color-scheme: dark; /* scroll bars, date pickers… also dark */
+}
+
+[data-theme="dark"] .top-bar,
+[data-theme="dark"] .btn-primary,
+[data-theme="dark"] .counter:not(:empty),
+[data-theme="dark"] .badge-current {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: white;
+}
+
+[data-theme="dark"] .status-badge { background: #374151; }
+[data-theme="dark"] .status-badge[data-status="running"] { background: #78350f; color: #fde68a; }
+[data-theme="dark"] .status-badge[data-status="done"]    { background: #14532d; color: #bbf7d0; }
+[data-theme="dark"] .status-badge[data-status="failed"]  { background: #7f1d1d; color: #fecaca; }
+[data-theme="dark"] .c-yield { color: #4ade80; }
+
+/* The schemes are drawn black on white: a white "paper" box behind them */
+[data-theme="dark"] #scheme:not(:empty),
+[data-theme="dark"] .scheme.compact:not(:empty),
+[data-theme="dark"] .label-structure {
+  background: white;
+  color: #1f2937;
+  border-radius: 8px;
+  --color-text: #1f2937;
+  --color-muted: #6b7280;
+}
+[data-theme="dark"] .scheme.compact:not(:empty) { padding: 0.25rem 0.5rem; }
 
 /* Anything with "hidden" is always hidden, even if another rule says otherwise */
 [hidden] {
@@ -59,19 +108,52 @@ body {
   font-size: 1.25rem;
 }
 
-/* Language selector: on the right of the top bar, white on blue */
-.language-select {
-  width: auto;
-  margin-left: auto; /* pushes it to the right */
-  padding: 0.3rem 0.5rem;
-  font-size: 0.85rem;
-  color: white;
+/* Round buttons on the right of the top bar: sync (cloud) and settings (gear) */
+.top-button {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.5);
+  color: white;
 }
 
-.language-select option {
-  color: var(--color-text); /* the open list is white: dark text */
+#btn-sync {
+  margin-left: auto; /* pushes both buttons to the right */
+  position: relative;
+}
+
+.top-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Sync states: no account = faded; syncing = pulsing; ok = green dot; error = red dot */
+#btn-sync[data-state="off"] { opacity: 0.6; }
+#btn-sync[data-state="syncing"] svg { animation: pulse 1s ease-in-out infinite alternate; }
+#btn-sync[data-state="ok"]::after,
+#btn-sync[data-state="error"]::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--color-primary);
+  background: #22c55e;
+}
+#btn-sync[data-state="error"]::after { background: #ef4444; }
+
+@keyframes pulse {
+  from { opacity: 1; }
+  to { opacity: 0.3; }
 }
 
 main {
@@ -92,7 +174,7 @@ button,
   justify-content: center;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background: white;
+  background: var(--color-field);
   color: var(--color-text);
   cursor: pointer;
 }
@@ -118,7 +200,7 @@ textarea {
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  background: white;
+  background: var(--color-field);
   color: var(--color-text);
 }
 
@@ -500,7 +582,7 @@ td input {
 }
 
 .components-table {
-  min-width: 780px; /* on the phone it scrolls sideways */
+  min-width: 860px; /* on the phone it scrolls sideways */
 }
 
 /* Narrow numeric columns: more room for the name */
@@ -578,7 +660,7 @@ img.ghs {
   margin: 0.75rem 0 0;
   padding: 0.6rem 0.75rem;
   border-radius: var(--radius);
-  background: #fef2f2;
+  background: var(--color-soft-danger);
   font-size: 0.85rem;
 }
 
@@ -615,7 +697,7 @@ img.ghs {
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
   border-radius: var(--radius);
-  background: #ecfdf5;
+  background: var(--color-soft-ok);
   border: 1px solid #86efac;
 }
 
@@ -629,7 +711,7 @@ img.ghs {
 fieldset:disabled input,
 fieldset:disabled select,
 fieldset:disabled textarea {
-  background: #f9fafb;
+  background: var(--color-background);
   color: var(--color-text);
 }
 
@@ -765,7 +847,8 @@ fieldset:disabled #btn-add-component {
   position: absolute;
   top: 0.35rem;
   right: 0.35rem;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--color-field);
+  opacity: 0.9;
 }
 
 /* --- Characterization tab --- */
@@ -829,6 +912,377 @@ fieldset:disabled label.btn {
   color: var(--color-primary);
 }
 
+/* --- Small buttons (insert time, route, timers…) --- */
+.btn-small {
+  min-height: 36px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* --- Components table: SMILES with the "draw" button, purity/stoichiometry --- */
+.smiles-row {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  margin-top: 0.25rem;
+}
+
+.smiles-row .c-smiles {
+  margin-top: 0;
+}
+
+.c-draw {
+  min-height: 32px;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.9rem;
+}
+
+fieldset:disabled .c-draw {
+  display: none;
+}
+
+/* Purity and stoichiometry: only for products */
+.c-product {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  margin-top: 0.25rem;
+}
+
+.components-table tr[data-role="product"] .c-product {
+  display: flex;
+}
+
+label.mini {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+label.mini input {
+  margin: 0;
+  width: 3.6rem !important;
+}
+
+/* --- Tags --- */
+.tag-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+
+.tag {
+  font-size: 0.75rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  color: var(--color-muted);
+}
+
+.filters select {
+  min-width: 0; /* three selectors share the width on the phone */
+}
+
+/* --- Timers --- */
+.timer-bar {
+  position: sticky;
+  top: 3.5rem; /* below the blue bar */
+  z-index: 9;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.4rem 1rem;
+  background: var(--color-card);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0 0 0.6rem;
+  border-radius: 999px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-text {
+  cursor: pointer;
+}
+
+.timer-remove {
+  min-height: 30px;
+  padding: 0 0.6rem;
+  border: none;
+  background: transparent;
+}
+
+/* Time is up: red and blinking until it is removed */
+.timer-done {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: white;
+  animation: pulse 0.6s ease-in-out infinite alternate;
+}
+
+.timer-done .timer-remove {
+  color: white;
+}
+
+.timer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+/* --- Synthetic route --- */
+.route-box:not(:empty) {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--color-border);
+}
+
+.route-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.chip {
+  min-height: 34px;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--color-primary);
+}
+
+.route-box .actions-row {
+  margin-bottom: 0;
+}
+
+.route-step-title {
+  margin: 1rem 0 0.4rem;
+  font-weight: 600;
+}
+
+.card-current {
+  outline: 2px solid var(--color-primary);
+}
+
+/* --- Windows --- */
+dialog {
+  background: var(--color-card);
+  color: var(--color-text);
+}
+
+.wide-dialog {
+  width: min(96vw, 760px);
+  max-height: 92vh;
+  padding: 1rem;
+}
+
+.dialog-close {
+  justify-content: flex-end;
+  margin: 1rem 0 0;
+}
+
+/* The structure editor (JSME) always has a white background */
+.jsme-container {
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+  touch-action: none; /* drawing with a finger does not scroll the page */
+}
+
+#sync-panel input {
+  margin-bottom: 0.5rem;
+}
+
+.error-text {
+  color: var(--color-danger);
+  font-size: 0.9rem;
+}
+
+/* --- Substructure search --- */
+.substructure {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--color-card);
+  box-shadow: var(--shadow);
+}
+
+.substructure summary {
+  cursor: pointer;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.substructure-row {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+#substructure-query {
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+#substructure-role {
+  width: auto;
+}
+
+/* --- Printing (report.js) ---
+   On screen the print area is outside the visible page (not hidden: the
+   drawings need to be "visible" to be measured). When printing, ONLY
+   the print area is printed. */
+#print-area {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  width: 18cm;
+  background: white;
+  color: #1f2937;
+  --color-text: #1f2937;
+  --color-muted: #6b7280;
+  --color-border: #d1d5db;
+}
+
+.report {
+  break-inside: avoid-page;
+  margin-bottom: 1.5rem;
+}
+
+.report h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.25rem;
+}
+
+.report h3 {
+  margin: 0.75rem 0 0.25rem;
+  padding-top: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.report-text {
+  margin: 0;
+  white-space: pre-wrap; /* keeps the line breaks of the procedure */
+  font-size: 0.9rem;
+}
+
+.report-scheme {
+  margin: 0.75rem 0;
+}
+
+.report-table {
+  min-width: 0;
+  font-size: 0.8rem;
+}
+
+.report-table td,
+.report-table th {
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.report-table .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vial labels: 6 × 3 cm, as many as fit on an A4 page */
+.label-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2mm;
+}
+
+.vial-label {
+  width: 60mm;
+  height: 30mm;
+  display: flex;
+  gap: 2mm;
+  padding: 1.5mm;
+  border: 0.2mm dashed #9ca3af; /* cutting line */
+  overflow: hidden;
+  break-inside: avoid;
+  font-size: 7pt;
+  line-height: 1.2;
+}
+
+.label-qr {
+  flex: 0 0 22mm;
+  align-self: center;
+}
+
+.label-qr svg {
+  display: block;
+  width: 22mm;
+  height: 22mm;
+}
+
+.label-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.label-info strong {
+  font-size: 9pt;
+}
+
+.label-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.label-structure {
+  flex: 1;
+  min-height: 0;
+}
+
+.label-structure svg {
+  width: 100%;
+  height: 100%;
+}
+
+.label-data {
+  color: #4b5563;
+}
+
+@media print {
+  body > *:not(#print-area) {
+    display: none !important;
+  }
+
+  body {
+    padding: 0;
+    background: white;
+  }
+
+  #print-area {
+    position: static;
+    width: auto;
+  }
+
+  @page {
+    margin: 1.5cm;
+  }
+}
+
 /* Four tabs must fit on a phone: smaller text, less padding */
 @media (max-width: 699px) {
   .tab {
@@ -870,5 +1324,10 @@ fieldset:disabled label.btn {
 
   body {
     padding-bottom: 1rem;
+  }
+
+  /* The menu already sits below the blue bar: the timers scroll with the page */
+  .timer-bar {
+    position: static;
   }
 }

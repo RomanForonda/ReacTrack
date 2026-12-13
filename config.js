@@ -1,0 +1,24 @@
+// =============================================================
+//  ReacTrack · config.js
+//  Settings of the CLOUD SYNC (accounts and sync between devices).
+//
+//  Sync uses Supabase (https://supabase.com), a free cloud database.
+//  While these two values are empty, the app works exactly as before,
+//  only on this device. To turn sync on, follow "Cloud sync" in README.md
+//  and paste here the two values of YOUR Supabase project
+//  (Project Settings → API):
+//
+//   - url:     "Project URL", like https://abcdefghijkl.supabase.co
+//   - anonKey: the "anon public" key (a long text starting with "eyJ…"
+//              or "sb_publishable_…")
+//
+//  The anon key is designed to be public (it can be in a public GitHub
+//  repository): what protects your data are the security rules in
+//  supabase-setup.sql, which only let each user see their own data.
+//  NEVER paste here the "service_role" / "secret" key.
+// =============================================================
+
+const SYNC_CONFIG = {
+  url: '',
+  anonKey: '',
+};

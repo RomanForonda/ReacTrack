@@ -4,13 +4,16 @@
 //  Each row is a COMPONENT of the reaction with a role:
 //  reactant, catalyst, solvent or product.
 //
-//  Columns: compound (name + SMILES) · MW · mass · mmol · eq · mL · density · role
+//  Columns: compound (name + SMILES) · MW · mass · mmol · eq · mL · density · M · role
 //
 //  Calculations (scale = mmol of the limiting reagent):
 //    mmol = eq × scale     mass (mg) = mmol × MW     mL = mass / 1000 / density
+//  Reagents in solution (e.g. n-BuLi 2.5 M): with a concentration "M" the
+//  volume is calculated from it instead:  mL = mmol / M   (1 M = 1 mmol/mL)
 //  You can type in mass, mmol, eq or mL: the app calculates the rest from
 //  the last one you typed (it stores it as the row's "source").
-//  Products: type the mass obtained → mmol → yield = mmol / scale.
+//  Products: type the mass obtained → mmol → yield. The yield takes into
+//  account the purity (%) and the mol of product per mol of limiting reagent.
 // =============================================================
 
 const componentsBody = document.getElementById('components-body');
@@ -62,8 +65,17 @@ const ROLE_OPTIONS = ROLES
 const COMPONENT_ROW_HTML = `
   <td>
     <input class="c-name" data-i18n-placeholder="components.namePlaceholder" list="pubchem-suggestions" autocomplete="off">
-    <input class="c-smiles" placeholder="SMILES" autocomplete="off" spellcheck="false">
+    <span class="smiles-row">
+      <input class="c-smiles" placeholder="SMILES" autocomplete="off" spellcheck="false">
+      <button type="button" class="c-draw" data-i18n-title="components.draw">✎</button>
+    </span>
     <div class="c-info muted"></div>
+    <div class="c-product">
+      <label class="mini"><span data-i18n="components.purity">Purity %</span>
+        <input class="c-purity" type="number" step="any" min="0" max="100" inputmode="decimal" placeholder="100"></label>
+      <label class="mini"><span data-i18n="components.stoich">mol / mol lim.</span>
+        <input class="c-stoich" type="number" step="any" min="0" inputmode="decimal" placeholder="1"></label>
+    </div>
     <div class="c-extra"><span class="c-ghs"></span><span class="c-yield"></span></div>
   </td>
   <td><input class="c-mw" type="number" step="any" min="0" inputmode="decimal"></td>
@@ -72,6 +84,7 @@ const COMPONENT_ROW_HTML = `
   <td><input class="c-equiv" type="number" step="any" min="0" inputmode="decimal"></td>
   <td><input class="c-volume" type="number" step="any" min="0" inputmode="decimal"></td>
   <td><input class="c-density" type="number" step="any" min="0" inputmode="decimal"></td>
+  <td><input class="c-concentration" type="number" step="any" min="0" inputmode="decimal"></td>
   <td><select class="c-role">${ROLE_OPTIONS}</select></td>
   <td><button type="button" class="btn-remove" data-i18n-title="components.removeRow">✕</button></td>
 `;
@@ -79,7 +92,8 @@ const COMPONENT_ROW_HTML = `
 // The numeric fields of a row: data name → class of its <input>
 const NUMBER_FIELDS = {
   mw: '.c-mw', mass: '.c-mass', mmol: '.c-mmol', equiv: '.c-equiv',
-  volume: '.c-volume', density: '.c-density',
+  volume: '.c-volume', density: '.c-density', concentration: '.c-concentration',
+  purity: '.c-purity', stoich: '.c-stoich', // these two only for products
 };
 
 // Which value becomes the row's "source" when you type in each field
@@ -160,30 +174,42 @@ function formatNumber(value, decimals) {
 function calculateComponent(c, scale) {
   const mw = parseFloat(c.mw);
   const density = parseFloat(c.density);
+  const concentration = parseFloat(c.concentration); // mol/L = mmol/mL
+  const isSolution = concentration > 0;
   let mass = parseFloat(c.mass);
   let mmol = parseFloat(c.mmol);
   let equiv = parseFloat(c.equiv);
   let volume = parseFloat(c.volume);
 
+  // Volume (mL): from the concentration if it is a solution, otherwise from the density
+  const volumeOf = (mass, mmol) =>
+    isSolution ? mmol / concentration    // mmol / (mmol/mL) = mL
+               : mass / 1000 / density;  // mg → g, and g / (g/mL) = mL
+
   switch (c.source) {
     case 'equiv':
       mmol = equiv * scale;
       mass = mmol * mw;                 // mmol × g/mol = mg
-      volume = mass / 1000 / density;   // mg → g, and g / (g/mL) = mL
+      volume = volumeOf(mass, mmol);
       break;
     case 'mmol':
       mass = mmol * mw;
       equiv = mmol / scale;
-      volume = mass / 1000 / density;
+      volume = volumeOf(mass, mmol);
       break;
     case 'mass':
       mmol = mass / mw;
       equiv = mmol / scale;
-      volume = mass / 1000 / density;
+      volume = volumeOf(mass, mmol);
       break;
     case 'volume':
-      mass = volume * density * 1000;
-      mmol = mass / mw;
+      if (isSolution) {
+        mmol = volume * concentration;
+        mass = mmol * mw;               // mass of the reagent inside that volume
+      } else {
+        mass = volume * density * 1000;
+        mmol = mass / mw;
+      }
       equiv = mmol / scale;
       break;
   }
@@ -214,10 +240,20 @@ function scaleComponents(components, factor) {
   });
 }
 
-// Yield (%) of a product: mmol obtained / mmol of limiting reagent.
-// Assumes 1 mol of product per mol of limiting reagent.
+// Yield (%) of a product = pure mmol obtained / theoretical mmol.
+//   pure mmol        = mmol × purity / 100        (purity empty = 100 %)
+//   theoretical mmol = scale × stoich             (stoich = mol of product per
+//                                                   mol of limiting reagent; empty = 1)
+// As equiv = mmol / scale, this is: equiv × purity / 100 / stoich × 100.
 function componentYield(component) {
-  return parseFloat(component.equiv) * 100;
+  const purity = parseFloat(component.purity) || 100;
+  const stoich = parseFloat(component.stoich) || 1;
+  return parseFloat(component.equiv) * (purity / 100) / stoich * 100;
+}
+
+// Theoretical mass (mg) of a product: scale × stoich × MW
+function theoreticalMass(component, scale) {
+  return scale * (parseFloat(component.stoich) || 1) * parseFloat(component.mw);
 }
 
 // Recalculates the whole table and the totals. Called on every change.
@@ -229,17 +265,21 @@ function recalculateComponents() {
     for (const [field, selector] of Object.entries(NUMBER_FIELDS)) {
       if (field !== calculated.source) row.querySelector(selector).value = calculated[field];
     }
-    // Yield below the name of each product
-    const yieldPercent = componentYield(calculated);
-    row.querySelector('.c-yield').textContent =
-      calculated.role === 'product' && Number.isFinite(yieldPercent)
-        ? t('components.yield', { value: yieldPercent.toFixed(1) })
-        : '';
+    // Below the name of each product: yield and theoretical mass
+    const texts = [];
+    if (calculated.role === 'product') {
+      const yieldPercent = componentYield(calculated);
+      const theory = theoreticalMass(calculated, scale);
+      if (Number.isFinite(yieldPercent)) texts.push(t('components.yield', { value: yieldPercent.toFixed(1) }));
+      if (Number.isFinite(theory)) texts.push(t('components.theory', { value: formatNumber(theory, 1) }));
+    }
+    row.querySelector('.c-yield').textContent = texts.join(' · ');
   }
 
-  // Concentration = mmol of limiting reagent / total mL of solvent = mol/L (M)
+  // Concentration = mmol of limiting reagent / total mL = mol/L (M).
+  // Total mL = solvents + reagents added as solutions (their solvent counts too).
   const solventVolume = readComponents()
-    .filter(c => c.role === 'solvent')
+    .filter(c => c.role === 'solvent' || parseFloat(c.concentration) > 0)
     .reduce((sum, c) => sum + (parseFloat(c.volume) || 0), 0); // empty counts as 0
   const concentration = scale / solventVolume;
   document.getElementById('concentration').textContent =
@@ -468,6 +508,18 @@ componentsBody.addEventListener('change', (event) => {
     recalculateComponents();
     drawScheme();
   }
+});
+
+// "✎" button → draw the structure with the editor (structure-editor.js)
+componentsBody.addEventListener('click', async (event) => {
+  if (!event.target.classList.contains('c-draw')) return;
+  const row = event.target.closest('tr');
+  const smilesField = row.querySelector('.c-smiles');
+  const smiles = await openStructureEditor(smilesField.value.trim());
+  if (smiles === null) return; // cancelled
+  smilesField.value = smiles;
+  updateFromSmiles(row); // formula, MW and scheme from the drawn structure
+  hasUnsavedChanges = true;
 });
 
 // While typing a name → ask PubChem for suggestions.

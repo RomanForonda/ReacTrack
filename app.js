@@ -1,6 +1,6 @@
 // =============================================================
 //  ReacTrack · app.js
-//  Main BEHAVIOUR of the application (version 0.7).
+//  Main BEHAVIOUR of the application (version 0.9).
 //
 //  General idea:
 //   - Each experiment is a JavaScript object: { id, code, date, ... }.
@@ -20,6 +20,13 @@
 //   - structures.js → drawing of molecules and schemes
 //   - pubchem.js    → connection to PubChem
 //   - files.js      → papers and photos (IndexedDB)
+//   - theme.js      → light / dark mode
+//   - structure-editor.js → drawing structures with the finger (JSME)
+//   - substructure.js → search by substructure (RDKit)
+//   - route.js      → linked reactions (synthetic route)
+//   - timers.js     → reaction timers with alarm
+//   - report.js     → print / PDF, Supporting Information, vial labels
+//   - sync.js       → synchronisation between devices (Supabase account)
 // =============================================================
 
 
@@ -37,7 +44,7 @@ const FIELDS = [
   'code', 'date', 'title', 'status', 'notebookId', 'scale',
   'temperature', 'time', 'timeUnit', 'atmosphere',
   'procedure', 'purification', 'purificationDetails', 'notes',
-  'characterizationData',
+  'characterizationData', 'tags',
 ];
 
 
@@ -47,6 +54,7 @@ const FIELDS = [
 
 function saveExperiments() {
   saveList(EXPERIMENTS_KEY, experiments); // (storage.js)
+  scheduleSync(); // copy to the cloud in a few seconds, if signed in (sync.js)
 }
 
 // Puts an experiment in the list: if it already exists (same id) it is
@@ -113,6 +121,11 @@ function formatSize(bytes) {
   return (bytes / 1024 / 1024).toFixed(1) + ' MB';
 }
 
+// Tags of an experiment: "Suzuki, ligand " → ['Suzuki', 'ligand']
+function tagsOf(exp) {
+  return (exp.tags ?? '').split(',').map(tag => tag.trim()).filter(Boolean);
+}
+
 // Padlock icon (for closed reactions)
 const LOCK_SVG = `<svg class="lock-icon" viewBox="0 0 24 24">
   <path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>`;
@@ -164,6 +177,8 @@ mainMenu.addEventListener('click', (event) => {
 // After changing the language (i18n.js): redraw the texts written by
 // JavaScript. Unsaved changes in the editor are kept.
 function refreshTexts() {
+  paintTimers();    // (timers.js)
+  paintSyncPanel(); // (sync.js)
   if (activeView === 'view-editor') {
     repaintComponentTexts(); // (components.js)
     applyReadOnly();
@@ -184,14 +199,64 @@ function paintNotebook() {
   document.getElementById('current-notebook-name').textContent = notebook.name;
   document.getElementById('current-notebook-description').textContent = notebook.description;
 
-  const own = notebookExperiments(notebook.id)
-    .sort((a, b) => (b.date || '').localeCompare(a.date || '')); // most recent first
+  const all = notebookExperiments(notebook.id);
+  paintTagFilter(all);
+
+  // Filters: status and tag
+  const status = notebookFilterStatus.value;
+  const tag = notebookFilterTag.value;
+  const own = all.filter(exp => (!status || exp.status === status) && (!tag || tagsOf(exp).includes(tag)));
+
+  // Order: by date (newest or oldest first) or by code
+  const order = notebookSort.value;
+  if (order === 'code') {
+    own.sort((a, b) => (a.code || '').localeCompare(b.code || '', undefined, { numeric: true }));
+  } else {
+    own.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.created || '').localeCompare(b.created || ''));
+    if (order === 'newest') own.reverse();
+  }
 
   experimentList.innerHTML = ''; // empty it before drawing again
   for (const exp of own) {
     experimentList.append(createExperimentCard(exp));
   }
-  emptyMessage.hidden = own.length > 0;
+  emptyMessage.hidden = all.length > 0;
+  document.getElementById('no-matches').hidden = all.length === 0 || own.length > 0;
+}
+
+const notebookFilterStatus = document.getElementById('notebook-filter-status');
+const notebookFilterTag = document.getElementById('notebook-filter-tag');
+const notebookSort = document.getElementById('notebook-sort');
+for (const select of [notebookFilterStatus, notebookFilterTag, notebookSort]) {
+  select.addEventListener('change', paintNotebook);
+}
+
+// All the tags used (sorted), for the filter and the suggestions while typing
+function allTags(list) {
+  return [...new Set(list.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b));
+}
+
+function paintTagFilter(list) {
+  const chosen = notebookFilterTag.value;
+  notebookFilterTag.innerHTML = '';
+  notebookFilterTag.append(new Option(t('notebook.allTags'), ''));
+  for (const tag of allTags(list)) notebookFilterTag.append(new Option('# ' + tag, tag));
+  notebookFilterTag.value = chosen;
+  if (notebookFilterTag.selectedIndex === -1) notebookFilterTag.selectedIndex = 0;
+  notebookFilterTag.hidden = notebookFilterTag.options.length === 1; // no tags yet
+}
+
+// Suggestions of the "Tags" field: the ones already used, after what is typed.
+// Example: typing "Suzuki, " suggests "Suzuki, ligand", "Suzuki, scale-up"…
+function paintTagSuggestions() {
+  const typed = form.elements.tags.value.split(',').map(tag => tag.trim());
+  const start = typed.slice(0, -1).join(', ');
+  const list = document.getElementById('tag-suggestions');
+  list.innerHTML = '';
+  for (const tag of allTags(experiments)) {
+    if (typed.includes(tag)) continue;
+    list.append(new Option(start ? `${start}, ${tag}` : tag));
+  }
 }
 
 // Card of an experiment (used here and in the search).
@@ -236,6 +301,12 @@ function createExperimentCard(exp, showNotebook = false) {
     miniScheme,
     create('div', 'muted', details.filter(Boolean).join(' · ')),
   );
+  const tags = tagsOf(exp);
+  if (tags.length) {
+    const tagLine = create('div', 'tag-line');
+    for (const tag of tags) tagLine.append(create('span', 'tag', '# ' + tag));
+    card.append(tagLine);
+  }
   // structuredClone makes a copy: edits do not touch the original until "Save".
   card.addEventListener('click', () => openEditor(structuredClone(exp)));
 
@@ -293,6 +364,7 @@ function openEditor(experiment) {
   hasUnsavedChanges = false;
   showView('view-editor');
   drawScheme();
+  paintTagSuggestions();
   loadMissingSafety(); // pictograms of older compounds (components.js)
 }
 
@@ -311,6 +383,7 @@ function readForm() {
 function drawScheme() {
   const drawn = buildScheme(scheme, readForm());
   document.getElementById('no-scheme').hidden = drawn;
+  paintRoute(); // reactions before and after this one (route.js)
 }
 
 // Redrawing on every key press would be a waste: we wait until 400 ms
@@ -334,6 +407,7 @@ async function saveCurrent() {
   }
   for (const id of filesToDelete) {
     await deleteFile(id);
+    recordFileDeletion(id); // also from the cloud (sync.js)
   }
   pendingFiles.clear();
   filesToDelete = [];
@@ -530,7 +604,8 @@ async function paintAttachments() {
   const urls = new Map();
   for (const attachment of current.attachments) {
     try {
-      const file = pendingFiles.get(attachment.id) ?? await readFile(attachment.id);
+      // From memory, from this device, or downloaded from the cloud (sync.js)
+      const file = pendingFiles.get(attachment.id) ?? await readFileAnywhere(attachment);
       if (file) urls.set(attachment.id, URL.createObjectURL(file));
     } catch (error) {
       // If it cannot be read, it is shown without a link.
@@ -659,6 +734,25 @@ saveButton.addEventListener('click', () => {
   }
 });
 
+// "Insert time": writes [14:35] where the cursor is in the procedure,
+// to note down what was done and when ("[14:35] added the catalyst").
+document.getElementById('btn-insert-time').addEventListener('click', () => {
+  const procedure = form.elements.procedure;
+  const now = new Date();
+  const time = `[${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}] `;
+  const position = procedure.selectionStart ?? procedure.value.length;
+  const before = procedure.value.slice(0, position);
+  const after = procedure.value.slice(procedure.selectionEnd ?? position);
+  const newLine = before && !before.endsWith('\n') ? '\n' : ''; // always at the start of a line
+  procedure.value = before + newLine + time + after;
+  const cursor = (before + newLine + time).length;
+  procedure.focus();
+  procedure.setSelectionRange(cursor, cursor);
+  hasUnsavedChanges = true;
+});
+
+form.elements.tags.addEventListener('input', paintTagSuggestions);
+
 // Pressing Enter in a field does not save the form: it just finishes typing.
 form.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && event.target.tagName === 'INPUT') {
@@ -705,7 +799,9 @@ deleteButton.addEventListener('click', () => {
   const saved = experiments.find(e => e.id === current.id);
   for (const attachment of saved.attachments ?? []) {
     deleteFile(attachment.id).catch(() => {}); // if one fails, nothing serious happens
+    recordFileDeletion(attachment.id);
   }
+  recordDeletion('experiment', current.id); // so it is also deleted on the other devices
   experiments = experiments.filter(e => e.id !== current.id);
   saveExperiments();
   showView(previousView);
@@ -713,7 +809,65 @@ deleteButton.addEventListener('click', () => {
 
 
 // -------------------------------------------------------------
-// 12. START-UP
+// 12. SETTINGS WINDOW (language, theme, install, account)
+// -------------------------------------------------------------
+
+const settingsDialog = document.getElementById('settings-dialog');
+document.getElementById('btn-settings').addEventListener('click', () => settingsDialog.showModal());
+document.getElementById('btn-close-settings').addEventListener('click', () => settingsDialog.close());
+
+
+// -------------------------------------------------------------
+// 13. APP ON THE PHONE (PWA): works offline and can be installed
+//   sw.js (the "service worker") keeps a copy of the app files, so it
+//   opens without internet. It only works from a web address (https),
+//   not when index.html is opened as a file.
+// -------------------------------------------------------------
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {}); // without it the app still works
+}
+
+// Chrome / Edge / Android offer their own "Install" button.
+// (On iPhone: Share → "Add to Home Screen", explained in #install-hint.)
+let installPrompt = null;
+const installButton = document.getElementById('btn-install');
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault(); // we show our own button instead
+  installPrompt = event;
+  installButton.hidden = false;
+});
+installButton.addEventListener('click', async () => {
+  installButton.hidden = true;
+  await installPrompt?.prompt();
+  installPrompt = null;
+});
+window.addEventListener('appinstalled', () => { installButton.hidden = true; });
+
+
+// -------------------------------------------------------------
+// 14. LINKS TO A REACTION (…/index.html#exp=ID, e.g. from a vial QR code)
+// -------------------------------------------------------------
+
+function openFromAddress() {
+  const id = new URLSearchParams(location.hash.slice(1)).get('exp');
+  if (!id) return;
+  history.replaceState(null, '', location.pathname + location.search); // clears "#exp=…"
+  const exp = experiments.find(e => e.id === id);
+  if (!exp) {
+    alert(t('labels.notFound'));
+    return;
+  }
+  if (activeView === 'view-editor' && hasUnsavedChanges && !confirm(t('editor.confirmLeave'))) return;
+  openEditor(structuredClone(exp));
+}
+window.addEventListener('hashchange', openFromAddress);
+
+
+// -------------------------------------------------------------
+// 15. START-UP
 // -------------------------------------------------------------
 prepareNotebooks(); // (notebooks.js)
 showView('view-notebook');
+startSync(); // account and synchronisation, if config.js is filled in (sync.js)
+openFromAddress();

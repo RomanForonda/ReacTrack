@@ -8,6 +8,7 @@
   TRANSLATIONS: visible texts are not written here but in i18n.js.
   data-i18n="key"             → the element's text is TEXTS[language].key
   data-i18n-placeholder="key" → same, for the grey hint inside a field
+  data-i18n-title="key"       → same, for the tooltip of a button
   data-i18n-html="key"        → same, but the text may contain <strong>, <br>…
   data-i18n-value="key"       → same, for the value of a suggestion (<datalist>)
   The English text written inside each element is only a fallback.
@@ -16,23 +17,32 @@
 <head>
   <meta charset="UTF-8">
   <!-- Makes the page adapt to the width of the phone screen -->
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ReacTrack · Lab notebook</title>
   <link rel="stylesheet" href="styles.css">
   <!-- Browser tab icon -->
   <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <!-- Installable app (PWA): name, icons and colours are in the manifest -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="theme-color" content="#2563eb">
 </head>
 <body>
 
   <header class="top-bar">
     <img src="logo.svg" alt="" class="logo">
     <h1>ReacTrack</h1>
-    <!-- Language selector: i18n.js handles it -->
-    <select id="language-select" class="language-select" aria-label="Language / Idioma">
-      <option value="en">EN · English</option>
-      <option value="es">ES · Español</option>
-    </select>
+    <!-- Sync status: sync.js changes its look (off / syncing / ok / error) -->
+    <button type="button" id="btn-sync" class="top-button" data-state="off" data-i18n-title="sync.button">
+      <svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18z"/></svg>
+    </button>
+    <button type="button" id="btn-settings" class="top-button" data-i18n-title="settings.title">
+      <svg viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6z M12 2.5v3 M12 18.5v3 M2.5 12h3 M18.5 12h3 M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M5.3 18.7l2.1-2.1 M16.6 7.4l2.1-2.1"/></svg>
+    </button>
   </header>
+
+  <!-- Running timers (timers.js fills it; hidden when there are none) -->
+  <div class="timer-bar" id="timer-bar" hidden></div>
 
   <!-- ===================== MAIN MENU ===================== -->
   <!-- On the phone it sits at the bottom (like apps do); on big screens, at the top.
@@ -66,8 +76,26 @@
         <button type="button" id="btn-new-reaction" class="btn-primary" data-i18n="notebook.newReaction">+ New reaction</button>
       </div>
 
+      <!-- Filters and order of the list (app.js) -->
+      <div class="filters">
+        <select id="notebook-filter-status">
+          <option value="" data-i18n="search.allStatuses">All statuses</option>
+          <option value="planned" data-i18n="status.planned">Planned</option>
+          <option value="running" data-i18n="status.running">Running</option>
+          <option value="done" data-i18n="status.done">Done</option>
+          <option value="failed" data-i18n="status.failed">Failed</option>
+        </select>
+        <select id="notebook-filter-tag"></select>
+        <select id="notebook-sort">
+          <option value="newest" data-i18n="sort.newest">Newest first</option>
+          <option value="oldest" data-i18n="sort.oldest">Oldest first</option>
+          <option value="code" data-i18n="sort.code">By code</option>
+        </select>
+      </div>
+
       <!-- app.js fills this list with one "card" per experiment -->
       <ul class="card-list" id="experiment-list"></ul>
+      <p id="no-matches" class="muted" hidden data-i18n="notebook.noMatches">No reaction matches these filters.</p>
       <p id="empty-message" class="muted" data-i18n="notebook.empty">
         This notebook has no reactions yet. Tap “+ New reaction” to create the first one.
       </p>
@@ -76,7 +104,7 @@
     <!-- ===================== VIEW 2: ALL NOTEBOOKS ===================== -->
     <section id="view-notebooks" hidden>
       <div class="view-header">
-        <h2 data-i18n="notebooks.title">Notebooks</h2>
+        <h2 data-i18n="notebooks.title">All notebooks</h2>
         <button type="button" id="btn-new-notebook" class="btn-primary" data-i18n="notebooks.new">+ New notebook</button>
       </div>
 
@@ -111,7 +139,29 @@
           <option value="failed" data-i18n="status.failed">Failed</option>
         </select>
       </div>
+
+      <!-- Substructure search (substructure.js) -->
+      <details class="substructure" id="substructure-box">
+        <summary data-i18n="substructure.title">Search by substructure</summary>
+        <div class="substructure-row">
+          <input id="substructure-query" autocomplete="off" spellcheck="false"
+            data-i18n-placeholder="substructure.placeholder">
+          <button type="button" id="btn-draw-substructure" data-i18n="substructure.draw">✎ Draw</button>
+        </div>
+        <select id="substructure-role">
+          <option value="" data-i18n="substructure.anyRole">In any compound</option>
+          <option value="reactant" data-i18n="substructure.reactants">In reactants</option>
+          <option value="product" data-i18n="substructure.products">In products</option>
+        </select>
+        <p class="muted" id="substructure-status"></p>
+      </details>
+
       <p class="muted" id="search-summary"></p>
+      <!-- Supporting Information of the reactions found (report.js) -->
+      <div class="actions-row" id="si-actions">
+        <button type="button" id="btn-si-pdf" data-i18n="si.pdf">Print SI (PDF)</button>
+        <button type="button" id="btn-si-word" data-i18n="si.word">SI for Word</button>
+      </div>
       <!-- search.js fills this list -->
       <ul class="card-list" id="search-results"></ul>
     </section>
@@ -175,6 +225,9 @@
               <!-- app.js fills it with the notebooks; changing it moves the reaction -->
               <select name="notebookId"></select>
             </label>
+            <label><span data-i18n="general.tags">Tags</span>
+              <input name="tags" list="tag-suggestions" data-i18n-placeholder="general.tagsPlaceholder">
+            </label>
           </div>
         </fieldset>
 
@@ -185,6 +238,8 @@
           <p class="muted" id="no-scheme" data-i18n="scheme.empty">
             Add reactants and products with SMILES to see the scheme here.
           </p>
+          <!-- Synthetic route: reactions before and after this one (route.js) -->
+          <div class="route-box" id="route-box"></div>
         </fieldset>
 
         <fieldset>
@@ -205,6 +260,7 @@
                   <th data-i18n="components.equiv">Eq.</th>
                   <th data-i18n-html="components.volume">Vol.<br><small>mL</small></th>
                   <th data-i18n-html="components.density">Density<br><small>g/mL</small></th>
+                  <th data-i18n-html="components.concentration">Conc.<br><small>M</small></th>
                   <th data-i18n="components.role">Role</th>
                   <th></th>
                 </tr>
@@ -249,11 +305,20 @@
             <p><span data-i18n="conditions.concentration">Concentration (of limiting reagent):</span>
               <strong id="concentration">—</strong></p>
           </div>
+          <!-- Timers (timers.js) -->
+          <div class="timer-controls">
+            <span class="muted" data-i18n="timers.title">Timer:</span>
+            <button type="button" data-minutes="15">15 min</button>
+            <button type="button" data-minutes="30">30 min</button>
+            <button type="button" data-minutes="60">1 h</button>
+            <button type="button" id="btn-timer-reaction" data-i18n="timers.reactionEnd">End of reaction</button>
+          </div>
         </fieldset>
 
         <fieldset>
           <legend data-i18n="procedure.title">Procedure</legend>
           <textarea name="procedure" rows="6" data-i18n-placeholder="procedure.placeholder"></textarea>
+          <button type="button" id="btn-insert-time" class="btn-small" data-i18n="procedure.insertTime">🕒 Insert time</button>
         </fieldset>
 
         <fieldset>
@@ -348,6 +413,8 @@
         <div class="actions-row">
           <button type="submit" class="btn-primary" id="btn-save" data-i18n="editor.save">Save</button>
           <button type="button" id="btn-duplicate" data-i18n="editor.duplicate">Duplicate</button>
+          <button type="button" id="btn-print" data-i18n="editor.print">Print / PDF</button>
+          <button type="button" id="btn-labels" data-i18n="editor.labels">Vial labels</button>
           <button type="button" id="btn-delete" class="btn-danger" data-i18n="editor.delete">Delete experiment</button>
         </div>
       </form>
@@ -377,12 +444,74 @@
     </form>
   </dialog>
 
+  <!-- ===================== WINDOW: SETTINGS ===================== -->
+  <dialog id="settings-dialog">
+    <h2 data-i18n="settings.title">Settings</h2>
+    <label><span data-i18n="settings.language">Language</span>
+      <!-- i18n.js handles it -->
+      <select id="language-select">
+        <option value="en">English</option>
+        <option value="es">Español</option>
+      </select>
+    </label>
+    <label><span data-i18n="settings.theme">Appearance</span>
+      <!-- theme.js handles it -->
+      <select id="theme-select">
+        <option value="auto" data-i18n="settings.themeAuto">Automatic (like the device)</option>
+        <option value="light" data-i18n="settings.themeLight">Light</option>
+        <option value="dark" data-i18n="settings.themeDark">Dark</option>
+      </select>
+    </label>
+    <!-- Shown only when the browser offers installing the app (app.js) -->
+    <button type="button" id="btn-install" hidden data-i18n="settings.install">Install app on this device</button>
+    <p class="muted" id="install-hint" data-i18n="settings.installHint">
+      To install it: browser menu → “Add to home screen”.
+    </p>
+
+    <h3 data-i18n="sync.title">Account and sync</h3>
+    <!-- sync.js fills this box -->
+    <div id="sync-panel"></div>
+
+    <div class="actions-row dialog-close">
+      <button type="button" id="btn-close-settings" class="btn-primary" data-i18n="settings.close">Close</button>
+    </div>
+  </dialog>
+
+  <!-- ===================== WINDOW: STRUCTURE EDITOR ===================== -->
+  <dialog id="structure-dialog" class="wide-dialog">
+    <h2 data-i18n="editorDialog.title">Draw structure</h2>
+    <!-- structure-editor.js puts the JSME editor here -->
+    <div id="jsme-container" class="jsme-container"></div>
+    <p class="muted" id="jsme-status"></p>
+    <div class="actions-row">
+      <button type="button" id="btn-structure-ok" class="btn-primary" data-i18n="editorDialog.ok">Use structure</button>
+      <button type="button" id="btn-structure-clear" data-i18n="editorDialog.clear">Clear</button>
+      <button type="button" id="btn-structure-cancel" data-i18n="notebookDialog.cancel">Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- ===================== WINDOW: SYNTHETIC ROUTE ===================== -->
+  <dialog id="route-dialog" class="wide-dialog">
+    <h2 data-i18n="route.dialogTitle">Synthetic route</h2>
+    <!-- route.js fills it -->
+    <div id="route-steps"></div>
+    <div class="actions-row">
+      <button type="button" id="btn-close-route" class="btn-primary" data-i18n="settings.close">Close</button>
+    </div>
+  </dialog>
+
+  <!-- Content to print (report.js). Off screen; only it is printed. -->
+  <div id="print-area"></div>
+
   <!-- ===================== SUGGESTION LISTS ===================== -->
   <!-- A <datalist> offers options while typing in a field with list="..."
        but still lets you type anything else. -->
 
   <!-- PubChem names: components.js fills it while you type -->
   <datalist id="pubchem-suggestions"></datalist>
+
+  <!-- Tags already used (app.js fills it) -->
+  <datalist id="tag-suggestions"></datalist>
 
   <!-- Usual temperatures -->
   <datalist id="temperature-list">
@@ -395,16 +524,26 @@
 
   <!-- Order matters: each file uses functions from the files above it -->
   <script src="lib/smiles-drawer.min.js"></script>
+  <script src="lib/qrcode.js"></script>
+  <script src="lib/supabase.js"></script>
+  <script src="config.js"></script>
   <script src="i18n.js"></script>
+  <script src="theme.js"></script>
   <script src="pubchem.js"></script>
   <script src="files.js"></script>
   <script src="structures.js"></script>
+  <script src="structure-editor.js"></script>
   <script src="components.js"></script>
   <script src="storage.js"></script>
   <script src="characterization.js"></script>
   <script src="notebooks.js"></script>
   <script src="search.js"></script>
+  <script src="substructure.js"></script>
+  <script src="route.js"></script>
+  <script src="timers.js"></script>
+  <script src="report.js"></script>
   <script src="backup.js"></script>
+  <script src="sync.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

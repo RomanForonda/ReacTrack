@@ -156,8 +156,12 @@ const TEXTS = {
       'The app calculates the others from the last one you typed.</li>' +
       '<li>If you weigh the 1 eq reagent (the limiting one), the scale updates by itself.</li>' +
       '<li>mL need the density (common solvents already have it).</li>' +
-      '<li>Products: type the mass obtained to see the yield ' +
-      '(assumes 1 mol of product per mol of limiting reagent).</li>' +
+      '<li>Reagents in solution (e.g. n-BuLi 2.5 M in hexane): type the concentration (M) ' +
+      'and the mL are calculated from the mmol, and the other way round.</li>' +
+      '<li>No SMILES? Tap ✎ to draw the structure with your finger.</li>' +
+      '<li>Products: type the mass obtained to see the yield. If the product is not pure ' +
+      '(e.g. 95 % by NMR) type the purity; if 1 mol of limiting reagent gives 2 mol of ' +
+      'product (or ½), change “mol / mol lim.”.</li>' +
       '<li>The role decides the scheme: reactants on the left, catalysts above the ' +
       'arrow, solvents below and products on the right.</li>',
 
@@ -254,6 +258,94 @@ const TEXTS = {
     'ghs.GHS09': 'Environmental hazard',
     'signal.Danger': 'Danger',
     'signal.Warning': 'Warning',
+
+    // --- v0.9 ---
+    'components.concentration': 'Conc.<br><small>M</small>',
+    'components.draw': 'Draw the structure',
+    'components.purity': 'Purity %',
+    'components.stoich': 'mol / mol lim.',
+    'components.theory': 'theor. {value} mg',
+
+    'general.tags': 'Tags',
+    'general.tagsPlaceholder': 'e.g. Suzuki, ligand, thesis ch. 2',
+    'notebook.allTags': 'All tags',
+    'notebook.noMatches': 'No reaction matches these filters.',
+    'sort.newest': 'Newest first',
+    'sort.oldest': 'Oldest first',
+    'sort.code': 'By code',
+
+    'procedure.insertTime': '🕒 Insert time',
+    'editor.print': 'Print / PDF',
+    'editor.labels': 'Vial labels',
+
+    'timers.title': 'Timer:',
+    'timers.check': 'Check ({minutes} min)',
+    'timers.reactionEnd': 'End of reaction',
+    'timers.done': 'Time is up!',
+    'timers.remove': 'Remove timer',
+    'timers.noTime': 'Type the reaction time first (in Conditions).',
+
+    'route.comesFrom': 'Comes from:',
+    'route.usedIn': 'Used in:',
+    'route.useProduct': '→ Use the product in a new reaction',
+    'route.viewRoute': 'View the whole route',
+    'route.fromProduct': 'Starting material: product of {code}.',
+    'route.step': 'Step {step}',
+    'route.dialogTitle': 'Synthetic route',
+
+    'report.history': 'History',
+    'si.title': 'Supporting Information',
+    'si.pdf': 'SI as PDF',
+    'si.word': 'SI for Word',
+    'labels.howMany': 'How many labels? (they are 6 × 3 cm; choose “Save as PDF” or print on label paper)',
+    'labels.notFound': 'That reaction is not on this device. If it was made on another device, sign in to sync it.',
+
+    'editorDialog.title': 'Draw the structure',
+    'editorDialog.ok': 'Use this structure',
+    'editorDialog.clear': 'Clear',
+    'editorDialog.loading': 'Loading the editor…',
+    'editorDialog.loadError': 'The editor could not be loaded. Check the connection and try again.',
+
+    'substructure.title': 'Search by substructure',
+    'substructure.placeholder': 'SMILES or SMARTS, e.g. c1ccncc1',
+    'substructure.draw': '✎ Draw',
+    'substructure.anyRole': 'In any compound',
+    'substructure.reactants': 'In reactants',
+    'substructure.products': 'In products',
+    'substructure.loading': 'Loading the chemistry engine (only the first time)…',
+    'substructure.loadError': 'The chemistry engine could not be loaded.',
+    'substructure.invalid': 'The structure is not valid: check the SMILES / SMARTS.',
+
+    'settings.title': 'Settings',
+    'settings.language': 'Language',
+    'settings.theme': 'Appearance',
+    'settings.themeAuto': 'Like the device',
+    'settings.themeLight': 'Light',
+    'settings.themeDark': 'Dark',
+    'settings.install': 'Install app on this device',
+    'settings.installHint': 'To use it as an app without internet: on iPhone, Share → “Add to Home Screen”; on Android or a computer, the browser menu → “Install”.',
+    'settings.close': 'Close',
+
+    'sync.button': 'Synchronisation',
+    'sync.title': 'Account and synchronisation',
+    'sync.notConfigured': 'Synchronisation is not set up yet. Whoever manages the app must create the Supabase project and fill in config.js (see README).',
+    'sync.explanation': 'With an account, your notebooks, reactions and files are copied to the cloud and appear on all your devices. Everything also stays on this device and works offline.',
+    'sync.email': 'E-mail',
+    'sync.password': 'Password (8 characters or more)',
+    'sync.signIn': 'Sign in',
+    'sync.createAccount': 'Create account',
+    'sync.passwordShort': 'The password must have at least 8 characters.',
+    'sync.checkEmail': 'Almost done: open the e-mail sent to {email} to confirm the account, then sign in.',
+    'sync.signedInAs': 'Signed in as {email}',
+    'sync.lastSync': 'Last synchronisation: {date}',
+    'sync.never': 'never',
+    'sync.now': 'Sync now',
+    'sync.signOut': 'Sign out',
+    'sync.confirmSignOut': 'Sign out? The data stays on this device, but it will no longer be synchronised.',
+    'sync.state.off': 'Synchronisation off: tap to sign in',
+    'sync.state.syncing': 'Synchronising…',
+    'sync.state.ok': 'Synchronised',
+    'sync.state.error': 'Synchronisation error: {error}',
   },
 
   // -----------------------------------------------------------
@@ -388,8 +480,12 @@ const TEXTS = {
       'La app calcula los demás a partir del último que escribas.</li>' +
       '<li>Si pesas el reactivo de 1 eq (el limitante), la escala se actualiza sola.</li>' +
       '<li>Los mL necesitan la densidad (los disolventes comunes la traen ya puesta).</li>' +
-      '<li>Productos: escribe la masa obtenida y verás el rendimiento ' +
-      '(supone 1 mol de producto por mol de limitante).</li>' +
+      '<li>Reactivos en disolución (p. ej. n-BuLi 2.5 M en hexano): escribe la concentración (M) ' +
+      'y los mL se calculan a partir de los mmol, y al revés.</li>' +
+      '<li>¿Sin SMILES? Toca ✎ para dibujar la estructura con el dedo.</li>' +
+      '<li>Productos: escribe la masa obtenida y verás el rendimiento. Si el producto no es puro ' +
+      '(p. ej. 95 % por RMN), escribe la pureza; si 1 mol de limitante da 2 mol de producto ' +
+      '(o ½), cambia «mol / mol lim.».</li>' +
       '<li>El rol decide el esquema: reactivos a la izquierda, catalizadores sobre la ' +
       'flecha, disolventes debajo y productos a la derecha.</li>',
 
@@ -486,6 +582,94 @@ const TEXTS = {
     'ghs.GHS09': 'Peligro para el medio ambiente',
     'signal.Danger': 'Peligro',
     'signal.Warning': 'Atención',
+
+    // --- v0.9 ---
+    'components.concentration': 'Conc.<br><small>M</small>',
+    'components.draw': 'Dibujar la estructura',
+    'components.purity': 'Pureza %',
+    'components.stoich': 'mol / mol lim.',
+    'components.theory': 'teór. {value} mg',
+
+    'general.tags': 'Etiquetas',
+    'general.tagsPlaceholder': 'p. ej. Suzuki, ligando, tesis cap. 2',
+    'notebook.allTags': 'Todas las etiquetas',
+    'notebook.noMatches': 'Ninguna reacción cumple estos filtros.',
+    'sort.newest': 'Más recientes primero',
+    'sort.oldest': 'Más antiguas primero',
+    'sort.code': 'Por código',
+
+    'procedure.insertTime': '🕒 Insertar hora',
+    'editor.print': 'Imprimir / PDF',
+    'editor.labels': 'Etiquetas de viales',
+
+    'timers.title': 'Temporizador:',
+    'timers.check': 'Comprobar ({minutes} min)',
+    'timers.reactionEnd': 'Fin de reacción',
+    'timers.done': '¡Tiempo cumplido!',
+    'timers.remove': 'Quitar temporizador',
+    'timers.noTime': 'Escribe antes el tiempo de reacción (en Condiciones).',
+
+    'route.comesFrom': 'Viene de:',
+    'route.usedIn': 'Se usa en:',
+    'route.useProduct': '→ Usar el producto en una reacción nueva',
+    'route.viewRoute': 'Ver la ruta completa',
+    'route.fromProduct': 'Material de partida: producto de {code}.',
+    'route.step': 'Paso {step}',
+    'route.dialogTitle': 'Ruta sintética',
+
+    'report.history': 'Historial',
+    'si.title': 'Supporting Information',
+    'si.pdf': 'SI en PDF',
+    'si.word': 'SI para Word',
+    'labels.howMany': '¿Cuántas etiquetas? (miden 6 × 3 cm; elige «Guardar como PDF» o imprime en papel de etiquetas)',
+    'labels.notFound': 'Esa reacción no está en este dispositivo. Si se hizo en otro, inicia sesión para sincronizarla.',
+
+    'editorDialog.title': 'Dibujar la estructura',
+    'editorDialog.ok': 'Usar esta estructura',
+    'editorDialog.clear': 'Borrar',
+    'editorDialog.loading': 'Cargando el editor…',
+    'editorDialog.loadError': 'No se pudo cargar el editor. Comprueba la conexión e inténtalo de nuevo.',
+
+    'substructure.title': 'Buscar por subestructura',
+    'substructure.placeholder': 'SMILES o SMARTS, p. ej. c1ccncc1',
+    'substructure.draw': '✎ Dibujar',
+    'substructure.anyRole': 'En cualquier compuesto',
+    'substructure.reactants': 'En reactivos',
+    'substructure.products': 'En productos',
+    'substructure.loading': 'Cargando el motor químico (solo la primera vez)…',
+    'substructure.loadError': 'No se pudo cargar el motor químico.',
+    'substructure.invalid': 'La estructura no es válida: revisa el SMILES / SMARTS.',
+
+    'settings.title': 'Ajustes',
+    'settings.language': 'Idioma',
+    'settings.theme': 'Apariencia',
+    'settings.themeAuto': 'Como el dispositivo',
+    'settings.themeLight': 'Claro',
+    'settings.themeDark': 'Oscuro',
+    'settings.install': 'Instalar la app en este dispositivo',
+    'settings.installHint': 'Para usarla como app y sin internet: en iPhone, Compartir → «Añadir a pantalla de inicio»; en Android u ordenador, menú del navegador → «Instalar».',
+    'settings.close': 'Cerrar',
+
+    'sync.button': 'Sincronización',
+    'sync.title': 'Cuenta y sincronización',
+    'sync.notConfigured': 'La sincronización aún no está configurada. Quien gestione la app debe crear el proyecto de Supabase y rellenar config.js (ver README).',
+    'sync.explanation': 'Con una cuenta, tus cuadernos, reacciones y archivos se copian en la nube y aparecen en todos tus dispositivos. Todo sigue también en este dispositivo y funciona sin conexión.',
+    'sync.email': 'Correo electrónico',
+    'sync.password': 'Contraseña (8 caracteres o más)',
+    'sync.signIn': 'Iniciar sesión',
+    'sync.createAccount': 'Crear cuenta',
+    'sync.passwordShort': 'La contraseña debe tener al menos 8 caracteres.',
+    'sync.checkEmail': 'Casi listo: abre el correo enviado a {email} para confirmar la cuenta y luego inicia sesión.',
+    'sync.signedInAs': 'Sesión iniciada como {email}',
+    'sync.lastSync': 'Última sincronización: {date}',
+    'sync.never': 'nunca',
+    'sync.now': 'Sincronizar ahora',
+    'sync.signOut': 'Cerrar sesión',
+    'sync.confirmSignOut': '¿Cerrar sesión? Los datos se quedan en este dispositivo, pero ya no se sincronizarán.',
+    'sync.state.off': 'Sincronización desactivada: toca para iniciar sesión',
+    'sync.state.syncing': 'Sincronizando…',
+    'sync.state.ok': 'Sincronizado',
+    'sync.state.error': 'Error de sincronización: {error}',
   },
 };
 

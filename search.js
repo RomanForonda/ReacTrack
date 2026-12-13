@@ -2,11 +2,12 @@
 //  ReacTrack · search.js
 //  Quick search of reactions in ALL notebooks.
 //
-//  Searches in: code, title, notebook, components (name, SMILES and
+//  Searches in: code, title, tags, notebook, components (name, SMILES and
 //  formula), conditions, procedure, purification, notes and characterization
 //  (data, spectrum file names, techniques and their notes).
 //  Ignoring capitals and accents: "benzaldehido" finds "benzaldehído".
 //  With several words, the reaction must contain all of them: "Pd THF".
+//  Optionally also by substructure (substructure.js).
 // =============================================================
 
 const searchField = document.getElementById('search-text');
@@ -17,6 +18,9 @@ const searchSummary = document.getElementById('search-summary');
 
 // Maximum number of cards at once (drawing many structures takes time)
 const MAX_RESULTS = 50;
+
+// Reactions found by the last search (used by "Export SI", report.js)
+let lastSearchResults = [];
 
 // "Normalized" text: lower case and without accents ("Ácido" → "acido").
 function normalize(text) {
@@ -30,7 +34,7 @@ function normalize(text) {
 // Statuses and purification are searched by their name in the current language.
 function searchableText(exp) {
   return normalize([
-    exp.code, exp.title, t('status.' + exp.status), exp.date,
+    exp.code, exp.title, exp.tags, t('status.' + exp.status), exp.date,
     findNotebook(exp.notebookId)?.name,
     ...(exp.components ?? []).flatMap(c => [c.name, c.smiles, c.formula, shortName(c)]),
     exp.temperature, exp.atmosphere, exp.procedure,
@@ -43,11 +47,16 @@ function searchableText(exp) {
   ].join(' '));
 }
 
-function paintSearch() {
+// Each search gets a number: if a slower, older search finishes later
+// (the substructure one can take a moment), its result is ignored.
+let searchTurn = 0;
+
+async function paintSearch() {
+  const turn = ++searchTurn;
   fillNotebookSelect(filterNotebook, t('search.allNotebooks'));
 
   const words = normalize(searchField.value).split(/\s+/).filter(Boolean);
-  const found = experiments
+  let found = experiments
     .filter(exp => !filterNotebook.value || exp.notebookId === filterNotebook.value)
     .filter(exp => !filterStatus.value || exp.status === filterStatus.value)
     .filter(exp => {
@@ -56,12 +65,17 @@ function paintSearch() {
     })
     .sort((a, b) => (b.date || '').localeCompare(a.date || '')); // most recent first
 
+  found = await applySubstructureFilter(found); // (substructure.js)
+  if (turn !== searchTurn) return; // a newer search has started meanwhile
+  lastSearchResults = found;
+
   // Summary: "3 reactions" (and a warning if there are more than shown)
   let summary = t('search.count', { count: found.length });
   if (found.length > MAX_RESULTS) {
     summary += t('search.tooMany', { max: MAX_RESULTS });
   }
   searchSummary.textContent = summary;
+  document.getElementById('si-actions').hidden = found.length === 0;
 
   searchResults.innerHTML = '';
   for (const exp of found.slice(0, MAX_RESULTS)) {
