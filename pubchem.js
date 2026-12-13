@@ -1,21 +1,21 @@
 // =============================================================
 //  ReacTrack · pubchem.js
-//  Conexión con PubChem, la base de datos pública de compuestos
-//  químicos del NIH (EE. UU.). Gratuita y sin registro.
-//  Documentación: https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest
+//  Connection to PubChem, the public database of chemical
+//  compounds of the NIH (USA). Free and without registration.
+//  Documentation: https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest
 //
-//  - Necesita internet. Sin conexión la app sigue funcionando,
-//    solo que sin sugerencias ni datos automáticos.
-//  - Los nombres en PubChem están en INGLÉS ("benzaldehyde").
-//  - PubChem pide no hacer más de 5 consultas por segundo.
+//  - It needs internet. Without a connection the app still works,
+//    just without suggestions or automatic data.
+//  - PubChem names are in ENGLISH ("benzaldehyde").
+//  - PubChem asks for no more than 5 requests per second.
 // =============================================================
 
-const PUBCHEM = 'https://pubchem.ncbi.nlm.nih.gov/rest';
+const PUBCHEM_URL = 'https://pubchem.ncbi.nlm.nih.gov/rest';
 
-// Nombres que PubChem no entiende → nombre que sí entiende.
-// Sirve para abreviaturas y para nombres en español de compuestos habituales.
-// Se escriben en minúsculas y sin tildes. Añade los que uses tú.
-const ALIAS_PUBCHEM = {
+// Names PubChem does not understand → a name it does understand.
+// Useful for abbreviations and for Spanish names of common compounds.
+// Written in lower case and without accents. Add the ones you use.
+const PUBCHEM_ALIASES = {
   'dcm': 'dichloromethane',
   'diclorometano': 'dichloromethane',
   'agua': 'water',
@@ -39,82 +39,82 @@ const ALIAS_PUBCHEM = {
   'tetrahidrofurano': 'tetrahydrofuran',
 };
 
-// Traduce un nombre usando ALIAS_PUBCHEM (si no está, lo deja igual).
-function nombreParaPubchem(nombre) {
-  const clave = nombre.trim().toLowerCase()
-    .normalize('NFD').replace(/[̀-ͯ]/g, ''); // sin tildes
-  return ALIAS_PUBCHEM[clave] ?? nombre;
+// Translates a name using PUBCHEM_ALIASES (if it is not there, it is kept as is).
+function nameForPubchem(name) {
+  const key = name.trim().toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, ''); // without accents
+  return PUBCHEM_ALIASES[key] ?? name;
 }
 
-// Devuelve hasta 10 nombres de compuestos que empiezan por "texto".
-// Ejemplo: "benzald" → ["benzaldehyde", "3-(Trifluoromethyl)benzaldehyde", ...]
-async function pubchemSugerencias(texto) {
-  const url = `${PUBCHEM}/autocomplete/compound/${encodeURIComponent(texto)}/json?limit=10`;
-  const respuesta = await fetch(url);
-  if (!respuesta.ok) return [];
-  const datos = await respuesta.json();
-  return datos.dictionary_terms?.compound ?? [];
+// Returns up to 10 compound names that start with "text".
+// Example: "benzald" → ["benzaldehyde", "3-(Trifluoromethyl)benzaldehyde", ...]
+async function pubchemSuggestions(text) {
+  const url = `${PUBCHEM_URL}/autocomplete/compound/${encodeURIComponent(text)}/json?limit=10`;
+  const response = await fetch(url);
+  if (!response.ok) return [];
+  const data = await response.json();
+  return data.dictionary_terms?.compound ?? [];
 }
 
-// Busca un compuesto por su nombre y devuelve sus propiedades:
-//   { cid: 240, formula: "C7H6O", pm: 106.12, smiles: "C1=CC=C(C=C1)C=O" }
-// Devuelve null si PubChem no lo conoce.
-// Si no hay conexión, lanza un error (app.js lo captura con try/catch).
-async function pubchemPropiedades(nombre) {
-  const propiedades = 'MolecularFormula,MolecularWeight,SMILES';
-  const nombreBuscado = encodeURIComponent(nombreParaPubchem(nombre));
-  const url = `${PUBCHEM}/pug/compound/name/${nombreBuscado}/property/${propiedades}/JSON`;
-  const respuesta = await fetch(url);
-  if (respuesta.status === 404) return null; // no encontrado
-  if (!respuesta.ok) throw new Error('PubChem no responde');
+// Looks up a compound by name and returns its properties:
+//   { cid: 240, formula: "C7H6O", mw: 106.12, smiles: "C1=CC=C(C=C1)C=O" }
+// Returns null if PubChem does not know it.
+// Without a connection it throws an error (caught with try/catch where it is used).
+async function pubchemProperties(name) {
+  const properties = 'MolecularFormula,MolecularWeight,SMILES';
+  const searchedName = encodeURIComponent(nameForPubchem(name));
+  const url = `${PUBCHEM_URL}/pug/compound/name/${searchedName}/property/${properties}/JSON`;
+  const response = await fetch(url);
+  if (response.status === 404) return null; // not found
+  if (!response.ok) throw new Error('PubChem is not responding');
 
-  const datos = await respuesta.json();
-  const p = datos.PropertyTable.Properties[0]; // el primer resultado es el más relevante
+  const data = await response.json();
+  const p = data.PropertyTable.Properties[0]; // the first result is the most relevant
   return {
-    cid: p.CID,                          // número de identificación en PubChem
+    cid: p.CID,                          // identification number in PubChem
     formula: p.MolecularFormula,
-    pm: parseFloat(p.MolecularWeight),   // PubChem lo envía como texto: "106.12"
+    mw: parseFloat(p.MolecularWeight),   // PubChem sends it as text: "106.12"
     smiles: p.SMILES,
   };
 }
 
-// Seguridad (GHS) de un compuesto a partir de su CID:
-//   { pictogramas: ['GHS02', 'GHS07'], senal: 'Danger', frases: ['H225: Highly flammable…', …] }
-// Si PubChem no tiene clasificación, devuelve listas vacías.
-async function pubchemSeguridad(cid) {
-  const url = `${PUBCHEM}/pug_view/data/compound/${cid}/JSON?heading=GHS+Classification`;
-  const respuesta = await fetch(url);
-  if (respuesta.status === 404) return { pictogramas: [], senal: '', frases: [] };
-  if (!respuesta.ok) throw new Error('PubChem no responde');
-  const datos = await respuesta.json();
+// Safety data (GHS) of a compound, from its CID:
+//   { pictograms: ['GHS02', 'GHS07'], signal: 'Danger', statements: ['H225: Highly flammable…', …] }
+// If PubChem has no classification, it returns empty lists.
+async function pubchemSafety(cid) {
+  const url = `${PUBCHEM_URL}/pug_view/data/compound/${cid}/JSON?heading=GHS+Classification`;
+  const response = await fetch(url);
+  if (response.status === 404) return { pictograms: [], signal: '', statements: [] };
+  if (!response.ok) throw new Error('PubChem is not responding');
+  const data = await response.json();
 
-  // La respuesta es un árbol de secciones. Recorremos todas y juntamos
-  // en orden los bloques de información ("Information").
-  const bloques = [];
-  const recorrer = (seccion) => {
-    bloques.push(...(seccion.Information ?? []));
-    (seccion.Section ?? []).forEach(recorrer);
+  // The answer is a tree of sections. We walk through all of them and
+  // collect, in order, their blocks of information ("Information").
+  const blocks = [];
+  const walk = (section) => {
+    blocks.push(...(section.Information ?? []));
+    (section.Section ?? []).forEach(walk);
   };
-  recorrer(datos.Record);
+  walk(data.Record);
 
-  // PubChem repite la clasificación de varias fuentes: usamos la primera,
-  // que es el resumen oficial de la ECHA (Agencia Europea de Sustancias Químicas).
-  const primerBloque = (nombre) =>
-    bloques.find(b => b.Name === nombre)?.Value?.StringWithMarkup ?? [];
+  // PubChem repeats the classification from several sources: we use the first,
+  // which is the official summary of ECHA (European Chemicals Agency).
+  const firstBlock = (name) =>
+    blocks.find(b => b.Name === name)?.Value?.StringWithMarkup ?? [];
 
-  const pictogramas = primerBloque('Pictogram(s)')
+  const pictograms = firstBlock('Pictogram(s)')
     .flatMap(s => s.Markup ?? [])
     .map(m => m.URL.match(/GHS\d\d/)?.[0]) // ".../images/ghs/GHS07.svg" → "GHS07"
     .filter(Boolean);
 
   return {
-    pictogramas: [...new Set(pictogramas)], // Set quita los repetidos
-    senal: primerBloque('Signal')[0]?.String ?? '',
-    frases: primerBloque('GHS Hazard Statements').map(s => s.String),
+    pictograms: [...new Set(pictograms)], // a Set removes duplicates
+    signal: firstBlock('Signal')[0]?.String ?? '',
+    statements: firstBlock('GHS Hazard Statements').map(s => s.String),
   };
 }
 
-// Dirección de la ficha del compuesto en la web de PubChem.
-function pubchemEnlace(cid) {
+// Address of the compound's page on the PubChem website.
+function pubchemLink(cid) {
   return `https://pubchem.ncbi.nlm.nih.gov/compound/${cid}`;
 }

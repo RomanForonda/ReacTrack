@@ -1,135 +1,89 @@
 # ⚗️ ReacTrack
 
-Cuaderno de laboratorio electrónico para química orgánica, sencillo y adaptado al móvil.
+A simple, mobile-friendly electronic lab notebook for organic chemistry.
+Available in **English and Spanish** (selector at the top right).
 
-## Cómo abrirlo
+Live version: https://romanforonda.github.io/ReacTrack/
 
-Haz doble clic en `index.html`: se abre en tu navegador. No hace falta instalar nada.
+## How to open it
 
-> ⚠️ **Los datos se guardan solo en ese navegador y en ese dispositivo.**
-> Si borras los datos del navegador, se pierden. Usa **«Exportar copia completa»** a menudo
-> y guarda el `.json` en OneDrive, Google Drive o similar.
+Double-click `index.html`: it opens in your browser. Nothing needs to be installed.
 
-## Qué hace la versión 0.1
+> ⚠️ **Data is saved only in that browser, on that device.**
+> If you clear the browser data, it is lost. Use **“Export full backup”** often
+> and keep the `.json` in OneDrive, Google Drive or similar.
 
-- Lista de experimentos con buscador y estado (Planificado, En curso, Terminado, Fallido).
-- Para cada experimento: código, fecha, título, procedimiento y observaciones.
-- Tabla de reactivos: con la escala (mmol del limitante), el PM y los equivalentes
-  calcula automáticamente los mmol y la masa (mg) de cada reactivo.
-- Rendimiento a partir de la masa de producto obtenida (supone estequiometría 1:1).
-- Exportar e importar copias de seguridad (`.json`).
+## What it does
 
-## Novedades de la versión 0.2
+- **Notebooks**, one per project, each with its own code prefix (e.g. `LIG-001`).
+- **Reactions** with general data, a **reaction scheme** drawn from SMILES,
+  conditions, procedure, purification and notes.
+- **Reagents and solvents table**: one row per compound with MW, mass, mmol, eq,
+  volume, density and **role** (reactant, catalyst, solvent or product).
+  Type one of mass, mmol, eq or mL and the rest is calculated. Weighing the 1 eq
+  reactant updates the scale. Products show their **yield**.
+- **PubChem**: name suggestions, and MW, formula, SMILES and **GHS hazard
+  pictograms** filled in automatically. Paste a SMILES yourself and the formula
+  and MW are calculated.
+- **Papers (PDF) and photos** attached to each reaction.
+- **Duplicate** a reaction to repeat it or change its scale.
+- **Closed reactions**: saving one as “Done” makes it read only, with a history
+  of every closing and unlocking.
+- **Search** across all notebooks, ignoring accents and capitals.
+- **Full backup** in a single `.json` file (data + papers + photos).
 
-- **Conexión con PubChem**: al escribir el nombre de un reactivo (en inglés) aparecen
-  sugerencias, y al elegirlo se rellenan el PM, la fórmula y el SMILES automáticamente.
-  Sin internet, la app sigue funcionando y el PM se escribe a mano.
-- **Disolventes** con volumen (mL) y cálculo de la concentración del limitante (M).
-- **Condiciones**: temperatura (con sugerencias: t.a., 0 °C, reflujo…) y tiempo de reacción.
-- Pulsar Enter en un campo ya no guarda el experimento por accidente.
+## Version history
 
-## Novedades de la versión 0.3
+- **v0.1** – Experiments, reagents with calculations, yield, backups.
+- **v0.2** – Solvents, conditions and automatic data from PubChem.
+- **v0.3** – Logo, tabs, papers (PDF) and photos.
+- **v0.4** – Reaction scheme with structures, several products, MW from SMILES.
+- **v0.5** – Main menu, notebooks per project, global search, schemes on the cards.
+- **v0.6** – Single compounds table with roles, purification, GHS safety,
+  duplicate, closed reactions and full backup.
+- **v0.7** – Code translated to English; app in **English or Spanish**.
+  Data saved by earlier versions is converted automatically the first time
+  (the old copy is kept untouched in the browser), and old backups can still be imported.
 
-- **Logo** en la barra superior y como icono de la pestaña del navegador (`logo.svg`).
-- Cada experimento tiene **pestañas**: *Experimento*, *Papers* y *Fotos*.
-- **Papers**: adjunta PDF; al pulsar el nombre se abre en otra pestaña.
-- **Fotos**: galería de miniaturas; en el móvil puedes hacer la foto directamente
-  con la cámara. Al pulsarla se ve a tamaño completo.
-- Los archivos se guardan en el navegador con **IndexedDB** (admite archivos grandes).
-  Igual que los datos, solo están en el dispositivo donde los añadiste, y
-  **todavía no se incluyen en «Exportar copia»**.
+## How the code is organized
 
-## Novedades de la versión 0.4
+| File             | What it contains                                             | Language   |
+|------------------|--------------------------------------------------------------|------------|
+| `index.html`     | The **structure**: fields, buttons, tables                   | HTML       |
+| `styles.css`     | The **look**: colours, sizes, phone/computer                 | CSS        |
+| `i18n.js`        | The **translations**: every visible text in English and Spanish | JavaScript |
+| `app.js`         | The **behaviour**: views, saving, duplicating, closing       | JavaScript |
+| `components.js`  | The **compounds table**: calculations, roles, safety         | JavaScript |
+| `storage.js`     | **Where data is saved**, and conversion of data from old versions | JavaScript |
+| `notebooks.js`   | The **notebooks** (projects) and their edit window           | JavaScript |
+| `search.js`      | The **search** across all notebooks                          | JavaScript |
+| `backup.js`      | The **full backup** (export/import)                          | JavaScript |
+| `structures.js`  | **Drawing of molecules and schemes**, formula and MW from SMILES | JavaScript |
+| `pubchem.js`     | The **connection to PubChem** (names, MW, SMILES, hazards)   | JavaScript |
+| `files.js`       | The **store of papers and photos** (IndexedDB)               | JavaScript |
+| `lib/`           | Third-party libraries (SmilesDrawer, MIT licence) and GHS pictograms (`lib/ghs/`): no need to touch them | JavaScript / SVG |
+| `logo.svg`       | The **logo** (vector drawing, editable as text)              | SVG        |
 
-- **Esquema de reacción** al principio de cada experimento: materiales de partida →
-  productos, dibujados a partir de su SMILES. Sobre la flecha aparecen los reactivos
-  sin estructura (p. ej. «NaOH (aq)»); debajo, disolventes, temperatura y tiempo.
-- **Varios productos** por experimento, cada uno con su masa y su rendimiento.
-- Cada reactivo y producto tiene un campo **SMILES**: se rellena solo desde PubChem,
-  o puedes pegarlo tú (p. ej. desde ChemDraw) y la app calcula **fórmula y PM**.
-- Truco: un reactivo que quieras sobre la flecha en vez de dibujado (base, catalizador…)
-  → deja su SMILES vacío.
-- Los experimentos anteriores se adaptan solos (su producto pasa a la tabla nueva).
+`app.js` is split into numbered sections (1. Settings, 2. Data, … 12. Start-up).
 
-## Novedades de la versión 0.5
+## First changes to practise
 
-- **Menú principal** con tres secciones (abajo en el móvil, arriba en el ordenador):
-  - **Cuaderno**: las reacciones del cuaderno en el que estás trabajando.
-  - **Cuadernos**: un cuaderno por proyecto, cada uno con su prefijo de códigos
-    (p. ej. `LIG-001`). Al pulsar uno pasa a ser el actual. Aquí están también las copias.
-  - **Buscar**: en todos los cuadernos a la vez, por reactivo, producto, SMILES,
-    disolvente, código, título, procedimiento… Sin importar tildes ni mayúsculas,
-    y con filtros por cuaderno y estado.
-- Cada tarjeta muestra un **esquema resumido** con las estructuras.
-- Una reacción se puede **mover de cuaderno** desde su ficha (campo «Cuaderno»).
-- Solo se pueden borrar cuadernos vacíos, para no perder reacciones por accidente.
-- Tus reacciones anteriores pasan solas a un primer cuaderno, «Mi cuaderno».
+1. **Change the main colour**: in `styles.css`, change `--color-primary`.
+2. **Your initials in the codes**: in `app.js`, change `CODE_PREFIX = 'EXP'`.
+3. **Fix or change a text**: in `i18n.js`, find it in the `en` or `es` block.
+4. **Density of a liquid you use often**: add it to `KNOWN_LIQUIDS` in `components.js`.
+5. **Add a new field** (e.g. “Rf”):
+   - in `index.html`, copy a `<label>…</label>`, set `name="rf"` and
+     `data-i18n="general.rf"` on its text;
+   - in `i18n.js`, add `'general.rf': 'Rf'` to both `en` and `es`;
+   - in `app.js`, add `'rf'` to the `FIELDS` list.
 
-## Novedades de la versión 0.6
+After each change, save the file and reload the page (F5).
+If something fails, press **F12 → Console** in the browser: errors show up there.
 
-- **Nueva ficha de reacción**: tras *Datos generales* y el *Esquema* vienen
-  *Reactivos y disolventes* (una sola tabla), *Condiciones*, *Procedimiento*,
-  *Purificación* y *Observaciones*.
-- **Tabla única de compuestos**: cada fila es un compuesto con PM, masa (mg), mmol,
-  eq, volumen (mL), densidad y **rol** (reactivo, catalizador, disolvente o producto).
-  Escribe *uno* de masa, mmol, eq o mL y la app calcula el resto. Los disolventes
-  comunes traen ya su densidad. Si pesas el reactivo de 1 eq, la escala se actualiza sola.
-- El **rol** decide el esquema: catalizadores sobre la flecha, disolventes debajo.
-- **Condiciones**: temperatura, tiempo, atmósfera (aire, N₂, Ar) y concentración.
-- **Purificación**: método (recristalización, columna, destilación…) y detalles.
-- **Seguridad**: pictogramas de peligro GHS de PubChem en cada compuesto y un
-  resumen de los peligros de toda la reacción. Pulsa un pictograma para ver la ficha.
-- **Duplicar** una reacción, para repetirla o cambiar la escala (multiplica las cantidades).
-- **Reacciones cerradas**: al guardar una como «Terminado» queda en solo lectura, con
-  la fecha de cierre. Para cambiarla hay que desbloquearla, y queda en su historial.
-  (Las reacciones terminadas con versiones anteriores no se cierran solas.)
-- **Copia de seguridad completa**: un solo `.json` con cuadernos, reacciones,
-  papers y fotos. Las copias antiguas se pueden seguir importando.
-- Los datos anteriores se adaptan solos a la tabla nueva.
+## Roadmap
 
-## Cómo está organizado el código
-
-| Archivo      | Qué contiene                                     | Lenguaje   |
-|--------------|--------------------------------------------------|------------|
-| `index.html` | La **estructura**: campos, botones, tablas       | HTML       |
-| `styles.css` | El **aspecto**: colores, tamaños, móvil/ordenador | CSS        |
-| `app.js`     | El **comportamiento**: vistas, guardar, duplicar, cerrar | JavaScript |
-| `componentes.js` | La **tabla de compuestos**: cálculos, roles, seguridad | JavaScript |
-| `copias.js`  | La **copia de seguridad completa** (exportar/importar) | JavaScript |
-| `pubchem.js` | La **conexión con PubChem** (nombres, PM, SMILES) | JavaScript |
-| `archivos.js` | El **almacén de papers y fotos** (IndexedDB)   | JavaScript |
-| `estructuras.js` | **Dibujo de moléculas y esquemas**, fórmula y PM desde el SMILES | JavaScript |
-| `cuadernos.js` | Los **cuadernos** (proyectos) y su ventana de edición | JavaScript |
-| `busqueda.js` | La **búsqueda** en todos los cuadernos           | JavaScript |
-| `lib/`       | Librerías de otros autores (SmilesDrawer, licencia MIT) y pictogramas GHS (`lib/ghs/`) — no hace falta tocarlas | JavaScript / SVG |
-| `logo.svg`   | El **logo** (dibujo vectorial, editable como texto) | SVG     |
-
-`app.js` está dividido en secciones numeradas (1. Ajustes, 2. Datos, … 12. Arranque).
-Para añadir la densidad de un líquido que uses a menudo, edita `LIQUIDOS_CONOCIDOS` en `componentes.js`.
-
-## Primeros cambios para practicar
-
-1. **Cambiar el color principal**: en `styles.css`, cambia `--color-principal`.
-2. **Tus iniciales en los códigos**: en `app.js`, cambia `PREFIJO_CODIGO = 'EXP'`.
-3. **Añadir un estado nuevo** (p. ej. «Pendiente de análisis»): añade un
-   `<option>` en el `<select name="estado">` de `index.html`.
-4. **Añadir un campo nuevo** (p. ej. «Rf»):
-   - en `index.html`, copia un `<label>…</label>` y ponle `name="rf"`;
-   - en `app.js`, añade `'rf'` a la lista `CAMPOS`.
-
-Tras cada cambio, guarda el archivo y recarga la página (F5).
-Si algo falla, pulsa **F12 → Consola** en el navegador: ahí aparecen los errores.
-
-## Hoja de ruta (ideas para ir creciendo)
-
-- [x] **v0.1** – Experimentos, reactivos con cálculos, rendimiento, copias de seguridad.
-- [x] **v0.2** – Disolventes, condiciones y datos automáticos desde PubChem.
-- [x] **v0.3** – Logo, pestañas, papers (PDF) y fotos.
-- [x] **v0.4** – Esquema de reacción con estructuras, varios productos, PM desde SMILES.
-- [x] **v0.5** – Menú principal, cuadernos por proyecto, búsqueda global, esquemas en las tarjetas.
-- [x] Publicada con GitHub Pages: https://romanforonda.github.io/ReacTrack/
-- [x] **v0.6** – Tabla única de compuestos con roles, purificación, seguridad GHS, duplicar, reacciones cerradas y copia completa.
-- [ ] Instalable en el móvil y funcionando sin conexión (PWA).
-- [ ] Búsqueda por subestructura (p. ej. «todas las reacciones con un anillo de piridina»).
-- [ ] Editor de estructuras (dibujar moléculas con el dedo/ratón).
-- [ ] **v1.0** – Sincronizar entre dispositivos con cuenta de usuario (base de datos en la nube).
+- [ ] Installable on the phone and working offline (PWA).
+- [ ] Substructure search (e.g. “all reactions with a pyridine ring”).
+- [ ] Structure editor (draw molecules with finger/mouse).
+- [ ] **v1.0** – Sync between devices with a user account (cloud database).

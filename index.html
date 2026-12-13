@@ -1,371 +1,372 @@
 <!DOCTYPE html>
 <!--
   ReacTrack · index.html
-  ESTRUCTURA de la página: qué elementos hay (botones, campos, tablas...).
-  El aspecto está en styles.css y el comportamiento en app.js.
-  Los atributos id="..." son los "nombres" que usa app.js para encontrar cada elemento.
+  STRUCTURE of the page: which elements exist (buttons, fields, tables...).
+  The look is in styles.css and the behaviour in the .js files.
+  id="..." attributes are the "names" the JavaScript uses to find each element.
+
+  TRANSLATIONS: visible texts are not written here but in i18n.js.
+  data-i18n="key"             → the element's text is TEXTS[language].key
+  data-i18n-placeholder="key" → same, for the grey hint inside a field
+  data-i18n-html="key"        → same, but the text may contain <strong>, <br>…
+  data-i18n-value="key"       → same, for the value of a suggestion (<datalist>)
+  The English text written inside each element is only a fallback.
 -->
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <!-- Hace que la página se adapte al ancho de la pantalla del móvil -->
+  <!-- Makes the page adapt to the width of the phone screen -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ReacTrack · Cuaderno de laboratorio</title>
+  <title>ReacTrack · Lab notebook</title>
   <link rel="stylesheet" href="styles.css">
-  <!-- Icono de la pestaña del navegador -->
+  <!-- Browser tab icon -->
   <link rel="icon" href="logo.svg" type="image/svg+xml">
 </head>
 <body>
 
-  <header class="barra-superior">
+  <header class="top-bar">
     <img src="logo.svg" alt="" class="logo">
     <h1>ReacTrack</h1>
+    <!-- Language selector: i18n.js handles it -->
+    <select id="language-select" class="language-select" aria-label="Language / Idioma">
+      <option value="en">EN · English</option>
+      <option value="es">ES · Español</option>
+    </select>
   </header>
 
-  <!-- ===================== MENÚ PRINCIPAL ===================== -->
-  <!-- En el móvil va abajo (como en las apps); en pantallas grandes, arriba.
-       data-vista dice qué vista muestra cada botón. Los iconos son SVG sencillos. -->
-  <nav class="menu-principal" id="menu-principal">
-    <button type="button" data-vista="vista-cuaderno">
+  <!-- ===================== MAIN MENU ===================== -->
+  <!-- On the phone it sits at the bottom (like apps do); on big screens, at the top.
+       data-view says which view each button shows. The icons are simple SVGs. -->
+  <nav class="main-menu" id="main-menu">
+    <button type="button" data-view="view-notebook">
       <svg viewBox="0 0 24 24"><path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3z M5 18a3 3 0 0 1 3-3h11 M9 7h6"/></svg>
-      Cuaderno
+      <span data-i18n="menu.notebook">Notebook</span>
     </button>
-    <button type="button" data-vista="vista-cuadernos">
+    <button type="button" data-view="view-notebooks">
       <svg viewBox="0 0 24 24"><path d="M4 4h4v16H4z M10 4h4v16h-4z M16.5 4.5l3.8 1.2-4.6 14.9-3.8-1.2z"/></svg>
-      Cuadernos
+      <span data-i18n="menu.notebooks">Notebooks</span>
     </button>
-    <button type="button" data-vista="vista-busqueda">
+    <button type="button" data-view="view-search">
       <svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z M15.5 15.5L20 20"/></svg>
-      Buscar
+      <span data-i18n="menu.search">Search</span>
     </button>
   </nav>
 
   <main>
 
-    <!-- ===================== VISTA 1: CUADERNO ACTUAL ===================== -->
-    <section id="vista-cuaderno">
-      <div class="cabecera-vista">
+    <!-- ===================== VIEW 1: CURRENT NOTEBOOK ===================== -->
+    <section id="view-notebook">
+      <div class="view-header">
         <div>
-          <h2 id="nombre-cuaderno-actual"></h2>
-          <p class="texto-suave" id="descripcion-cuaderno-actual"></p>
+          <h2 id="current-notebook-name"></h2>
+          <p class="muted" id="current-notebook-description"></p>
         </div>
-        <button type="button" id="btn-nuevo" class="boton-principal">+ Nueva reacción</button>
+        <button type="button" id="btn-new-reaction" class="btn-primary" data-i18n="notebook.newReaction">+ New reaction</button>
       </div>
 
-      <!-- app.js rellena esta lista con una "tarjeta" por experimento -->
-      <ul class="lista-tarjetas" id="lista-experimentos"></ul>
-      <p id="mensaje-vacio" class="texto-suave">
-        Este cuaderno aún no tiene reacciones. Pulsa «+ Nueva reacción» para crear la primera.
+      <!-- app.js fills this list with one "card" per experiment -->
+      <ul class="card-list" id="experiment-list"></ul>
+      <p id="empty-message" class="muted" data-i18n="notebook.empty">
+        This notebook has no reactions yet. Tap “+ New reaction” to create the first one.
       </p>
     </section>
 
-    <!-- ===================== VISTA 2: TODOS LOS CUADERNOS ===================== -->
-    <section id="vista-cuadernos" hidden>
-      <div class="cabecera-vista">
-        <h2>Cuadernos</h2>
-        <button type="button" id="btn-nuevo-cuaderno" class="boton-principal">+ Nuevo cuaderno</button>
+    <!-- ===================== VIEW 2: ALL NOTEBOOKS ===================== -->
+    <section id="view-notebooks" hidden>
+      <div class="view-header">
+        <h2 data-i18n="notebooks.title">Notebooks</h2>
+        <button type="button" id="btn-new-notebook" class="btn-primary" data-i18n="notebooks.new">+ New notebook</button>
       </div>
 
-      <!-- cuadernos.js rellena esta lista -->
-      <ul class="lista-tarjetas" id="lista-cuadernos"></ul>
+      <!-- notebooks.js fills this list -->
+      <ul class="card-list" id="notebook-list"></ul>
 
-      <!-- Copias de seguridad: los datos viven solo en este navegador -->
-      <h3>Copia de seguridad</h3>
-      <div class="fila-acciones">
-        <button type="button" id="btn-exportar">Exportar copia completa</button>
-        <label class="boton">
-          Importar copia
-          <input type="file" id="input-importar" accept=".json,application/json" hidden>
+      <!-- Backups: the data only lives in this browser -->
+      <h3 data-i18n="backup.title">Backup</h3>
+      <div class="actions-row">
+        <button type="button" id="btn-export" data-i18n="backup.export">Export full backup</button>
+        <label class="btn">
+          <span data-i18n="backup.import">Import backup</span>
+          <input type="file" id="input-import" accept=".json,application/json" hidden>
         </label>
       </div>
-      <p class="texto-suave">
-        Un solo archivo .json con todos los cuadernos, reacciones, papers y fotos.
-        Guárdalo en la nube (Drive, OneDrive…) o úsalo para pasar tus datos a otro dispositivo.
+      <p class="muted" data-i18n="backup.description">
+        A single .json file with all notebooks, reactions, papers and photos.
       </p>
     </section>
 
-    <!-- ===================== VISTA 3: BÚSQUEDA ===================== -->
-    <section id="vista-busqueda" hidden>
-      <h2>Buscar reacciones</h2>
-      <input type="search" id="texto-busqueda"
-        placeholder="Reactivo, producto, disolvente, código, título…">
-      <div class="filtros">
-        <select id="filtro-cuaderno"></select>
-        <select id="filtro-estado">
-          <option value="">Todos los estados</option>
-          <option>Planificado</option>
-          <option>En curso</option>
-          <option>Terminado</option>
-          <option>Fallido</option>
+    <!-- ===================== VIEW 3: SEARCH ===================== -->
+    <section id="view-search" hidden>
+      <h2 data-i18n="search.title">Search reactions</h2>
+      <input type="search" id="search-text" data-i18n-placeholder="search.placeholder">
+      <div class="filters">
+        <select id="filter-notebook"></select>
+        <select id="filter-status">
+          <option value="" data-i18n="search.allStatuses">All statuses</option>
+          <option value="planned" data-i18n="status.planned">Planned</option>
+          <option value="running" data-i18n="status.running">Running</option>
+          <option value="done" data-i18n="status.done">Done</option>
+          <option value="failed" data-i18n="status.failed">Failed</option>
         </select>
       </div>
-      <p class="texto-suave" id="resumen-busqueda"></p>
-      <!-- busqueda.js rellena esta lista -->
-      <ul class="lista-tarjetas" id="resultados-busqueda"></ul>
+      <p class="muted" id="search-summary"></p>
+      <!-- search.js fills this list -->
+      <ul class="card-list" id="search-results"></ul>
     </section>
 
-    <!-- ===================== VISTA 4: EDITOR DE UN EXPERIMENTO ===================== -->
-    <!-- "hidden" la oculta al principio; app.js la muestra al abrir un experimento -->
-    <section id="vista-editor" hidden>
-      <form id="formulario">
-        <button type="button" id="btn-volver">← Volver</button>
+    <!-- ===================== VIEW 4: EXPERIMENT EDITOR ===================== -->
+    <!-- "hidden" hides it at first; app.js shows it when an experiment is opened -->
+    <section id="view-editor" hidden>
+      <form id="experiment-form">
+        <button type="button" id="btn-back" data-i18n="editor.back">← Back</button>
 
-        <!-- Aviso de reacción cerrada (solo lectura). app.js lo muestra u oculta. -->
-        <div class="aviso-cerrado" id="aviso-cerrado" hidden>
+        <!-- Closed-reaction banner (read only). app.js shows or hides it. -->
+        <div class="closed-banner" id="closed-banner" hidden>
           <div>
-            <strong id="texto-cerrado"></strong>
-            <ul class="texto-suave" id="historial-cerrado"></ul>
+            <strong id="closed-text"></strong>
+            <ul class="muted" id="closed-history"></ul>
           </div>
-          <button type="button" id="btn-desbloquear">Desbloquear para editar</button>
+          <button type="button" id="btn-unlock" data-i18n="closed.unlock">Unlock to edit</button>
         </div>
 
-        <!-- Pestañas: cada botón muestra el panel cuyo id está en data-panel -->
-        <nav class="pestanas">
-          <button type="button" class="pestana" data-panel="panel-datos">Experimento</button>
-          <button type="button" class="pestana" data-panel="panel-papers">
-            Papers <span class="contador" id="contador-papers"></span>
+        <!-- Tabs: each button shows the panel whose id is in data-panel -->
+        <nav class="tabs">
+          <button type="button" class="tab" data-panel="panel-data">
+            <span data-i18n="tabs.experiment">Experiment</span>
           </button>
-          <button type="button" class="pestana" data-panel="panel-fotos">
-            Fotos <span class="contador" id="contador-fotos"></span>
+          <button type="button" class="tab" data-panel="panel-papers">
+            <span data-i18n="tabs.papers">Papers</span> <span class="counter" id="counter-papers"></span>
+          </button>
+          <button type="button" class="tab" data-panel="panel-photos">
+            <span data-i18n="tabs.photos">Photos</span> <span class="counter" id="counter-photos"></span>
           </button>
         </nav>
 
-        <!-- ========== PESTAÑA 1: datos del experimento ========== -->
-        <div class="panel" id="panel-datos">
+        <!-- ========== TAB 1: experiment data ========== -->
+        <div class="panel" id="panel-data">
 
         <fieldset>
-          <legend>Datos generales</legend>
-          <div class="rejilla">
-            <!-- El atributo name="..." debe coincidir con la lista CAMPOS de app.js -->
-            <label>Código
-              <input name="codigo" required placeholder="EXP-001">
+          <legend data-i18n="general.title">General data</legend>
+          <div class="grid">
+            <!-- name="..." must match the FIELDS list in app.js -->
+            <label><span data-i18n="general.code">Code</span>
+              <input name="code" required placeholder="EXP-001">
             </label>
-            <label>Fecha
-              <input name="fecha" type="date">
+            <label><span data-i18n="general.date">Date</span>
+              <input name="date" type="date">
             </label>
-            <label>Título
-              <input name="titulo" placeholder="p. ej. Esterificación de Fischer">
+            <label><span data-i18n="general.reactionTitle">Title</span>
+              <input name="title" data-i18n-placeholder="general.titlePlaceholder">
             </label>
-            <label>Estado
-              <select name="estado">
-                <option>Planificado</option>
-                <option>En curso</option>
-                <option>Terminado</option>
-                <option>Fallido</option>
+            <label><span data-i18n="general.status">Status</span>
+              <select name="status">
+                <option value="planned" data-i18n="status.planned">Planned</option>
+                <option value="running" data-i18n="status.running">Running</option>
+                <option value="done" data-i18n="status.done">Done</option>
+                <option value="failed" data-i18n="status.failed">Failed</option>
               </select>
             </label>
-            <label>Cuaderno
-              <!-- app.js lo rellena con los cuadernos; cambiarlo mueve la reacción -->
-              <select name="cuadernoId"></select>
+            <label><span data-i18n="general.notebook">Notebook</span>
+              <!-- app.js fills it with the notebooks; changing it moves the reaction -->
+              <select name="notebookId"></select>
             </label>
           </div>
         </fieldset>
 
         <fieldset>
-          <legend>Esquema de reacción</legend>
-          <!-- app.js dibuja aquí: materiales de partida → productos -->
-          <div class="esquema" id="esquema"></div>
-          <p class="texto-suave" id="sin-esquema">
-            Añade reactivos y productos con SMILES para ver aquí el esquema.
+          <legend data-i18n="scheme.title">Reaction scheme</legend>
+          <!-- app.js draws here: starting materials → products -->
+          <div class="scheme" id="scheme"></div>
+          <p class="muted" id="no-scheme" data-i18n="scheme.empty">
+            Add reactants and products with SMILES to see the scheme here.
           </p>
         </fieldset>
 
         <fieldset>
-          <legend>Reactivos y disolventes</legend>
-          <label class="campo-escala">Escala (mmol del reactivo limitante)
-            <input name="escala" type="number" step="any" min="0" inputmode="decimal">
+          <legend data-i18n="components.title">Reagents and solvents</legend>
+          <label class="scale-field"><span data-i18n="components.scale">Scale (mmol of limiting reagent)</span>
+            <input name="scale" type="number" step="any" min="0" inputmode="decimal">
           </label>
 
-          <!-- En el móvil la tabla se puede desplazar en horizontal -->
-          <div class="tabla-scroll">
-            <table class="tabla-componentes">
+          <!-- On the phone the table can be scrolled sideways -->
+          <div class="table-scroll">
+            <table class="components-table">
               <thead>
                 <tr>
-                  <th>Compuesto</th>
-                  <th>PM<br><small>g/mol</small></th>
-                  <th>Masa<br><small>mg</small></th>
+                  <th data-i18n="components.compound">Compound</th>
+                  <th data-i18n-html="components.mw">MW<br><small>g/mol</small></th>
+                  <th data-i18n-html="components.mass">Mass<br><small>mg</small></th>
                   <th>mmol</th>
-                  <th>Eq.</th>
-                  <th>Vol.<br><small>mL</small></th>
-                  <th>Densidad<br><small>g/mL</small></th>
-                  <th>Rol</th>
+                  <th data-i18n="components.equiv">Eq.</th>
+                  <th data-i18n-html="components.volume">Vol.<br><small>mL</small></th>
+                  <th data-i18n-html="components.density">Density<br><small>g/mL</small></th>
+                  <th data-i18n="components.role">Role</th>
                   <th></th>
                 </tr>
               </thead>
-              <!-- componentes.js añade aquí una fila <tr> por compuesto -->
-              <tbody id="cuerpo-componentes"></tbody>
+              <!-- components.js adds one <tr> row per compound here -->
+              <tbody id="components-body"></tbody>
             </table>
           </div>
-          <button type="button" id="btn-anadir-componente">+ Añadir compuesto</button>
-          <!-- componentes.js pone aquí los pictogramas de peligro de toda la reacción -->
-          <p class="resumen-peligros" id="resumen-peligros" hidden></p>
-          <details class="ayuda">
-            <summary>¿Cómo funciona la tabla?</summary>
-            <ul>
-              <li>Escribe el nombre (en inglés, abreviatura como «THF» o un disolvente común
-                en español): la app busca en PubChem el PM, el SMILES y los peligros.
-                Si no lo encuentra, pega tú el SMILES y calcula la fórmula y el PM.</li>
-              <li>Escribe <strong>uno</strong> de estos datos: masa, mmol, eq o mL.
-                La app calcula los demás a partir del último que escribas.</li>
-              <li>Si pesas el reactivo de 1 eq (el limitante), la escala se actualiza sola.</li>
-              <li>Los mL necesitan la densidad (los disolventes comunes la traen ya puesta).</li>
-              <li>Productos: escribe la masa obtenida y verás el rendimiento
-                (supone 1 mol de producto por mol de limitante).</li>
-              <li>El rol decide el esquema: reactivos a la izquierda, catalizadores sobre la
-                flecha, disolventes debajo y productos a la derecha.</li>
-            </ul>
+          <button type="button" id="btn-add-component" data-i18n="components.add">+ Add compound</button>
+          <!-- components.js puts the hazard pictograms of the whole reaction here -->
+          <p class="hazard-summary" id="hazard-summary" hidden></p>
+          <details class="help">
+            <summary data-i18n="components.helpTitle">How does the table work?</summary>
+            <!-- The list items are in i18n.js (components.help) -->
+            <ul data-i18n-html="components.help"></ul>
           </details>
         </fieldset>
 
         <fieldset>
-          <legend>Condiciones</legend>
-          <div class="rejilla">
-            <label>Temperatura
-              <input name="temperatura" list="lista-temperaturas" placeholder="p. ej. 0 °C → t.a.">
+          <legend data-i18n="conditions.title">Conditions</legend>
+          <div class="grid">
+            <label><span data-i18n="conditions.temperature">Temperature</span>
+              <input name="temperature" list="temperature-list" data-i18n-placeholder="conditions.temperaturePlaceholder">
             </label>
-            <label>Tiempo de reacción
-              <span class="campo-con-unidad">
-                <input name="tiempo" type="number" step="any" min="0" inputmode="decimal">
-                <select name="unidadTiempo">
-                  <option>h</option>
-                  <option>min</option>
-                  <option>días</option>
+            <label><span data-i18n="conditions.time">Reaction time</span>
+              <span class="field-with-unit">
+                <input name="time" type="number" step="any" min="0" inputmode="decimal">
+                <select name="timeUnit">
+                  <option value="h" data-i18n="unit.h">h</option>
+                  <option value="min" data-i18n="unit.min">min</option>
+                  <option value="days" data-i18n="unit.days">days</option>
                 </select>
               </span>
             </label>
-            <label>Atmósfera
-              <select name="atmosfera">
-                <option>Aire</option>
-                <option>N₂</option>
-                <option>Ar</option>
+            <label><span data-i18n="conditions.atmosphere">Atmosphere</span>
+              <select name="atmosphere">
+                <option value="air" data-i18n="atmosphere.air">Air</option>
+                <option value="N2">N₂</option>
+                <option value="Ar">Ar</option>
               </select>
             </label>
-            <p>Concentración (del limitante): <strong id="concentracion">—</strong></p>
+            <p><span data-i18n="conditions.concentration">Concentration (of limiting reagent):</span>
+              <strong id="concentration">—</strong></p>
           </div>
         </fieldset>
 
         <fieldset>
-          <legend>Procedimiento</legend>
-          <textarea name="procedimiento" rows="6"
-            placeholder="Paso a paso: adición, temperatura, tiempo, work-up…"></textarea>
+          <legend data-i18n="procedure.title">Procedure</legend>
+          <textarea name="procedure" rows="6" data-i18n-placeholder="procedure.placeholder"></textarea>
         </fieldset>
 
         <fieldset>
-          <legend>Purificación</legend>
-          <label>Método
-            <select name="purificacion">
+          <legend data-i18n="purification.title">Purification</legend>
+          <label><span data-i18n="purification.method">Method</span>
+            <select name="purification">
               <option value="">—</option>
-              <option>Ninguna (producto crudo)</option>
-              <option>Recristalización</option>
-              <option>Cromatografía en columna</option>
-              <option>Cromatografía preparativa (TLC/HPLC)</option>
-              <option>Destilación</option>
-              <option>Extracción</option>
-              <option>Filtración / lavado</option>
-              <option>Precipitación</option>
-              <option>Sublimación</option>
-              <option>Otro</option>
+              <option value="none" data-i18n="purification.none">None (crude product)</option>
+              <option value="recrystallization" data-i18n="purification.recrystallization">Recrystallization</option>
+              <option value="column" data-i18n="purification.column">Column chromatography</option>
+              <option value="preparative" data-i18n="purification.preparative">Preparative chromatography (TLC/HPLC)</option>
+              <option value="distillation" data-i18n="purification.distillation">Distillation</option>
+              <option value="extraction" data-i18n="purification.extraction">Extraction</option>
+              <option value="filtration" data-i18n="purification.filtration">Filtration / washing</option>
+              <option value="precipitation" data-i18n="purification.precipitation">Precipitation</option>
+              <option value="sublimation" data-i18n="purification.sublimation">Sublimation</option>
+              <option value="other" data-i18n="purification.other">Other</option>
             </select>
           </label>
-          <textarea name="purificacionDetalles" rows="3"
-            placeholder="Disolvente de recristalización, eluyente y Rf, fracciones, punto de ebullición…"></textarea>
+          <textarea name="purificationDetails" rows="3" data-i18n-placeholder="purification.placeholder"></textarea>
         </fieldset>
 
         <fieldset>
-          <legend>Observaciones</legend>
-          <textarea name="observaciones" rows="4"
-            placeholder="TLC, cambios de color, incidencias, caracterización…"></textarea>
+          <legend data-i18n="notes.title">Notes</legend>
+          <textarea name="notes" rows="4" data-i18n-placeholder="notes.placeholder"></textarea>
         </fieldset>
 
-        </div><!-- fin de la pestaña 1 (panel-datos) -->
+        </div><!-- end of tab 1 (panel-data) -->
 
-        <!-- ========== PESTAÑA 2: papers (PDF) ========== -->
+        <!-- ========== TAB 2: papers (PDF) ========== -->
         <div class="panel" id="panel-papers" hidden>
           <fieldset>
-            <legend>Papers y documentos (PDF)</legend>
-            <!-- app.js rellena esta lista -->
-            <ul class="lista-adjuntos" id="lista-papers"></ul>
-            <p class="texto-suave" id="sin-papers">Aún no hay papers en este experimento.</p>
-            <label class="boton">
-              + Añadir PDF
+            <legend data-i18n="papers.title">Papers and documents (PDF)</legend>
+            <!-- app.js fills this list -->
+            <ul class="attachment-list" id="paper-list"></ul>
+            <p class="muted" id="no-papers" data-i18n="papers.empty">No papers in this experiment yet.</p>
+            <label class="btn">
+              <span data-i18n="papers.add">+ Add PDF</span>
               <input type="file" id="input-papers" accept="application/pdf,.pdf" multiple hidden>
             </label>
           </fieldset>
         </div>
 
-        <!-- ========== PESTAÑA 3: fotos ========== -->
-        <div class="panel" id="panel-fotos" hidden>
+        <!-- ========== TAB 3: photos ========== -->
+        <div class="panel" id="panel-photos" hidden>
           <fieldset>
-            <legend>Fotos (TLC, montaje, producto…)</legend>
-            <!-- app.js rellena esta galería -->
-            <div class="galeria" id="galeria-fotos"></div>
-            <p class="texto-suave" id="sin-fotos">Aún no hay fotos en este experimento.</p>
-            <!-- En el móvil, este botón permite elegir entre la cámara y la galería -->
-            <label class="boton">
-              + Añadir fotos
-              <input type="file" id="input-fotos" accept="image/*" multiple hidden>
+            <legend data-i18n="photos.title">Photos (TLC, setup, product…)</legend>
+            <!-- app.js fills this gallery -->
+            <div class="gallery" id="photo-gallery"></div>
+            <p class="muted" id="no-photos" data-i18n="photos.empty">No photos in this experiment yet.</p>
+            <!-- On the phone, this button lets you choose between camera and gallery -->
+            <label class="btn">
+              <span data-i18n="photos.add">+ Add photos</span>
+              <input type="file" id="input-photos" accept="image/*" multiple hidden>
             </label>
           </fieldset>
         </div>
 
-        <!-- Fuera de las pestañas: se ven siempre -->
-        <div class="fila-acciones">
-          <button type="submit" class="boton-principal" id="btn-guardar">Guardar</button>
-          <button type="button" id="btn-duplicar">Duplicar</button>
-          <button type="button" id="btn-borrar" class="boton-peligro">Borrar experimento</button>
+        <!-- Outside the tabs: always visible -->
+        <div class="actions-row">
+          <button type="submit" class="btn-primary" id="btn-save" data-i18n="editor.save">Save</button>
+          <button type="button" id="btn-duplicate" data-i18n="editor.duplicate">Duplicate</button>
+          <button type="button" id="btn-delete" class="btn-danger" data-i18n="editor.delete">Delete experiment</button>
         </div>
       </form>
     </section>
 
   </main>
 
-  <!-- ===================== VENTANA: CREAR / EDITAR CUADERNO ===================== -->
-  <dialog id="dialogo-cuaderno">
-    <!-- method="dialog": al pulsar "Guardar" la ventana se cierra sola -->
-    <form method="dialog" id="formulario-cuaderno">
-      <h2 id="titulo-dialogo-cuaderno">Nuevo cuaderno</h2>
-      <label>Nombre del proyecto
-        <input name="nombre" required placeholder="p. ej. Síntesis de ligandos">
+  <!-- ===================== WINDOW: CREATE / EDIT NOTEBOOK ===================== -->
+  <dialog id="notebook-dialog">
+    <!-- method="dialog": pressing "Save" closes the window by itself -->
+    <form method="dialog" id="notebook-form">
+      <h2 id="notebook-dialog-title"></h2>
+      <label><span data-i18n="notebookDialog.name">Project name</span>
+        <input name="name" required data-i18n-placeholder="notebookDialog.namePlaceholder">
       </label>
-      <label>Prefijo de los códigos
-        <input name="prefijo" required maxlength="8" placeholder="p. ej. LIG → LIG-001">
+      <label><span data-i18n="notebookDialog.prefix">Code prefix</span>
+        <input name="prefix" required maxlength="8" data-i18n-placeholder="notebookDialog.prefixPlaceholder">
       </label>
-      <label>Descripción (opcional)
-        <textarea name="descripcion" rows="3"></textarea>
+      <label><span data-i18n="notebookDialog.description">Description (optional)</span>
+        <textarea name="description" rows="3"></textarea>
       </label>
-      <div class="fila-acciones">
-        <button type="submit" class="boton-principal">Guardar</button>
-        <button type="button" id="btn-cancelar-cuaderno">Cancelar</button>
-        <button type="button" id="btn-borrar-cuaderno" class="boton-peligro">Borrar</button>
+      <div class="actions-row">
+        <button type="submit" class="btn-primary" data-i18n="editor.save">Save</button>
+        <button type="button" id="btn-cancel-notebook" data-i18n="notebookDialog.cancel">Cancel</button>
+        <button type="button" id="btn-delete-notebook" class="btn-danger" data-i18n="notebookDialog.delete">Delete</button>
       </div>
     </form>
   </dialog>
 
-  <!-- ===================== LISTAS DE SUGERENCIAS ===================== -->
-  <!-- Un <datalist> ofrece opciones al escribir en un campo con list="..."
-       pero deja escribir cualquier otra cosa. -->
+  <!-- ===================== SUGGESTION LISTS ===================== -->
+  <!-- A <datalist> offers options while typing in a field with list="..."
+       but still lets you type anything else. -->
 
-  <!-- Nombres de PubChem: componentes.js la rellena mientras escribes -->
-  <datalist id="sugerencias-pubchem"></datalist>
+  <!-- PubChem names: components.js fills it while you type -->
+  <datalist id="pubchem-suggestions"></datalist>
 
-  <!-- Temperaturas habituales -->
-  <datalist id="lista-temperaturas">
-    <option value="t.a.">
+  <!-- Usual temperatures -->
+  <datalist id="temperature-list">
+    <option data-i18n-value="temperature.rt" value="r.t.">
     <option value="0 °C">
-    <option value="0 °C → t.a.">
+    <option data-i18n-value="temperature.zeroToRt" value="0 °C → r.t.">
     <option value="−78 °C">
-    <option value="Reflujo">
+    <option data-i18n-value="temperature.reflux" value="Reflux">
   </datalist>
 
-  <!-- El orden importa: app.js usa funciones de los archivos anteriores -->
+  <!-- Order matters: each file uses functions from the files above it -->
   <script src="lib/smiles-drawer.min.js"></script>
+  <script src="i18n.js"></script>
   <script src="pubchem.js"></script>
-  <script src="archivos.js"></script>
-  <script src="estructuras.js"></script>
-  <script src="componentes.js"></script>
-  <script src="cuadernos.js"></script>
-  <script src="busqueda.js"></script>
-  <script src="copias.js"></script>
+  <script src="files.js"></script>
+  <script src="structures.js"></script>
+  <script src="components.js"></script>
+  <script src="storage.js"></script>
+  <script src="notebooks.js"></script>
+  <script src="search.js"></script>
+  <script src="backup.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

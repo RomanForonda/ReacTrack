@@ -1,25 +1,25 @@
 /* =============================================================
    ReacTrack · styles.css
-   ASPECTO de la página: colores, tamaños, márgenes.
-   Diseño "mobile first": primero pensado para el móvil y,
-   al final del archivo, ajustes para pantallas grandes.
+   LOOK of the page: colours, sizes, margins.
+   "Mobile first" design: made for the phone first and,
+   at the end of the file, adjustments for big screens.
    ============================================================= */
 
-/* --- Colores y medidas reutilizables ---
-   Cambia un valor aquí y cambia en toda la aplicación. */
+/* --- Reusable colours and sizes ---
+   Change a value here and it changes in the whole application. */
 :root {
-  --color-principal: #2563eb;
-  --color-peligro: #dc2626;
-  --color-fondo: #f4f6f8;
-  --color-tarjeta: #ffffff;
-  --color-texto: #1f2937;
-  --color-suave: #6b7280;
-  --color-borde: #d1d5db;
-  --radio: 10px;
-  --sombra: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --color-primary: #2563eb;
+  --color-danger: #dc2626;
+  --color-background: #f4f6f8;
+  --color-card: #ffffff;
+  --color-text: #1f2937;
+  --color-muted: #6b7280;
+  --color-border: #d1d5db;
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
-/* Lo que lleva "hidden" se oculta siempre, aunque otra regla diga lo contrario */
+/* Anything with "hidden" is always hidden, even if another rule says otherwise */
 [hidden] {
   display: none !important;
 }
@@ -31,20 +31,20 @@
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: var(--color-fondo);
-  color: var(--color-texto);
+  background: var(--color-background);
+  color: var(--color-text);
   line-height: 1.5;
 }
 
-/* --- Barra superior --- */
-.barra-superior {
-  background: var(--color-principal);
+/* --- Top bar --- */
+.top-bar {
+  background: var(--color-primary);
   color: white;
   padding: 0.75rem 1rem;
-  position: sticky; /* se queda arriba al hacer scroll */
+  position: sticky; /* stays at the top when scrolling */
   top: 0;
   z-index: 10;
-  display: flex; /* logo y título en la misma línea */
+  display: flex; /* logo and title on the same line */
   align-items: center;
   gap: 0.6rem;
 }
@@ -54,9 +54,24 @@ body {
   width: auto;
 }
 
-.barra-superior h1 {
+.top-bar h1 {
   margin: 0;
   font-size: 1.25rem;
+}
+
+/* Language selector: on the right of the top bar, white on blue */
+.language-select {
+  width: auto;
+  margin-left: auto; /* pushes it to the right */
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+  color: white;
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.language-select option {
+  color: var(--color-text); /* the open list is white: dark text */
 }
 
 main {
@@ -65,46 +80,46 @@ main {
   padding: 1rem;
 }
 
-/* --- Botones --- */
+/* --- Buttons --- */
 button,
-.boton {
+.btn {
   font: inherit;
   font-size: 1rem;
   padding: 0.6rem 1rem;
-  min-height: 44px; /* tamaño cómodo para pulsar con el dedo */
+  min-height: 44px; /* comfortable size to tap with a finger */
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--color-borde);
-  border-radius: var(--radio);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
   background: white;
-  color: var(--color-texto);
+  color: var(--color-text);
   cursor: pointer;
 }
 
-.boton-principal {
-  background: var(--color-principal);
-  border-color: var(--color-principal);
+.btn-primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
   color: white;
 }
 
-.boton-peligro {
-  color: var(--color-peligro);
-  border-color: var(--color-peligro);
+.btn-danger {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
 }
 
-/* --- Campos de texto --- */
+/* --- Text fields --- */
 input,
 select,
 textarea {
   font: inherit;
-  font-size: 16px; /* con menos de 16px el iPhone hace zoom al escribir */
+  font-size: 16px; /* below 16px the iPhone zooms in while typing */
   width: 100%;
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--color-borde);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   background: white;
-  color: var(--color-texto);
+  color: var(--color-text);
 }
 
 textarea {
@@ -115,7 +130,7 @@ label {
   display: block;
   margin-bottom: 0.75rem;
   font-size: 0.9rem;
-  color: var(--color-suave);
+  color: var(--color-muted);
 }
 
 label input,
@@ -123,19 +138,19 @@ label select {
   margin-top: 0.25rem;
 }
 
-/* --- Bloques del formulario (cada <fieldset> es una "tarjeta") --- */
+/* --- Form blocks (each <fieldset> is a "card") --- */
 fieldset {
   border: none;
-  background: var(--color-tarjeta);
-  border-radius: var(--radio);
+  background: var(--color-card);
+  border-radius: var(--radius);
   padding: 1rem;
   margin: 0 0 1rem;
-  box-shadow: var(--sombra);
-  min-width: 0; /* sin esto, una tabla ancha estira la tarjeta y se sale de la pantalla del móvil */
+  box-shadow: var(--shadow);
+  min-width: 0; /* without this, a wide table stretches the card off the phone screen */
 }
 
 legend {
-  float: left; /* truco para que el título quede dentro de la tarjeta */
+  float: left; /* trick so the title stays inside the card */
   width: 100%;
   padding: 0;
   margin-bottom: 0.75rem;
@@ -146,16 +161,16 @@ legend + * {
   clear: both;
 }
 
-/* --- Lista de experimentos --- */
-.fila-acciones {
+/* --- Experiment list --- */
+.actions-row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
 
-/* Título de cada vista con su botón principal a la derecha */
-.cabecera-vista {
+/* Title of each view with its main button on the right */
+.view-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -172,65 +187,65 @@ h2 {
 h3 {
   margin: 1.5rem 0 0.5rem;
   font-size: 1rem;
-  border-top: 1px solid var(--color-borde);
+  border-top: 1px solid var(--color-border);
   padding-top: 1rem;
 }
 
-.cabecera-vista p {
+.view-header p {
   margin: 0.2rem 0 0;
 }
 
-/* Listas de tarjetas: reacciones, cuadernos y resultados de búsqueda */
-.lista-tarjetas {
+/* Card lists: reactions, notebooks and search results */
+.card-list {
   list-style: none;
   padding: 0;
   margin: 0 0 1.5rem;
 }
 
-.tarjeta {
-  background: var(--color-tarjeta);
-  border-radius: var(--radio);
+.card {
+  background: var(--color-card);
+  border-radius: var(--radius);
   padding: 0.75rem 1rem;
   margin-bottom: 0.5rem;
-  box-shadow: var(--sombra);
+  box-shadow: var(--shadow);
   cursor: pointer;
 }
 
-.tarjeta:hover {
-  outline: 2px solid var(--color-principal);
+.card:hover {
+  outline: 2px solid var(--color-primary);
 }
 
-.tarjeta-cabecera {
+.card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
 }
 
-/* Etiqueta de color según el estado (data-estado lo pone app.js) */
-.etiqueta-estado {
+/* Coloured badge depending on the status (data-status is set by app.js) */
+.status-badge {
   font-size: 0.75rem;
   padding: 0.1rem 0.6rem;
   border-radius: 999px;
   background: #e5e7eb;
   white-space: nowrap;
 }
-.etiqueta-estado[data-estado="En curso"]  { background: #fef3c7; color: #92400e; }
-.etiqueta-estado[data-estado="Terminado"] { background: #dcfce7; color: #166534; }
-.etiqueta-estado[data-estado="Fallido"]   { background: #fee2e2; color: #991b1b; }
+.status-badge[data-status="running"] { background: #fef3c7; color: #92400e; }
+.status-badge[data-status="done"]    { background: #dcfce7; color: #166534; }
+.status-badge[data-status="failed"]  { background: #fee2e2; color: #991b1b; }
 
-.texto-suave {
-  color: var(--color-suave);
+.muted {
+  color: var(--color-muted);
   font-size: 0.9rem;
 }
 
-.etiqueta-actual {
-  background: var(--color-principal);
+.badge-current {
+  background: var(--color-primary);
   color: white;
 }
 
-/* Pie de la tarjeta de cuaderno: detalles a la izquierda, "Editar" a la derecha */
-.tarjeta-pie {
+/* Footer of the notebook card: details on the left, "Edit" on the right */
+.card-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -238,94 +253,94 @@ h3 {
   margin-top: 0.25rem;
 }
 
-.boton-editar {
+.btn-edit {
   min-height: 36px;
   padding: 0.3rem 0.8rem;
   font-size: 0.85rem;
 }
 
-/* --- Búsqueda --- */
-#texto-busqueda {
+/* --- Search --- */
+#search-text {
   margin: 0.75rem 0 0.5rem;
 }
 
-.filtros {
+.filters {
   display: flex;
   gap: 0.5rem;
   margin-bottom: 0.5rem;
 }
 
-/* --- Menú principal ---
-   Móvil: barra fija abajo. Pantallas grandes: debajo de la barra azul
-   (ver el final del archivo). */
-.menu-principal {
+/* --- Main menu ---
+   Phone: bar fixed at the bottom. Big screens: below the blue bar
+   (see the end of the file). */
+.main-menu {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
   z-index: 10;
   display: flex;
-  background: var(--color-tarjeta);
-  border-top: 1px solid var(--color-borde);
-  padding-bottom: env(safe-area-inset-bottom); /* hueco de la barra del iPhone */
+  background: var(--color-card);
+  border-top: 1px solid var(--color-border);
+  padding-bottom: env(safe-area-inset-bottom); /* space for the iPhone home bar */
 }
 
-.menu-principal button {
-  flex: 1; /* tres botones del mismo ancho */
-  flex-direction: column; /* icono encima del texto */
+.main-menu button {
+  flex: 1; /* three buttons of the same width */
+  flex-direction: column; /* icon above the text */
   gap: 0.1rem;
   border: none;
   border-radius: 0;
   background: transparent;
   font-size: 0.75rem;
-  color: var(--color-suave);
+  color: var(--color-muted);
   padding: 0.4rem 0;
 }
 
-.menu-principal svg {
+.main-menu svg {
   width: 24px;
   height: 24px;
   fill: none;
-  stroke: currentColor; /* las líneas del icono toman el color del texto */
+  stroke: currentColor; /* the icon lines take the colour of the text */
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.menu-principal button.activo {
-  color: var(--color-principal);
+.main-menu button.active {
+  color: var(--color-primary);
   font-weight: 600;
 }
 
-/* Espacio al final de la página para que el menú no tape el contenido */
+/* Space at the end of the page so the menu does not cover the content */
 body {
   padding-bottom: 4.5rem;
 }
 
-/* --- Ventana de crear/editar cuaderno --- */
+/* --- Window to create/edit a notebook --- */
 dialog {
   width: min(92vw, 440px);
   border: none;
-  border-radius: var(--radio);
+  border-radius: var(--radius);
   padding: 1.25rem;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
 }
 
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.4); /* oscurece lo de detrás */
+  background: rgba(0, 0, 0, 0.4); /* darkens what is behind */
 }
 
 dialog h2 {
   margin-bottom: 1rem;
 }
 
-#btn-volver {
+#btn-back {
   margin-bottom: 1rem;
 }
 
-/* --- Tabla de reactivos --- */
-.tabla-scroll {
-  overflow-x: auto; /* en pantallas estrechas, desliza la tabla con el dedo */
+/* --- Tables --- */
+.table-scroll {
+  overflow-x: auto; /* on narrow screens, swipe the table with a finger */
   margin-bottom: 0.75rem;
 }
 
@@ -339,25 +354,21 @@ th {
   text-align: left;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--color-suave);
+  color: var(--color-muted);
   padding: 0.25rem;
 }
 
 td {
   padding: 0.25rem;
-  vertical-align: top; /* alinea los campos arriba aunque haya info de PubChem debajo del nombre */
-}
-
-td.calculado {
-  padding-top: 0.75rem; /* centra el número con la altura de los campos */
+  vertical-align: top; /* aligns the fields at the top even with PubChem info below the name */
 }
 
 td input {
   padding: 0.4rem 0.5rem;
 }
 
-/* Celda de compuesto (reactivo o producto): nombre y, debajo, el SMILES */
-.c-nombre,
+/* Compound cell: name and, below, the SMILES */
+.c-name,
 .c-smiles {
   min-width: 170px;
 }
@@ -366,100 +377,93 @@ td input {
   margin-top: 0.25rem;
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.8rem;
-  color: var(--color-suave);
+  color: var(--color-muted);
 }
 
-/* Celdas que calcula la app (no se escriben a mano) */
-.calculado {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.btn-quitar {
+.btn-remove {
   min-height: 36px;
   padding: 0.3rem 0.6rem;
-  color: var(--color-peligro);
+  color: var(--color-danger);
 }
 
-/* Fórmula / enlace a PubChem debajo del SMILES */
+/* Formula / link to PubChem below the SMILES */
 .c-info {
   font-size: 0.75rem;
   margin-top: 0.2rem;
 }
 
 .c-info a {
-  color: var(--color-principal);
+  color: var(--color-primary);
 }
 
-/* --- Esquema de reacción --- */
-.esquema {
+/* --- Reaction scheme --- */
+.scheme {
   display: flex;
-  flex-wrap: wrap; /* en el móvil, lo que no cabe pasa a la línea siguiente */
+  flex-wrap: wrap; /* on the phone, what does not fit goes to the next line */
   align-items: center;
   justify-content: center;
   gap: 0.25rem 0.5rem;
 }
 
-.molecula {
+.molecule {
   margin: 0;
   text-align: center;
 }
 
-.molecula svg {
+.molecule svg {
   display: block;
-  max-width: 100%; /* una molécula muy grande nunca se sale de la pantalla */
+  max-width: 100%; /* a very big molecule never goes off the screen */
   height: auto;
   margin: 0 auto;
 }
 
-.molecula figcaption {
+.molecule figcaption {
   font-size: 0.8rem;
-  color: var(--color-suave);
+  color: var(--color-muted);
 }
 
-.mas {
+.plus {
   font-size: 1.4rem;
-  color: var(--color-suave);
+  color: var(--color-muted);
 }
 
-.flecha {
+.arrow {
   display: flex;
-  flex-direction: column; /* texto encima, línea, texto debajo */
+  flex-direction: column; /* text above, line, text below */
   align-items: center;
   min-width: 90px;
   max-width: 180px;
   font-size: 0.75rem;
   text-align: center;
-  color: var(--color-texto);
+  color: var(--color-text);
 }
 
-.flecha-texto {
-  min-height: 1.1rem; /* reserva el hueco aunque esté vacío, para centrar la línea */
+.arrow-text {
+  min-height: 1.1rem; /* keeps the space even when empty, to centre the line */
 }
 
-.flecha-linea {
+.arrow-line {
   position: relative;
   align-self: stretch;
   height: 2px;
   margin: 0.3rem 8px 0.3rem 0;
-  background: var(--color-texto);
+  background: var(--color-text);
 }
 
-/* La punta de la flecha: un triángulo hecho con bordes */
-.flecha-linea::after {
+/* The arrow head: a triangle made with borders */
+.arrow-line::after {
   content: "";
   position: absolute;
   right: -8px;
   top: -5px;
-  border-left: 9px solid var(--color-texto);
+  border-left: 9px solid var(--color-text);
   border-top: 6px solid transparent;
   border-bottom: 6px solid transparent;
 }
 
-/* Esquema resumido de las tarjetas: en una sola línea (si no cabe,
-   se desliza con el dedo) y sin los nombres debajo de los dibujos */
-.esquema.compacto {
+/* Small scheme on the cards: on a single line (if it does not fit,
+   swipe it with a finger) and without the names below the drawings */
+.scheme.compact {
   flex-wrap: nowrap;
   justify-content: flex-start;
   overflow-x: auto;
@@ -467,68 +471,68 @@ td input {
   padding: 0.25rem 0;
 }
 
-.esquema.compacto .molecula {
-  flex-shrink: 0; /* que no se aplasten los dibujos */
+.scheme.compact .molecule {
+  flex-shrink: 0; /* so the drawings are not squashed */
 }
 
-.esquema.compacto .molecula svg + figcaption {
-  display: none; /* el nombre solo se ve si no hay dibujo */
+.scheme.compact .molecule svg + figcaption {
+  display: none; /* the name is only shown if there is no drawing */
 }
 
-.esquema.compacto .flecha {
+.scheme.compact .arrow {
   min-width: 60px;
   max-width: 100px;
   flex-shrink: 0;
   font-size: 0.65rem;
-  color: var(--color-suave);
+  color: var(--color-muted);
 }
 
-.esquema.compacto .mas {
+.scheme.compact .plus {
   font-size: 1rem;
 }
 
-/* --- Tabla de reactivos y disolventes (v0.6) --- */
-.campo-escala {
+/* --- Reagents and solvents table --- */
+.scale-field {
   max-width: 22rem;
   margin-bottom: 0.75rem;
 }
 
-.tabla-componentes {
-  min-width: 780px; /* en el móvil se desliza en horizontal */
+.components-table {
+  min-width: 780px; /* on the phone it scrolls sideways */
 }
 
-/* Columnas numéricas estrechas: más sitio para el nombre */
-.tabla-componentes td input[type="number"] {
+/* Narrow numeric columns: more room for the name */
+.components-table td input[type="number"] {
   width: 4.6rem;
   padding: 0.4rem 0.35rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.tabla-componentes .c-nombre,
-.tabla-componentes .c-smiles {
+.components-table .c-name,
+.components-table .c-smiles {
   min-width: 150px;
 }
 
-.tabla-componentes .c-rol {
+.components-table .c-role {
   width: auto;
   padding: 0.4rem;
 }
 
-/* Una línea de color a la izquierda de cada fila según su rol */
-.tabla-componentes tr[data-rol] td:first-child {
-  border-left: 4px solid var(--color-borde);
+/* A coloured line on the left of each row depending on its role */
+.components-table tr[data-role] td:first-child {
+  border-left: 4px solid var(--color-border);
 }
-.tabla-componentes tr[data-rol="reactivo"]    td:first-child { border-left-color: #2563eb; }
-.tabla-componentes tr[data-rol="catalizador"] td:first-child { border-left-color: #9333ea; }
-.tabla-componentes tr[data-rol="disolvente"]  td:first-child { border-left-color: #0891b2; }
-.tabla-componentes tr[data-rol="producto"]    td:first-child { border-left-color: #16a34a; }
+.components-table tr[data-role="reactant"] td:first-child { border-left-color: #2563eb; }
+.components-table tr[data-role="catalyst"] td:first-child { border-left-color: #9333ea; }
+.components-table tr[data-role="solvent"]  td:first-child { border-left-color: #0891b2; }
+.components-table tr[data-role="product"]  td:first-child { border-left-color: #16a34a; }
 
-.tabla-componentes tbody tr + tr td {
-  border-top: 1px solid var(--color-borde); /* separa las filas */
+.components-table tbody tr + tr td {
+  border-top: 1px solid var(--color-border); /* separates the rows */
 }
 
-/* Pictogramas y rendimiento debajo del nombre */
+/* Pictograms and yield below the name */
 .c-extra {
   display: flex;
   flex-wrap: wrap;
@@ -537,13 +541,13 @@ td input {
   margin-top: 0.2rem;
 }
 
-.c-rend {
+.c-yield {
   font-size: 0.8rem;
   font-weight: 600;
   color: #166534;
 }
 
-.pictogramas {
+.pictograms {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -555,52 +559,52 @@ img.ghs {
   height: 28px;
 }
 
-.senal {
+.signal {
   margin-left: 0.3rem;
   font-size: 0.75rem;
   font-weight: 700;
-  color: var(--color-peligro);
+  color: var(--color-danger);
   text-transform: uppercase;
 }
 
-/* Resumen de peligros de toda la reacción */
-.resumen-peligros {
+/* Summary of the hazards of the whole reaction */
+.hazard-summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem 0.9rem;
   margin: 0.75rem 0 0;
   padding: 0.6rem 0.75rem;
-  border-radius: var(--radio);
+  border-radius: var(--radius);
   background: #fef2f2;
   font-size: 0.85rem;
 }
 
-.peligro {
+.hazard {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
 }
 
-/* Ayuda desplegable */
-.ayuda {
+/* Fold-out help */
+.help {
   margin-top: 0.75rem;
   font-size: 0.85rem;
-  color: var(--color-suave);
+  color: var(--color-muted);
 }
 
-.ayuda summary {
+.help summary {
   cursor: pointer;
-  color: var(--color-principal);
+  color: var(--color-primary);
 }
 
-.ayuda ul {
+.help ul {
   margin: 0.5rem 0 0;
   padding-left: 1.2rem;
 }
 
-/* --- Reacción cerrada (solo lectura) --- */
-.aviso-cerrado {
+/* --- Closed reaction (read only) --- */
+.closed-banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -608,188 +612,188 @@ img.ghs {
   gap: 0.75rem;
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
-  border-radius: var(--radio);
+  border-radius: var(--radius);
   background: #ecfdf5;
   border: 1px solid #86efac;
 }
 
-.aviso-cerrado ul {
+.closed-banner ul {
   margin: 0.3rem 0 0;
   padding-left: 1.1rem;
   font-size: 0.8rem;
 }
 
-/* Campos desactivados: se leen bien, pero se nota que no se pueden editar */
+/* Disabled fields: easy to read, but clearly not editable */
 fieldset:disabled input,
 fieldset:disabled select,
 fieldset:disabled textarea {
   background: #f9fafb;
-  color: var(--color-texto);
+  color: var(--color-text);
 }
 
-fieldset:disabled .btn-quitar,
-fieldset:disabled #btn-anadir-componente {
+fieldset:disabled .btn-remove,
+fieldset:disabled #btn-add-component {
   display: none;
 }
 
-/* Candado en las tarjetas */
-.tarjeta-estado {
+/* Padlock on the cards */
+.card-status {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
 }
 
-.icono-candado {
+.lock-icon {
   width: 18px;
   height: 18px;
   fill: none;
-  stroke: var(--color-suave);
+  stroke: var(--color-muted);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 
-/* Campo numérico + selector de unidad, uno al lado del otro (tiempo + h/min) */
-.campo-con-unidad {
+/* Number field + unit selector, side by side (time + h/min) */
+.field-with-unit {
   display: flex;
   gap: 0.5rem;
 }
 
-.campo-con-unidad select {
+.field-with-unit select {
   width: auto;
 }
 
-/* --- Pestañas del editor (Experimento / Papers / Fotos) --- */
-.pestanas {
+/* --- Editor tabs (Experiment / Papers / Photos) --- */
+.tabs {
   display: flex;
   gap: 0.25rem;
   margin-bottom: 1rem;
-  border-bottom: 2px solid var(--color-borde);
+  border-bottom: 2px solid var(--color-border);
 }
 
-.pestana {
-  flex: 1; /* las tres pestañas ocupan el mismo ancho */
+.tab {
+  flex: 1; /* the three tabs have the same width */
   border: none;
-  border-radius: var(--radio) var(--radio) 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   background: transparent;
-  color: var(--color-suave);
-  margin-bottom: -2px; /* se monta sobre la línea de abajo */
+  color: var(--color-muted);
+  margin-bottom: -2px; /* sits on top of the line below */
   border-bottom: 2px solid transparent;
 }
 
-.pestana.activa {
-  color: var(--color-principal);
-  border-bottom-color: var(--color-principal);
+.tab.active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
   font-weight: 600;
-  background: var(--color-tarjeta);
+  background: var(--color-card);
 }
 
-/* Numerito con la cantidad de papers/fotos (vacío = no se ve) */
-.contador:not(:empty) {
+/* Small number with the amount of papers/photos (empty = not shown) */
+.counter:not(:empty) {
   margin-left: 0.3rem;
   font-size: 0.75rem;
   padding: 0 0.45rem;
   border-radius: 999px;
-  background: var(--color-principal);
+  background: var(--color-primary);
   color: white;
 }
 
-/* --- Lista de papers --- */
-.lista-adjuntos {
+/* --- List of papers --- */
+.attachment-list {
   list-style: none;
   padding: 0;
   margin: 0 0 1rem;
 }
 
-.adjunto {
+.attachment {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0;
-  border-bottom: 1px solid var(--color-borde);
+  border-bottom: 1px solid var(--color-border);
 }
 
-.adjunto-nombre {
+.attachment-name {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere; /* los nombres largos de PDF se parten */
-  color: var(--color-principal);
+  overflow-wrap: anywhere; /* long PDF names are broken across lines */
+  color: var(--color-primary);
 }
 
-/* --- Galería de fotos --- */
-.galeria {
+/* --- Photo gallery --- */
+.gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); /* tantas columnas como quepan */
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); /* as many columns as fit */
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
 
-.foto {
-  position: relative; /* para colocar el botón ✕ encima de la foto */
+.photo {
+  position: relative; /* to place the ✕ button on top of the photo */
   margin: 0;
 }
 
-.foto img,
-.foto-ausente {
+.photo img,
+.photo-missing {
   display: block;
   width: 100%;
-  aspect-ratio: 1; /* miniaturas cuadradas */
-  object-fit: cover; /* recorta sin deformar */
+  aspect-ratio: 1; /* square thumbnails */
+  object-fit: cover; /* crops without distorting */
   border-radius: 8px;
-  background: var(--color-fondo);
+  background: var(--color-background);
 }
 
-.foto-ausente {
+.photo-missing {
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
   font-size: 0.8rem;
-  color: var(--color-suave);
+  color: var(--color-muted);
 }
 
-.foto figcaption {
+.photo figcaption {
   font-size: 0.75rem;
   margin-top: 0.25rem;
   overflow: hidden;
-  text-overflow: ellipsis; /* nombre demasiado largo → "…" */
+  text-overflow: ellipsis; /* name too long → "…" */
   white-space: nowrap;
 }
 
-.foto .quitar-adjunto {
+.photo .remove-attachment {
   position: absolute;
   top: 0.35rem;
   right: 0.35rem;
   background: rgba(255, 255, 255, 0.9);
 }
 
-/* --- Pantallas grandes (tablet / ordenador) --- */
+/* --- Big screens (tablet / computer) --- */
 @media (min-width: 700px) {
-  .rejilla {
+  .grid {
     display: grid;
-    grid-template-columns: 1fr 1fr; /* dos columnas */
+    grid-template-columns: 1fr 1fr; /* two columns */
     column-gap: 1rem;
   }
 
-  /* El menú pasa de abajo a arriba, justo debajo de la barra azul */
-  .menu-principal {
+  /* The menu moves from the bottom to the top, just below the blue bar */
+  .main-menu {
     position: sticky;
-    top: 3.5rem; /* alto de la barra azul */
+    top: 3.5rem; /* height of the blue bar */
     bottom: auto;
     justify-content: center;
     border-top: none;
-    border-bottom: 1px solid var(--color-borde);
+    border-bottom: 1px solid var(--color-border);
   }
 
-  .menu-principal button {
+  .main-menu button {
     flex: 0 0 150px;
-    flex-direction: row; /* icono al lado del texto */
+    flex-direction: row; /* icon next to the text */
     gap: 0.4rem;
     font-size: 0.95rem;
     border-bottom: 2px solid transparent;
   }
 
-  .menu-principal button.activo {
-    border-bottom-color: var(--color-principal);
+  .main-menu button.active {
+    border-bottom-color: var(--color-primary);
   }
 
   body {

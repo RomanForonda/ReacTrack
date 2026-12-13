@@ -1,716 +1,707 @@
 // =============================================================
 //  ReacTrack · app.js
-//  COMPORTAMIENTO principal de la aplicación (versión 0.6).
+//  Main BEHAVIOUR of the application (version 0.7).
 //
-//  Idea general:
-//   - Cada experimento es un objeto de JavaScript: { id, codigo, fecha, ... }.
-//   - Todos los experimentos están en la lista "experimentos".
-//   - Esa lista se guarda en el navegador (localStorage) como texto JSON.
-//   - Hay cuatro "vistas" en index.html: cuaderno, cuadernos, búsqueda
-//     y editor. Solo se ve una a la vez (las demás llevan "hidden").
+//  General idea:
+//   - Each experiment is a JavaScript object: { id, code, date, ... }.
+//   - All the experiments are in the "experiments" list.
+//   - That list is saved in the browser (localStorage) as JSON text.
+//   - There are four "views" in index.html: notebook, notebooks, search
+//     and editor. Only one is visible at a time (the others are "hidden").
 //
-//  Otros archivos:
-//   - componentes.js → tabla de reactivos, disolventes y productos
-//   - cuadernos.js   → cuadernos (proyectos)
-//   - busqueda.js    → búsqueda en todos los cuadernos
-//   - copias.js      → copia de seguridad completa
-//   - estructuras.js → dibujo de moléculas y esquemas
-//   - pubchem.js     → conexión con PubChem
-//   - archivos.js    → papers y fotos (IndexedDB)
+//  Other files:
+//   - i18n.js       → translations (English / Spanish)
+//   - components.js → table of reagents, solvents and products
+//   - storage.js    → where data is saved + conversion of old data
+//   - notebooks.js  → notebooks (projects)
+//   - search.js     → search across all notebooks
+//   - backup.js     → full backup
+//   - structures.js → drawing of molecules and schemes
+//   - pubchem.js    → connection to PubChem
+//   - files.js      → papers and photos (IndexedDB)
 // =============================================================
 
 
 // -------------------------------------------------------------
-// 1. AJUSTES QUE PUEDES CAMBIAR
+// 1. SETTINGS YOU CAN CHANGE
 // -------------------------------------------------------------
 
-// Prefijo de códigos para el primer cuaderno (cada cuaderno tiene el suyo).
-const PREFIJO_CODIGO = 'EXP';
+// Code prefix of the first notebook (each notebook has its own).
+const CODE_PREFIX = 'EXP';
 
-// Campos "sencillos" del formulario. Cada nombre coincide con un name="..."
-// de index.html. Si añades un campo nuevo al HTML, añade aquí su nombre
-// y se guardará y cargará automáticamente.
-const CAMPOS = [
-  'codigo', 'fecha', 'titulo', 'estado', 'cuadernoId', 'escala',
-  'temperatura', 'tiempo', 'unidadTiempo', 'atmosfera',
-  'procedimiento', 'purificacion', 'purificacionDetalles', 'observaciones',
+// "Simple" fields of the form. Each name matches a name="..." in
+// index.html. If you add a new field to the HTML, add its name here
+// and it will be saved and loaded automatically.
+const FIELDS = [
+  'code', 'date', 'title', 'status', 'notebookId', 'scale',
+  'temperature', 'time', 'timeUnit', 'atmosphere',
+  'procedure', 'purification', 'purificationDetails', 'notes',
 ];
 
-// Nombre con el que se guardan los datos dentro del navegador.
-const CLAVE_ALMACEN = 'reactrack-experimentos';
-
 
 // -------------------------------------------------------------
-// 2. GUARDAR Y CARGAR DATOS
+// 2. SAVING AND LOADING DATA
 // -------------------------------------------------------------
 
-function cargarExperimentos() {
-  const texto = localStorage.getItem(CLAVE_ALMACEN);
-  return texto ? JSON.parse(texto) : [];
+function saveExperiments() {
+  saveList(EXPERIMENTS_KEY, experiments); // (storage.js)
 }
 
-function guardarExperimentos() {
-  localStorage.setItem(CLAVE_ALMACEN, JSON.stringify(experimentos));
-}
-
-// Mete un experimento en la lista: si ya existe (mismo id) lo sustituye,
-// si no, lo añade al final.
-function ponerEnLista(experimento) {
-  const posicion = experimentos.findIndex(e => e.id === experimento.id);
-  if (posicion >= 0) {
-    experimentos[posicion] = experimento;
+// Puts an experiment in the list: if it already exists (same id) it is
+// replaced, otherwise it is added at the end.
+function putInList(experiment) {
+  const position = experiments.findIndex(e => e.id === experiment.id);
+  if (position >= 0) {
+    experiments[position] = experiment;
   } else {
-    experimentos.push(experimento);
+    experiments.push(experiment);
   }
 }
 
-// Deja los datos al día: adapta los formatos de versiones anteriores y
-// se asegura de que cada reacción tenga cuaderno. Al arrancar y al importar.
-function prepararDatos() {
-  let hayCambios = false;
-  for (const exp of experimentos) {
-    if (migrarExperimento(exp)) hayCambios = true; // (componentes.js)
-  }
-  if (hayCambios) guardarExperimentos();
-  prepararCuadernos(); // (cuadernos.js)
+let experiments = loadList(EXPERIMENTS_KEY); // all the experiments
+let current = null;                          // the one open in the editor
+let hasUnsavedChanges = false;
+let readOnly = false;                        // true = closed reaction, cannot be edited
+
+
+// -------------------------------------------------------------
+// 3. ELEMENTS OF THE PAGE
+// -------------------------------------------------------------
+// document.getElementById('x') finds the element with id="x" in index.html.
+
+const experimentList = document.getElementById('experiment-list');
+const emptyMessage = document.getElementById('empty-message');
+const mainMenu = document.getElementById('main-menu');
+const form = document.getElementById('experiment-form');
+const scheme = document.getElementById('scheme');
+const deleteButton = document.getElementById('btn-delete');
+const saveButton = document.getElementById('btn-save');
+const paperList = document.getElementById('paper-list');
+const photoGallery = document.getElementById('photo-gallery');
+
+
+// -------------------------------------------------------------
+// 4. SMALL UTILITIES
+// -------------------------------------------------------------
+
+// Creates an HTML element. It uses textContent (not innerHTML) for the text:
+// that way, if someone types "<" in a title, the page does not break.
+function create(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  return element;
 }
 
-let experimentos = cargarExperimentos(); // todos los experimentos
-let actual = null;                       // el que está abierto en el editor
-let hayCambiosSinGuardar = false;
-let modoLectura = false;                 // true = reacción cerrada, no se puede editar
-
-
-// -------------------------------------------------------------
-// 3. ELEMENTOS DE LA PÁGINA
-// -------------------------------------------------------------
-// document.getElementById('x') busca en index.html el elemento con id="x".
-
-const listaExperimentos = document.getElementById('lista-experimentos');
-const mensajeVacio = document.getElementById('mensaje-vacio');
-const menuPrincipal = document.getElementById('menu-principal');
-const formulario = document.getElementById('formulario');
-const esquema = document.getElementById('esquema');
-const botonBorrar = document.getElementById('btn-borrar');
-const botonGuardar = document.getElementById('btn-guardar');
-const listaPapers = document.getElementById('lista-papers');
-const galeriaFotos = document.getElementById('galeria-fotos');
-
-
-// -------------------------------------------------------------
-// 4. PEQUEÑAS UTILIDADES
-// -------------------------------------------------------------
-
-// Crea un elemento HTML. Usa textContent (no innerHTML) para el texto:
-// así, si alguien escribe "<" en un título, no rompe la página.
-function crear(etiqueta, clase, texto) {
-  const elemento = document.createElement(etiqueta);
-  if (clase) elemento.className = clase;
-  if (texto) elemento.textContent = texto;
-  return elemento;
-}
-
-// Fecha de hoy en formato AAAA-MM-DD (hora local, no UTC).
-function hoy() {
+// Today's date as YYYY-MM-DD (local time, not UTC).
+function today() {
   const d = new Date();
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 10);
 }
 
-// "2026-12-13T14:02:00.000Z" → "13/12/26, 15:02" (en la hora local)
-function fechaHoraLegible(iso) {
-  return new Date(iso).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
-}
-
-// Identificador único interno (el usuario no lo ve).
-function nuevoId() {
+// Unique internal identifier (the user does not see it).
+function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
 
-// Tamaño de archivo legible: 350 KB, 2.4 MB...
-function formatearTamano(bytes) {
+// Readable file size: 350 KB, 2.4 MB...
+function formatSize(bytes) {
   if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
   return (bytes / 1024 / 1024).toFixed(1) + ' MB';
 }
 
-// Icono de candado (para las reacciones cerradas)
-const SVG_CANDADO = `<svg class="icono-candado" viewBox="0 0 24 24" aria-label="Cerrada">
+// Padlock icon (for closed reactions)
+const LOCK_SVG = `<svg class="lock-icon" viewBox="0 0 24 24">
   <path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>`;
 
 
 // -------------------------------------------------------------
-// 5. NAVEGACIÓN ENTRE VISTAS (menú principal)
+// 5. NAVIGATION BETWEEN VIEWS (main menu)
 // -------------------------------------------------------------
 
-const VISTAS = ['vista-cuaderno', 'vista-cuadernos', 'vista-busqueda', 'vista-editor'];
-let vistaActiva = 'vista-cuaderno';
-let vistaAnterior = 'vista-cuaderno'; // a dónde vuelve "← Volver" desde el editor
+const VIEWS = ['view-notebook', 'view-notebooks', 'view-search', 'view-editor'];
+let activeView = 'view-notebook';
+let previousView = 'view-notebook'; // where "← Back" returns to from the editor
 
-// Muestra una vista, oculta las demás y la rellena con datos al día.
-function mostrarVista(idVista) {
-  if (vistaActiva === 'vista-editor' && idVista !== 'vista-editor') {
-    liberarUrlsTemporales(); // salimos del editor: liberar fotos y PDFs en memoria
+// Shows a view, hides the others and fills it with up-to-date data.
+function showView(viewId) {
+  if (activeView === 'view-editor' && viewId !== 'view-editor') {
+    releaseTempUrls(); // leaving the editor: free photos and PDFs held in memory
   }
-  if (idVista === 'vista-editor' && vistaActiva !== 'vista-editor') {
-    vistaAnterior = vistaActiva;
+  if (viewId === 'view-editor' && activeView !== 'view-editor') {
+    previousView = activeView;
   }
-  vistaActiva = idVista;
+  activeView = viewId;
 
-  for (const id of VISTAS) {
-    document.getElementById(id).hidden = id !== idVista;
+  for (const id of VIEWS) {
+    document.getElementById(id).hidden = id !== viewId;
   }
-  // El menú se oculta en el editor (para eso está "← Volver")
-  menuPrincipal.hidden = idVista === 'vista-editor';
-  for (const boton of menuPrincipal.querySelectorAll('button')) {
-    boton.classList.toggle('activo', boton.dataset.vista === idVista);
+  // The menu is hidden in the editor (that is what "← Back" is for)
+  mainMenu.hidden = viewId === 'view-editor';
+  for (const button of mainMenu.querySelectorAll('button')) {
+    button.classList.toggle('active', button.dataset.view === viewId);
   }
 
-  // Rellenar la vista (después de mostrarla: los esquemas necesitan estar visibles)
-  if (idVista === 'vista-cuaderno') pintarCuaderno();
-  if (idVista === 'vista-cuadernos') pintarCuadernos();
-  if (idVista === 'vista-busqueda') pintarBusqueda();
+  paintView(viewId); // after showing it: the schemes need to be visible
   window.scrollTo(0, 0);
 }
 
-menuPrincipal.addEventListener('click', (evento) => {
-  const boton = evento.target.closest('button');
-  if (boton) mostrarVista(boton.dataset.vista);
+// Fills a list view with up-to-date data.
+function paintView(viewId) {
+  if (viewId === 'view-notebook') paintNotebook();
+  if (viewId === 'view-notebooks') paintNotebooks();
+  if (viewId === 'view-search') paintSearch();
+}
+
+mainMenu.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (button) showView(button.dataset.view);
 });
 
-
-// -------------------------------------------------------------
-// 6. VISTA "CUADERNO": las reacciones del cuaderno actual
-// -------------------------------------------------------------
-
-function pintarCuaderno() {
-  const cuaderno = cuadernoActual();
-  document.getElementById('nombre-cuaderno-actual').textContent = cuaderno.nombre;
-  document.getElementById('descripcion-cuaderno-actual').textContent = cuaderno.descripcion;
-
-  const suyos = experimentosDelCuaderno(cuaderno.id)
-    .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')); // más recientes primero
-
-  listaExperimentos.innerHTML = ''; // vaciar antes de volver a dibujar
-  for (const exp of suyos) {
-    listaExperimentos.append(crearTarjetaExperimento(exp));
+// After changing the language (i18n.js): redraw the texts written by
+// JavaScript. Unsaved changes in the editor are kept.
+function refreshTexts() {
+  if (activeView === 'view-editor') {
+    repaintComponentTexts(); // (components.js)
+    applyReadOnly();
+    drawScheme();
+    paintAttachments();
+  } else {
+    paintView(activeView);
   }
-  mensajeVacio.hidden = suyos.length > 0;
 }
 
-// Tarjeta de un experimento (se usa aquí y en la búsqueda).
-function crearTarjetaExperimento(exp, mostrarCuaderno = false) {
-  const etiquetaEstado = crear('span', 'etiqueta-estado', exp.estado);
-  etiquetaEstado.dataset.estado = exp.estado; // styles.css lo usa para el color
 
-  const derecha = crear('span', 'tarjeta-estado');
-  if (exp.cerrado) derecha.innerHTML = SVG_CANDADO; // HTML nuestro: seguro
-  derecha.append(etiquetaEstado);
+// -------------------------------------------------------------
+// 6. "NOTEBOOK" VIEW: the reactions of the current notebook
+// -------------------------------------------------------------
 
-  const cabecera = crear('div', 'tarjeta-cabecera');
-  cabecera.append(crear('strong', '', exp.codigo), derecha);
+function paintNotebook() {
+  const notebook = currentNotebook();
+  document.getElementById('current-notebook-name').textContent = notebook.name;
+  document.getElementById('current-notebook-description').textContent = notebook.description;
 
-  // Línea inferior: (cuaderno), fecha, rendimiento, papers y fotos
-  const detalles = [exp.fecha];
-  if (mostrarCuaderno) detalles.unshift(buscarCuaderno(exp.cuadernoId)?.nombre); // unshift: al principio
-  const rendimientos = (exp.componentes ?? [])
-    .filter(c => c.rol === 'producto')
-    .map(rendimiento)
+  const own = notebookExperiments(notebook.id)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '')); // most recent first
+
+  experimentList.innerHTML = ''; // empty it before drawing again
+  for (const exp of own) {
+    experimentList.append(createExperimentCard(exp));
+  }
+  emptyMessage.hidden = own.length > 0;
+}
+
+// Card of an experiment (used here and in the search).
+function createExperimentCard(exp, showNotebook = false) {
+  const statusBadge = create('span', 'status-badge', t('status.' + exp.status));
+  statusBadge.dataset.status = exp.status; // styles.css uses it for the colour
+
+  const right = create('span', 'card-status');
+  if (exp.closed) {
+    right.innerHTML = LOCK_SVG; // our own HTML: safe
+    right.title = t('card.closed');
+  }
+  right.append(statusBadge);
+
+  const header = create('div', 'card-header');
+  header.append(create('strong', '', exp.code), right);
+
+  // Bottom line: (notebook), date, yield, papers and photos
+  const details = [exp.date];
+  if (showNotebook) details.unshift(findNotebook(exp.notebookId)?.name); // unshift: at the start
+  const yields = (exp.components ?? [])
+    .filter(c => c.role === 'product')
+    .map(componentYield)
     .filter(Number.isFinite);
-  if (rendimientos.length) {
-    detalles.push('Rend. ' + rendimientos.map(r => r.toFixed(0) + ' %').join(' / '));
+  if (yields.length) {
+    details.push(t('card.yield', { value: yields.map(y => y.toFixed(0) + ' %').join(' / ') }));
   }
-  const adjuntos = exp.adjuntos ?? [];
-  const numPapers = adjuntos.filter(a => a.categoria === 'paper').length;
-  const numFotos = adjuntos.filter(a => a.categoria === 'foto').length;
-  if (numPapers) detalles.push(`${numPapers} ${numPapers === 1 ? 'paper' : 'papers'}`);
-  if (numFotos) detalles.push(`${numFotos} ${numFotos === 1 ? 'foto' : 'fotos'}`);
+  const attachments = exp.attachments ?? [];
+  const paperCount = attachments.filter(a => a.category === 'paper').length;
+  const photoCount = attachments.filter(a => a.category === 'photo').length;
+  if (paperCount) details.push(t('card.papers', { count: paperCount }));
+  if (photoCount) details.push(t('card.photos', { count: photoCount }));
 
-  const miniEsquema = crear('div', 'esquema compacto');
+  const miniScheme = create('div', 'scheme compact');
 
-  const tarjeta = crear('li', 'tarjeta');
-  tarjeta.append(
-    cabecera,
-    crear('div', '', exp.titulo || '(sin título)'),
-    miniEsquema,
-    crear('div', 'texto-suave', detalles.filter(Boolean).join(' · ')),
+  const card = create('li', 'card');
+  card.append(
+    header,
+    create('div', '', exp.title || t('card.untitled')),
+    miniScheme,
+    create('div', 'muted', details.filter(Boolean).join(' · ')),
   );
-  // structuredClone hace una copia: lo que se edite no toca el original hasta "Guardar".
-  tarjeta.addEventListener('click', () => abrirEditor(structuredClone(exp)));
+  // structuredClone makes a copy: edits do not touch the original until "Save".
+  card.addEventListener('click', () => openEditor(structuredClone(exp)));
 
-  // El esquema se dibuja justo después de que la tarjeta entre en la página
-  // (requestAnimationFrame = "en cuanto el navegador vaya a pintar"), porque
-  // los dibujos solo se pueden recortar a su tamaño si ya están visibles.
+  // The scheme is drawn right after the card enters the page
+  // (requestAnimationFrame = "as soon as the browser is about to paint"),
+  // because drawings can only be trimmed to size once they are visible.
   requestAnimationFrame(() => {
-    const hayEsquema = construirEsquema(miniEsquema, exp, ESCALA_MINI);
-    miniEsquema.hidden = !hayEsquema;
-    if (hayEsquema) encajarEsquema(miniEsquema);
+    const drawn = buildScheme(miniScheme, exp, MINI_SCALE);
+    miniScheme.hidden = !drawn;
+    if (drawn) fitScheme(miniScheme);
   });
-  return tarjeta;
+  return card;
 }
 
 
 // -------------------------------------------------------------
-// 7. VISTA DE EDITOR
+// 7. EDITOR VIEW
 // -------------------------------------------------------------
 
-function abrirEditor(experimento) {
-  migrarExperimento(experimento); // por si viene de una versión anterior
-  actual = experimento;
-  modoLectura = Boolean(experimento.cerrado);
+function openEditor(experiment) {
+  current = experiment;
+  readOnly = Boolean(experiment.closed);
 
-  // Opciones del selector de cuaderno (antes de rellenar los campos)
-  rellenarSelectCuadernos(formulario.elements.cuadernoId);
+  // Options of the notebook selector (before filling in the fields)
+  fillNotebookSelect(form.elements.notebookId);
 
-  // Rellenar los campos sencillos
-  for (const campo of CAMPOS) {
-    const elemento = formulario.elements[campo];
-    elemento.value = experimento[campo] ?? '';
-    // Un <select> sin valor guardado (experimentos antiguos) → primera opción
-    if (elemento.tagName === 'SELECT' && elemento.selectedIndex === -1) {
-      elemento.selectedIndex = 0;
+  // Fill in the simple fields
+  for (const field of FIELDS) {
+    const element = form.elements[field];
+    element.value = experiment[field] ?? '';
+    // A <select> without a saved value (older experiments) → first option
+    if (element.tagName === 'SELECT' && element.selectedIndex === -1) {
+      element.selectedIndex = 0;
     }
   }
 
-  // Rellenar la tabla de componentes (una fila vacía si no hay ninguno)
-  cuerpoComponentes.innerHTML = '';
-  for (const componente of experimento.componentes ?? []) {
-    anadirFilaComponente(componente);
+  // Fill in the components table (one empty row if there are none)
+  componentsBody.innerHTML = '';
+  for (const component of experiment.components ?? []) {
+    addComponentRow(component);
   }
-  if (cuerpoComponentes.rows.length === 0) {
-    anadirFilaComponente();
+  if (componentsBody.rows.length === 0) {
+    addComponentRow();
   }
 
-  // Papers y fotos
-  experimento.adjuntos = experimento.adjuntos ?? [];
-  archivosPendientes.clear();
-  archivosABorrar = [];
-  pintarAdjuntos();
+  // Papers and photos
+  experiment.attachments = experiment.attachments ?? [];
+  pendingFiles.clear();
+  filesToDelete = [];
+  paintAttachments();
 
-  mostrarPestana('panel-datos');
-  aplicarModoLectura();
-  recalcularComponentes();
-  hayCambiosSinGuardar = false;
-  mostrarVista('vista-editor');
-  pintarEsquema();
-  completarSeguridadPendiente(); // pictogramas de compuestos antiguos (componentes.js)
+  showTab('panel-data');
+  applyReadOnly();
+  recalculateComponents();
+  hasUnsavedChanges = false;
+  showView('view-editor');
+  drawScheme();
+  loadMissingSafety(); // pictograms of older compounds (components.js)
 }
 
-// Todo lo que hay ahora mismo en el formulario, como objeto.
-function leerFormulario() {
-  const datos = {};
-  for (const campo of CAMPOS) {
-    datos[campo] = formulario.elements[campo].value;
+// Everything that is in the form right now, as an object.
+function readForm() {
+  const data = {};
+  for (const field of FIELDS) {
+    data[field] = form.elements[field].value;
   }
-  datos.componentes = leerComponentes();
-  return datos;
+  data.components = readComponents();
+  return data;
 }
 
-// Esquema de reacción del editor, con lo que haya ahora mismo en el formulario.
-// (La función que lo construye está en estructuras.js.)
-function pintarEsquema() {
-  const hayAlgo = construirEsquema(esquema, leerFormulario());
-  document.getElementById('sin-esquema').hidden = hayAlgo;
+// Reaction scheme of the editor, with whatever is in the form right now.
+// (The function that builds it is in structures.js.)
+function drawScheme() {
+  const drawn = buildScheme(scheme, readForm());
+  document.getElementById('no-scheme').hidden = drawn;
 }
 
-// Redibujar en cada pulsación de tecla sería un desperdicio: esperamos
-// a que pasen 400 ms sin escribir y entonces redibujamos una sola vez.
-let temporizadorEsquema;
-function programarEsquema() {
-  clearTimeout(temporizadorEsquema);
-  temporizadorEsquema = setTimeout(pintarEsquema, 400);
+// Redrawing on every key press would be a waste: we wait until 400 ms
+// pass without typing and then redraw just once.
+let schemeTimer;
+function scheduleScheme() {
+  clearTimeout(schemeTimer);
+  schemeTimer = setTimeout(drawScheme, 400);
 }
 
-// Copia lo que hay en el formulario al experimento actual y lo guarda.
-// Es "async" porque guardar archivos en IndexedDB lleva un momento.
-async function guardarActual() {
-  Object.assign(actual, leerFormulario()); // copia todos los datos del formulario
-  actual.modificado = new Date().toISOString(); // fecha y hora de la última edición
+// Copies what is in the form to the current experiment and saves it.
+// It is "async" because saving files in IndexedDB takes a moment.
+async function saveCurrent() {
+  Object.assign(current, readForm()); // copies all the form data
+  current.modified = new Date().toISOString(); // date and time of the last edit
 
-  // Primero los archivos. Si fallan (p. ej. sin espacio), se lanza un
-  // error y el experimento no se guarda a medias.
-  for (const [id, archivo] of archivosPendientes) {
-    await guardarArchivo(id, archivo);
+  // Files first. If they fail (e.g. out of space), an error is thrown
+  // and the experiment is not saved half-way.
+  for (const [id, file] of pendingFiles) {
+    await saveFile(id, file);
   }
-  for (const id of archivosABorrar) {
-    await borrarArchivo(id);
+  for (const id of filesToDelete) {
+    await deleteFile(id);
   }
-  archivosPendientes.clear();
-  archivosABorrar = [];
+  pendingFiles.clear();
+  filesToDelete = [];
 
-  registrarCierre();
-  ponerEnLista(actual);
-  guardarExperimentos();
-  hayCambiosSinGuardar = false;
+  recordClosing();
+  putInList(current);
+  saveExperiments();
+  hasUnsavedChanges = false;
 }
 
 
 // -------------------------------------------------------------
-// 8. REACCIONES CERRADAS (solo lectura)
-//   Al guardar una reacción como "Terminado" queda cerrada: no se puede
-//   modificar sin desbloquearla, y cada cierre/desbloqueo queda anotado
-//   en su historial, como en un cuaderno de papel firmado.
+// 8. CLOSED REACTIONS (read only)
+//   When a reaction is saved as "Done" it is closed: it cannot be changed
+//   without unlocking it, and every closing/unlocking is written down in
+//   its history, like a signed paper notebook.
+//   History entries: { date, action: 'closed' | 'unlocked' | 'reopened', status }
 // -------------------------------------------------------------
 
-// Anota en el historial si la reacción se cierra o se reabre al guardar.
-function registrarCierre() {
-  const ahora = new Date().toISOString();
-  actual.historial = actual.historial ?? [];
-  if (actual.estado === 'Terminado') {
-    actual.cerrado = ahora;
-    actual.historial.push({ fecha: ahora, accion: 'Cerrada' });
-  } else if (actual.cerrado) {
-    delete actual.cerrado;
-    actual.historial.push({ fecha: ahora, accion: `Reabierta (estado: ${actual.estado})` });
+// Writes down in the history whether the reaction is closed or reopened on saving.
+function recordClosing() {
+  const now = new Date().toISOString();
+  current.history = current.history ?? [];
+  if (current.status === 'done') {
+    current.closed = now;
+    current.history.push({ date: now, action: 'closed' });
+  } else if (current.closed) {
+    delete current.closed;
+    current.history.push({ date: now, action: 'reopened', status: current.status });
   }
 }
 
-// Activa o desactiva la edición y muestra el aviso de reacción cerrada.
-function aplicarModoLectura() {
-  // Un <fieldset disabled> desactiva todos los campos y botones que contiene
-  for (const grupo of formulario.querySelectorAll('.panel fieldset')) {
-    grupo.disabled = modoLectura;
+// Turns editing on or off and shows the closed-reaction banner.
+function applyReadOnly() {
+  // A <fieldset disabled> disables all the fields and buttons inside it
+  for (const group of form.querySelectorAll('.panel fieldset')) {
+    group.disabled = readOnly;
   }
-  botonGuardar.hidden = modoLectura;
-  // "Borrar" solo si se puede editar y la reacción ya estaba guardada
-  botonBorrar.hidden = modoLectura || !experimentos.some(e => e.id === actual.id);
+  saveButton.hidden = readOnly;
+  // "Delete" only if it can be edited and the reaction was already saved
+  deleteButton.hidden = readOnly || !experiments.some(e => e.id === current.id);
 
-  const aviso = document.getElementById('aviso-cerrado');
-  aviso.hidden = !actual.cerrado;
-  if (!actual.cerrado) return;
+  const banner = document.getElementById('closed-banner');
+  banner.hidden = !current.closed;
+  if (!current.closed) return;
 
-  document.getElementById('texto-cerrado').textContent = modoLectura
-    ? `Reacción cerrada el ${fechaHoraLegible(actual.cerrado)}: solo lectura.`
-    : 'Reacción desbloqueada. Al guardarla como «Terminado» se volverá a cerrar.';
-  document.getElementById('btn-desbloquear').hidden = !modoLectura;
+  document.getElementById('closed-text').textContent = readOnly
+    ? t('closed.readOnly', { date: formatDateTime(current.closed) })
+    : t('closed.unlocked');
+  document.getElementById('btn-unlock').hidden = !readOnly;
 
-  const historial = document.getElementById('historial-cerrado');
-  historial.innerHTML = '';
-  for (const entrada of actual.historial ?? []) {
-    historial.append(crear('li', '', `${fechaHoraLegible(entrada.fecha)} · ${entrada.accion}`));
+  const history = document.getElementById('closed-history');
+  history.innerHTML = '';
+  for (const entry of current.history ?? []) {
+    const action = t('history.' + entry.action, { status: t('status.' + entry.status) });
+    history.append(create('li', '', `${formatDateTime(entry.date)} · ${action}`));
   }
 }
 
-document.getElementById('btn-desbloquear').addEventListener('click', () => {
-  if (!confirm('Esta reacción está cerrada. ¿Desbloquearla para editarla?\nQuedará anotado en su historial.')) {
-    return;
-  }
-  modoLectura = false;
-  actual.historial = actual.historial ?? [];
-  actual.historial.push({ fecha: new Date().toISOString(), accion: 'Desbloqueada para editar' });
-  hayCambiosSinGuardar = true;
-  aplicarModoLectura();
+document.getElementById('btn-unlock').addEventListener('click', () => {
+  if (!confirm(t('closed.confirmUnlock'))) return;
+  readOnly = false;
+  current.history = current.history ?? [];
+  current.history.push({ date: new Date().toISOString(), action: 'unlocked' });
+  hasUnsavedChanges = true;
+  applyReadOnly();
 });
 
 
 // -------------------------------------------------------------
-// 9. DUPLICAR (repetir una reacción o cambiarle la escala)
+// 9. DUPLICATE (repeat a reaction or change its scale)
 // -------------------------------------------------------------
 
-function duplicarActual() {
-  if (hayCambiosSinGuardar &&
-      !confirm('Esta reacción tiene cambios sin guardar, que se perderán. ¿Duplicarla igualmente?')) {
-    return;
-  }
-  const datos = leerFormulario();
+function duplicateCurrent() {
+  if (hasUnsavedChanges && !confirm(t('duplicate.confirmUnsaved'))) return;
+  const data = readForm();
 
-  // Preguntar la escala de la copia (si la reacción tiene escala)
-  const escalaActual = parseFloat(datos.escala);
+  // Ask for the scale of the copy (if the reaction has a scale)
+  const currentScale = parseFloat(data.scale);
   let factor = 1;
-  if (escalaActual > 0) {
-    const respuesta = prompt(
-      `Escala de la copia (mmol del limitante).\nDéjala en ${escalaActual} para repetir la reacción tal cual:`,
-      escalaActual,
-    );
-    if (respuesta === null) return; // pulsó "Cancelar"
-    const escalaNueva = parseFloat(respuesta.replace(',', '.'));
-    if (!(escalaNueva > 0)) {
-      alert('Escala no válida.');
+  if (currentScale > 0) {
+    const answer = prompt(t('duplicate.askScale', { scale: currentScale }), currentScale);
+    if (answer === null) return; // "Cancel" was pressed
+    const newScale = parseFloat(answer.replace(',', '.'));
+    if (!(newScale > 0)) {
+      alert(t('duplicate.invalidScale'));
       return;
     }
-    factor = escalaNueva / escalaActual;
-    datos.escala = String(escalaNueva);
+    factor = newScale / currentScale;
+    data.scale = String(newScale);
   }
 
-  const cuaderno = buscarCuaderno(datos.cuadernoId) ?? cuadernoActual();
-  const nota = factor === 1 ? '' : ` a escala ×${texto(factor, 3)}`;
-  abrirEditor({
-    ...datos, // "..." copia aquí todos los datos de la reacción
-    id: nuevoId(),
-    cuadernoId: cuaderno.id,
-    codigo: siguienteCodigo(cuaderno),
-    fecha: hoy(),
-    estado: 'Planificado',
-    componentes: escalarComponentes(datos.componentes, factor), // (componentes.js)
-    observaciones: `Duplicada de ${actual.codigo}${nota}.`,
-    adjuntos: [],
-    creado: new Date().toISOString(),
+  const notebook = findNotebook(data.notebookId) ?? currentNotebook();
+  const note = factor === 1
+    ? t('duplicate.note', { code: current.code })
+    : t('duplicate.noteScaled', { code: current.code, factor: formatNumber(factor, 3) });
+  openEditor({
+    ...data, // "..." copies all the reaction data here
+    id: newId(),
+    notebookId: notebook.id,
+    code: nextCode(notebook),
+    date: today(),
+    status: 'planned',
+    components: scaleComponents(data.components, factor), // (components.js)
+    notes: note,
+    attachments: [],
+    created: new Date().toISOString(),
   });
-  hayCambiosSinGuardar = true; // la copia aún no está guardada
+  hasUnsavedChanges = true; // the copy is not saved yet
 }
 
-document.getElementById('btn-duplicar').addEventListener('click', duplicarActual);
+document.getElementById('btn-duplicate').addEventListener('click', duplicateCurrent);
 
 
 // -------------------------------------------------------------
-// 10. PESTAÑAS, PAPERS Y FOTOS
+// 10. TABS, PAPERS AND PHOTOS
 // -------------------------------------------------------------
 
-// Muestra un panel (pestaña) y oculta los demás.
-function mostrarPestana(idPanel) {
-  for (const panel of formulario.querySelectorAll('.panel')) {
-    panel.hidden = panel.id !== idPanel;
+// Shows one panel (tab) and hides the others.
+function showTab(panelId) {
+  for (const panel of form.querySelectorAll('.panel')) {
+    panel.hidden = panel.id !== panelId;
   }
-  for (const pestana of formulario.querySelectorAll('.pestana')) {
-    pestana.classList.toggle('activa', pestana.dataset.panel === idPanel);
+  for (const tab of form.querySelectorAll('.tab')) {
+    tab.classList.toggle('active', tab.dataset.panel === panelId);
   }
 }
 
-// Los archivos añadidos no se guardan hasta pulsar "Guardar".
-// Mientras tanto se quedan aquí, en memoria:
-const archivosPendientes = new Map(); // id → archivo nuevo, aún sin guardar
-let archivosABorrar = [];             // ids de archivos quitados, se borran al guardar
+// Added files are not saved until "Save" is pressed.
+// Meanwhile they stay here, in memory:
+const pendingFiles = new Map(); // id → new file, not saved yet
+let filesToDelete = [];         // ids of removed files, deleted on saving
 
-// Para mostrar un archivo guardado, el navegador crea una dirección
-// temporal "blob:...". Las apuntamos para liberarlas cuando ya no hagan falta.
-let urlsTemporales = [];
-let turnoPintado = 0;
+// To show a saved file, the browser creates a temporary address
+// "blob:...". We note them down to free them when no longer needed.
+let tempUrls = [];
+let paintTurn = 0;
 
-function liberarUrlsTemporales() {
-  turnoPintado++; // cancela un pintado que estuviera a medias
-  for (const url of urlsTemporales) URL.revokeObjectURL(url);
-  urlsTemporales = [];
+function releaseTempUrls() {
+  paintTurn++; // cancels a painting that was half-way
+  for (const url of tempUrls) URL.revokeObjectURL(url);
+  tempUrls = [];
 }
 
-// Añade a "actual" los archivos elegidos (categoria: 'paper' o 'foto').
-function anadirAdjuntos(archivos, categoria) {
-  for (const archivo of archivos) {
-    const id = nuevoId();
-    actual.adjuntos.push({
+// Adds the chosen files to "current" (category: 'paper' or 'photo').
+function addAttachments(files, category) {
+  for (const file of files) {
+    const id = newId();
+    current.attachments.push({
       id,
-      nombre: archivo.name,
-      tipo: archivo.type,
-      tamano: archivo.size,
-      categoria,
-      fecha: hoy(),
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      category,
+      date: today(),
     });
-    archivosPendientes.set(id, archivo);
+    pendingFiles.set(id, file);
   }
-  hayCambiosSinGuardar = true;
-  pintarAdjuntos();
+  hasUnsavedChanges = true;
+  paintAttachments();
 }
 
-function quitarAdjunto(id) {
-  const adjunto = actual.adjuntos.find(a => a.id === id);
-  if (!confirm(`¿Quitar «${adjunto.nombre}» de este experimento?`)) return;
+function removeAttachment(id) {
+  const attachment = current.attachments.find(a => a.id === id);
+  if (!confirm(t('attachments.confirmRemove', { name: attachment.name }))) return;
 
-  actual.adjuntos = actual.adjuntos.filter(a => a.id !== id);
-  if (archivosPendientes.has(id)) {
-    archivosPendientes.delete(id); // nunca llegó a guardarse
+  current.attachments = current.attachments.filter(a => a.id !== id);
+  if (pendingFiles.has(id)) {
+    pendingFiles.delete(id); // it was never saved
   } else {
-    archivosABorrar.push(id);      // se borrará de verdad al pulsar "Guardar"
+    filesToDelete.push(id);  // it will really be deleted when "Save" is pressed
   }
-  hayCambiosSinGuardar = true;
-  pintarAdjuntos();
+  hasUnsavedChanges = true;
+  paintAttachments();
 }
 
-// Botón ✕ para quitar un adjunto.
-function crearBotonQuitarAdjunto(id) {
-  const boton = crear('button', 'btn-quitar quitar-adjunto', '✕');
-  boton.type = 'button';
-  boton.title = 'Quitar';
-  boton.dataset.id = id;
-  return boton;
+// ✕ button to remove an attachment.
+function createRemoveAttachmentButton(id) {
+  const button = create('button', 'btn-remove remove-attachment', '✕');
+  button.type = 'button';
+  button.title = t('attachments.remove');
+  button.dataset.id = id;
+  return button;
 }
 
-// Dibuja la lista de papers y la galería de fotos.
-async function pintarAdjuntos() {
-  liberarUrlsTemporales();
-  const turno = turnoPintado;
+// Draws the list of papers and the photo gallery.
+async function paintAttachments() {
+  releaseTempUrls();
+  const turn = paintTurn;
 
-  // 1) Conseguir una dirección para cada archivo (de memoria o de IndexedDB)
+  // 1) Get an address for each file (from memory or from IndexedDB)
   const urls = new Map();
-  for (const adjunto of actual.adjuntos) {
+  for (const attachment of current.attachments) {
     try {
-      const archivo = archivosPendientes.get(adjunto.id) ?? await leerArchivo(adjunto.id);
-      if (archivo) urls.set(adjunto.id, URL.createObjectURL(archivo));
+      const file = pendingFiles.get(attachment.id) ?? await readFile(attachment.id);
+      if (file) urls.set(attachment.id, URL.createObjectURL(file));
     } catch (error) {
-      // Si no se puede leer, se muestra sin enlace.
+      // If it cannot be read, it is shown without a link.
     }
   }
-  // Si mientras tanto se pidió otro pintado (o se cerró el editor), este ya no vale
-  if (turno !== turnoPintado) {
+  // If another painting was requested meanwhile (or the editor was closed), this one is void
+  if (turn !== paintTurn) {
     for (const url of urls.values()) URL.revokeObjectURL(url);
     return;
   }
-  urlsTemporales = [...urls.values()];
+  tempUrls = [...urls.values()];
 
-  const papers = actual.adjuntos.filter(a => a.categoria === 'paper');
-  const fotos = actual.adjuntos.filter(a => a.categoria === 'foto');
+  const papers = current.attachments.filter(a => a.category === 'paper');
+  const photos = current.attachments.filter(a => a.category === 'photo');
 
-  // 2) Papers: una fila por PDF. Al pulsar el nombre se abre en otra pestaña.
-  listaPapers.innerHTML = '';
+  // 2) Papers: one row per PDF. Tapping the name opens it in another tab.
+  paperList.innerHTML = '';
   for (const paper of papers) {
-    const nombre = crear('a', 'adjunto-nombre', paper.nombre);
+    const name = create('a', 'attachment-name', paper.name);
     if (urls.has(paper.id)) {
-      nombre.href = urls.get(paper.id);
-      nombre.target = '_blank';
+      name.href = urls.get(paper.id);
+      name.target = '_blank';
     } else {
-      nombre.textContent += ' (no está en este dispositivo)';
+      name.textContent += t('attachments.notOnDevice');
     }
-    const fila = crear('li', 'adjunto');
-    fila.append(
-      nombre,
-      crear('span', 'texto-suave', formatearTamano(paper.tamano)),
-      crearBotonQuitarAdjunto(paper.id),
+    const row = create('li', 'attachment');
+    row.append(
+      name,
+      create('span', 'muted', formatSize(paper.size)),
+      createRemoveAttachmentButton(paper.id),
     );
-    listaPapers.append(fila);
+    paperList.append(row);
   }
 
-  // 3) Fotos: una miniatura por foto. Al pulsarla se abre a tamaño completo.
-  galeriaFotos.innerHTML = '';
-  for (const foto of fotos) {
-    const figura = crear('figure', 'foto');
-    if (urls.has(foto.id)) {
-      const enlace = crear('a');
-      enlace.href = urls.get(foto.id);
-      enlace.target = '_blank';
-      const imagen = crear('img');
-      imagen.src = urls.get(foto.id);
-      imagen.alt = foto.nombre;
-      imagen.loading = 'lazy';
-      enlace.append(imagen);
-      figura.append(enlace);
+  // 3) Photos: one thumbnail per photo. Tapping it opens it full size.
+  photoGallery.innerHTML = '';
+  for (const photo of photos) {
+    const figure = create('figure', 'photo');
+    if (urls.has(photo.id)) {
+      const link = create('a');
+      link.href = urls.get(photo.id);
+      link.target = '_blank';
+      const image = create('img');
+      image.src = urls.get(photo.id);
+      image.alt = photo.name;
+      image.loading = 'lazy';
+      link.append(image);
+      figure.append(link);
     } else {
-      figura.append(crear('div', 'foto-ausente', 'No está en este dispositivo'));
+      figure.append(create('div', 'photo-missing', t('attachments.missing')));
     }
-    figura.append(crear('figcaption', 'texto-suave', foto.nombre), crearBotonQuitarAdjunto(foto.id));
-    galeriaFotos.append(figura);
+    figure.append(create('figcaption', 'muted', photo.name), createRemoveAttachmentButton(photo.id));
+    photoGallery.append(figure);
   }
 
-  // 4) Contadores de las pestañas y mensajes de "aún no hay..."
-  document.getElementById('contador-papers').textContent = papers.length || '';
-  document.getElementById('contador-fotos').textContent = fotos.length || '';
-  document.getElementById('sin-papers').hidden = papers.length > 0;
-  document.getElementById('sin-fotos').hidden = fotos.length > 0;
+  // 4) Tab counters and "no ... yet" messages
+  document.getElementById('counter-papers').textContent = papers.length || '';
+  document.getElementById('counter-photos').textContent = photos.length || '';
+  document.getElementById('no-papers').hidden = papers.length > 0;
+  document.getElementById('no-photos').hidden = photos.length > 0;
 }
 
 
 // -------------------------------------------------------------
-// 11. EVENTOS: qué pasa al pulsar botones o escribir
+// 11. EVENTS: what happens when buttons are pressed or text is typed
 // -------------------------------------------------------------
 
-document.getElementById('btn-nuevo').addEventListener('click', () => {
-  abrirEditor({
-    id: nuevoId(),
-    cuadernoId: idCuadernoActual,
-    codigo: siguienteCodigo(cuadernoActual()),
-    fecha: hoy(),
-    estado: 'Planificado',
-    componentes: [],
-    adjuntos: [],
-    creado: new Date().toISOString(),
+document.getElementById('btn-new-reaction').addEventListener('click', () => {
+  openEditor({
+    id: newId(),
+    notebookId: currentNotebookId,
+    code: nextCode(currentNotebook()),
+    date: today(),
+    status: 'planned',
+    components: [],
+    attachments: [],
+    created: new Date().toISOString(),
   });
 });
 
-// Un solo "escuchador" para los clics dentro del formulario:
-// botones ✕ (tabla y adjuntos) y pestañas.
-formulario.addEventListener('click', (evento) => {
-  const objetivo = evento.target;
+// A single "listener" for the clicks inside the form:
+// ✕ buttons (table and attachments) and tabs.
+form.addEventListener('click', (event) => {
+  const target = event.target;
 
-  if (objetivo.classList.contains('quitar-adjunto')) {
-    quitarAdjunto(objetivo.dataset.id);
-  } else if (objetivo.classList.contains('btn-quitar')) {
-    objetivo.closest('tr').remove();
-    recalcularComponentes();
-    pintarEsquema();
-    hayCambiosSinGuardar = true;
+  if (target.classList.contains('remove-attachment')) {
+    removeAttachment(target.dataset.id);
+  } else if (target.classList.contains('btn-remove')) {
+    target.closest('tr').remove();
+    recalculateComponents();
+    drawScheme();
+    hasUnsavedChanges = true;
   }
 
-  // closest: por si se pulsa sobre el número (el <span>) dentro de la pestaña
-  const pestana = objetivo.closest('.pestana');
-  if (pestana) {
-    mostrarPestana(pestana.dataset.panel);
-    // El esquema solo se puede ajustar bien si está visible: redibujarlo al volver
-    if (pestana.dataset.panel === 'panel-datos') pintarEsquema();
-  }
-});
-
-// Elegir archivos → añadirlos al experimento
-document.getElementById('input-papers').addEventListener('change', (evento) => {
-  anadirAdjuntos(evento.target.files, 'paper');
-  evento.target.value = ''; // permite volver a elegir el mismo archivo
-});
-
-document.getElementById('input-fotos').addEventListener('change', (evento) => {
-  anadirAdjuntos(evento.target.files, 'foto');
-  evento.target.value = '';
-});
-
-// Si al pulsar "Guardar" falta algún dato obligatorio (el código),
-// vuelve a la pestaña "Experimento" para que se vea el aviso.
-botonGuardar.addEventListener('click', () => {
-  if (!formulario.checkValidity()) {
-    mostrarPestana('panel-datos');
+  // closest: in case the text (the <span>) inside the tab is pressed
+  const tab = target.closest('.tab');
+  if (tab) {
+    showTab(tab.dataset.panel);
+    // The scheme can only be fitted properly if it is visible: redraw it on return
+    if (tab.dataset.panel === 'panel-data') drawScheme();
   }
 });
 
-// Pulsar Enter en un campo no guarda el formulario: solo termina de escribir.
-formulario.addEventListener('keydown', (evento) => {
-  if (evento.key === 'Enter' && evento.target.tagName === 'INPUT') {
-    evento.preventDefault();
-    evento.target.blur(); // al salir del campo se dispara "change"
+// Choosing files → add them to the experiment
+document.getElementById('input-papers').addEventListener('change', (event) => {
+  addAttachments(event.target.files, 'paper');
+  event.target.value = ''; // allows choosing the same file again
+});
+
+document.getElementById('input-photos').addEventListener('change', (event) => {
+  addAttachments(event.target.files, 'photo');
+  event.target.value = '';
+});
+
+// If a required field (the code) is missing when "Save" is pressed,
+// go back to the "Experiment" tab so the warning can be seen.
+saveButton.addEventListener('click', () => {
+  if (!form.checkValidity()) {
+    showTab('panel-data');
   }
 });
 
-// Cualquier cosa que se escriba en el formulario → recalcular y redibujar el esquema.
-formulario.addEventListener('input', () => {
-  recalcularComponentes();
-  programarEsquema();
-  hayCambiosSinGuardar = true;
+// Pressing Enter in a field does not save the form: it just finishes typing.
+form.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.target.tagName === 'INPUT') {
+    event.preventDefault();
+    event.target.blur(); // leaving the field fires "change"
+  }
 });
 
-formulario.addEventListener('submit', async (evento) => {
-  evento.preventDefault(); // evita que el navegador recargue la página
-  if (formulario.elements.estado.value === 'Terminado' &&
-      !confirm('Al guardarla como «Terminado», la reacción quedará CERRADA (solo lectura).\n' +
-               'Podrás desbloquearla, pero quedará anotado. ¿Continuar?')) {
+// Anything typed in the form → recalculate and redraw the scheme.
+form.addEventListener('input', () => {
+  recalculateComponents();
+  scheduleScheme();
+  hasUnsavedChanges = true;
+});
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault(); // stops the browser from reloading the page
+  if (form.elements.status.value === 'done' && !confirm(t('editor.confirmDone'))) {
     return;
   }
-  botonGuardar.disabled = true; // evita guardar dos veces con un doble clic
+  saveButton.disabled = true; // avoids saving twice with a double click
   try {
-    await guardarActual();
-    mostrarVista(vistaAnterior);
+    await saveCurrent();
+    showView(previousView);
   } catch (error) {
-    alert('No se pudieron guardar los archivos (¿falta espacio en el dispositivo?).\n' + error.message);
+    alert(t('editor.saveError', { error: error.message }));
   } finally {
-    botonGuardar.disabled = false;
+    saveButton.disabled = false;
   }
 });
 
-document.getElementById('btn-volver').addEventListener('click', () => {
-  if (hayCambiosSinGuardar && !confirm('Tienes cambios sin guardar. ¿Salir igualmente?')) {
+document.getElementById('btn-back').addEventListener('click', () => {
+  if (hasUnsavedChanges && !confirm(t('editor.confirmLeave'))) {
     return;
   }
-  mostrarVista(vistaAnterior);
+  showView(previousView);
 });
 
-botonBorrar.addEventListener('click', () => {
-  if (!confirm(`¿Borrar el experimento ${actual.codigo}? No se puede deshacer.`)) {
+deleteButton.addEventListener('click', () => {
+  if (!confirm(t('editor.confirmDelete', { code: current.code }))) {
     return;
   }
-  // Borrar también sus papers y fotos (los que estaban guardados)
-  const guardado = experimentos.find(e => e.id === actual.id);
-  for (const adjunto of guardado.adjuntos ?? []) {
-    borrarArchivo(adjunto.id).catch(() => {}); // si alguno falla, no pasa nada grave
+  // Also delete its papers and photos (the saved ones)
+  const saved = experiments.find(e => e.id === current.id);
+  for (const attachment of saved.attachments ?? []) {
+    deleteFile(attachment.id).catch(() => {}); // if one fails, nothing serious happens
   }
-  experimentos = experimentos.filter(e => e.id !== actual.id);
-  guardarExperimentos();
-  mostrarVista(vistaAnterior);
+  experiments = experiments.filter(e => e.id !== current.id);
+  saveExperiments();
+  showView(previousView);
 });
 
 
 // -------------------------------------------------------------
-// 12. ARRANQUE
+// 12. START-UP
 // -------------------------------------------------------------
-prepararDatos();
-mostrarVista('vista-cuaderno');
+prepareNotebooks(); // (notebooks.js)
+showView('view-notebook');
