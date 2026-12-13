@@ -39,6 +39,18 @@ Haz doble clic en `index.html`: se abre en tu navegador. No hace falta instalar 
   Igual que los datos, solo están en el dispositivo donde los añadiste, y
   **todavía no se incluyen en «Exportar copia»**.
 
+## Novedades de la versión 0.4
+
+- **Esquema de reacción** al principio de cada experimento: materiales de partida →
+  productos, dibujados a partir de su SMILES. Sobre la flecha aparecen los reactivos
+  sin estructura (p. ej. «NaOH (aq)»); debajo, disolventes, temperatura y tiempo.
+- **Varios productos** por experimento, cada uno con su masa y su rendimiento.
+- Cada reactivo y producto tiene un campo **SMILES**: se rellena solo desde PubChem,
+  o puedes pegarlo tú (p. ej. desde ChemDraw) y la app calcula **fórmula y PM**.
+- Truco: un reactivo que quieras sobre la flecha en vez de dibujado (base, catalizador…)
+  → deja su SMILES vacío.
+- Los experimentos anteriores se adaptan solos (su producto pasa a la tabla nueva).
+
 ## Cómo está organizado el código
 
 | Archivo      | Qué contiene                                     | Lenguaje   |
@@ -48,6 +60,8 @@ Haz doble clic en `index.html`: se abre en tu navegador. No hace falta instalar 
 | `app.js`     | El **comportamiento**: guardar, calcular, listar | JavaScript |
 | `pubchem.js` | La **conexión con PubChem** (nombres, PM, SMILES) | JavaScript |
 | `archivos.js` | El **almacén de papers y fotos** (IndexedDB)   | JavaScript |
+| `estructuras.js` | **Dibujo de moléculas**, fórmula y PM desde el SMILES | JavaScript |
+| `lib/`       | Librerías de otros autores (SmilesDrawer, licencia MIT) — no hace falta tocarlas | JavaScript |
 | `logo.svg`   | El **logo** (dibujo vectorial, editable como texto) | SVG     |
 
 `app.js` está dividido en secciones numeradas (1. Ajustes, 2. Datos, … 8. Arranque).
@@ -70,9 +84,10 @@ Si algo falla, pulsa **F12 → Consola** en el navegador: ahí aparecen los erro
 - [x] **v0.1** – Experimentos, reactivos con cálculos, rendimiento, copias de seguridad.
 - [x] **v0.2** – Disolventes, condiciones y datos automáticos desde PubChem.
 - [x] **v0.3** – Logo, pestañas, papers (PDF) y fotos.
-- [ ] **v0.4** – Publicar con GitHub Pages (para abrirlo desde el móvil con una URL).
+- [x] **v0.4** – Esquema de reacción con estructuras, varios productos, PM desde SMILES.
+- [ ] Publicar con GitHub Pages (para abrirlo desde el móvil con una URL).
 - [ ] **v0.5** – Copia de seguridad completa (datos + papers + fotos en un solo archivo).
 - [ ] **v0.6** – Reactivos líquidos (densidad → volumen en µL/mL).
 - [ ] **v0.7** – Instalable en el móvil y funcionando sin conexión (PWA).
-- [ ] **v0.8** – Dibujar estructuras a partir del SMILES.
+- [ ] **v0.8** – Editor de estructuras (dibujar moléculas con el dedo/ratón).
 - [ ] **v1.0** – Sincronizar entre dispositivos con cuenta de usuario (base de datos en la nube).

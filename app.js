@@ -1,12 +1,15 @@
 // =============================================================
 //  ReacTrack · app.js
-//  COMPORTAMIENTO de la aplicación (versión 0.3).
+//  COMPORTAMIENTO de la aplicación (versión 0.4).
 //
 //  Idea general:
 //   - Cada experimento es un objeto de JavaScript: { id, codigo, fecha, ... }.
 //   - Todos los experimentos están en la lista "experimentos".
 //   - Esa lista se guarda en el navegador (localStorage) como texto JSON.
 //   - Los papers y fotos van aparte, en IndexedDB (ver archivos.js).
+//   - Las estructuras se dibujan a partir del SMILES (ver estructuras.js).
+//   - Reactivos y productos son "compuestos": sus campos comunes llevan
+//     clases que empiezan por "c-" (c-nombre, c-smiles, c-pm, c-info).
 //   - Hay dos "vistas" en index.html: la lista y el editor.
 //     Solo se ve una a la vez (la otra lleva el atributo "hidden").
 // =============================================================
@@ -25,7 +28,7 @@ const PREFIJO_CODIGO = 'EXP';
 const CAMPOS = [
   'codigo', 'fecha', 'titulo', 'estado', 'escala',
   'temperatura', 'tiempo', 'unidadTiempo',
-  'procedimiento', 'observaciones', 'pmProducto', 'masaProducto',
+  'procedimiento', 'observaciones',
 ];
 
 // Nombre con el que se guardan los datos dentro del navegador.
@@ -74,8 +77,9 @@ const buscador = document.getElementById('buscador');
 const formulario = document.getElementById('formulario');
 const cuerpoReactivos = document.getElementById('cuerpo-reactivos');
 const cuerpoDisolventes = document.getElementById('cuerpo-disolventes');
+const cuerpoProductos = document.getElementById('cuerpo-productos');
+const esquema = document.getElementById('esquema');
 const listaSugerencias = document.getElementById('sugerencias-pubchem');
-const textoRendimiento = document.getElementById('rendimiento');
 const textoConcentracion = document.getElementById('concentracion');
 const botonBorrar = document.getElementById('btn-borrar');
 const botonGuardar = document.getElementById('btn-guardar');
@@ -216,6 +220,21 @@ function abrirEditor(experimento) {
     anadirFilaDisolvente();
   }
 
+  // Rellenar la tabla de productos.
+  // Los experimentos de versiones anteriores tenían un solo producto
+  // (pmProducto y masaProducto): lo pasamos a la tabla.
+  cuerpoProductos.innerHTML = '';
+  let productos = experimento.productos ?? [];
+  if (!experimento.productos && (experimento.pmProducto || experimento.masaProducto)) {
+    productos = [{ pm: experimento.pmProducto, masa: experimento.masaProducto }];
+  }
+  for (const producto of productos) {
+    anadirFilaProducto(producto);
+  }
+  if (productos.length === 0) {
+    anadirFilaProducto();
+  }
+
   // Papers y fotos
   experimento.adjuntos = experimento.adjuntos ?? [];
   archivosPendientes.clear();
@@ -230,6 +249,7 @@ function abrirEditor(experimento) {
   hayCambiosSinGuardar = false;
   vistaLista.hidden = true;
   vistaEditor.hidden = false;
+  pintarEsquema();
   window.scrollTo(0, 0);
 }
 
@@ -238,99 +258,171 @@ function anadirFilaReactivo(reactivo = {}) {
   const fila = document.createElement('tr');
   // innerHTML es seguro aquí porque este HTML lo escribimos nosotros;
   // los valores del usuario se ponen después con .value
-  // list="sugerencias-pubchem" conecta el campo con el <datalist> de index.html
   fila.innerHTML = `
-    <td>
-      <input class="r-nombre" placeholder="Nombre (en inglés)" list="sugerencias-pubchem" autocomplete="off">
-      <div class="r-info texto-suave"></div>
-    </td>
-    <td><input class="r-pm" type="number" step="any" min="0" inputmode="decimal"></td>
+    <td>${HTML_CELDA_COMPUESTO}</td>
+    <td><input class="c-pm" type="number" step="any" min="0" inputmode="decimal"></td>
     <td><input class="r-equiv" type="number" step="any" min="0" inputmode="decimal"></td>
     <td class="r-mmol calculado">—</td>
     <td class="r-masa calculado">—</td>
     <td><button type="button" class="btn-quitar" title="Quitar fila">✕</button></td>
   `;
-  fila.querySelector('.r-nombre').value = reactivo.nombre ?? '';
-  fila.querySelector('.r-pm').value = reactivo.pm ?? '';
+  rellenarCompuesto(fila, reactivo);
   fila.querySelector('.r-equiv').value = reactivo.equiv ?? '';
-
-  // Los datos de PubChem se guardan "pegados" a la fila (fila.dataset),
-  // porque no hay un campo visible donde escribirlos.
-  for (const clave of ['cid', 'formula', 'smiles']) {
-    if (reactivo[clave]) fila.dataset[clave] = reactivo[clave];
-  }
-  pintarInfoReactivo(fila);
-
   cuerpoReactivos.append(fila);
 }
 
-// Debajo del nombre muestra la fórmula, un enlace a PubChem y el SMILES.
+// Añade una fila <tr> a la tabla de productos.
+function anadirFilaProducto(producto = {}) {
+  const fila = document.createElement('tr');
+  fila.innerHTML = `
+    <td>${HTML_CELDA_COMPUESTO}</td>
+    <td><input class="c-pm" type="number" step="any" min="0" inputmode="decimal"></td>
+    <td><input class="p-masa" type="number" step="any" min="0" inputmode="decimal"></td>
+    <td class="p-rendimiento calculado">—</td>
+    <td><button type="button" class="btn-quitar" title="Quitar fila">✕</button></td>
+  `;
+  rellenarCompuesto(fila, producto);
+  fila.querySelector('.p-masa').value = producto.masa ?? '';
+  cuerpoProductos.append(fila);
+}
+
+// ---- Lo que comparten reactivos y productos ("compuestos") ----
+
+// Primera celda de cada fila: nombre, SMILES e info de PubChem.
+// list="sugerencias-pubchem" conecta el campo con el <datalist> de index.html
+const HTML_CELDA_COMPUESTO = `
+  <input class="c-nombre" placeholder="Nombre (en inglés)" list="sugerencias-pubchem" autocomplete="off">
+  <input class="c-smiles" placeholder="SMILES" autocomplete="off" spellcheck="false">
+  <div class="c-info texto-suave"></div>
+`;
+
+// Pone en la fila los datos guardados de un compuesto.
+function rellenarCompuesto(fila, compuesto) {
+  fila.querySelector('.c-nombre').value = compuesto.nombre ?? '';
+  fila.querySelector('.c-smiles').value = compuesto.smiles ?? '';
+  fila.querySelector('.c-pm').value = compuesto.pm ?? '';
+  // El nº de PubChem y la fórmula se guardan "pegados" a la fila (fila.dataset),
+  // porque no hay un campo visible donde escribirlos.
+  for (const clave of ['cid', 'formula']) {
+    if (compuesto[clave]) fila.dataset[clave] = compuesto[clave];
+  }
+  pintarInfoCompuesto(fila);
+}
+
+// Lee de la fila los datos comunes de un compuesto.
+function leerCompuesto(fila) {
+  return {
+    nombre: fila.querySelector('.c-nombre').value,
+    smiles: fila.querySelector('.c-smiles').value.trim(),
+    pm: fila.querySelector('.c-pm').value,
+    cid: fila.dataset.cid ?? '',
+    formula: fila.dataset.formula ?? '',
+  };
+}
+
+// Debajo del nombre muestra la fórmula (con enlace a PubChem si viene de ahí).
 // Si se pasa un "mensaje" (p. ej. "Buscando…"), muestra ese texto en su lugar.
-function pintarInfoReactivo(fila, mensaje) {
-  const info = fila.querySelector('.r-info');
+function pintarInfoCompuesto(fila, mensaje) {
+  const info = fila.querySelector('.c-info');
   info.innerHTML = '';
   if (mensaje) {
     info.textContent = mensaje;
     return;
   }
-  const { cid, formula, smiles } = fila.dataset;
-  if (!cid) return;
-
-  const enlace = crear('a', '', `${formula} · PubChem ↗`);
-  enlace.href = pubchemEnlace(cid);
-  enlace.target = '_blank'; // abrir en otra pestaña
-  enlace.rel = 'noopener';
-  info.append(enlace, crear('div', 'smiles', smiles));
+  const { cid, formula } = fila.dataset;
+  if (cid) {
+    const enlace = crear('a', '', `${formula} · PubChem ↗`);
+    enlace.href = pubchemEnlace(cid);
+    enlace.target = '_blank'; // abrir en otra pestaña
+    enlace.rel = 'noopener';
+    info.append(enlace);
+  } else if (formula) {
+    info.textContent = `${formula} (calculada del SMILES)`;
+  }
 }
 
-// Pregunta a PubChem por el reactivo de esa fila y rellena PM, fórmula y SMILES.
+// Pregunta a PubChem por el compuesto de esa fila y rellena PM, fórmula y SMILES.
 async function buscarEnPubchem(fila) {
-  const campoNombre = fila.querySelector('.r-nombre');
+  const campoNombre = fila.querySelector('.c-nombre');
   const nombre = campoNombre.value.trim();
 
-  // El nombre ha cambiado: los datos antiguos ya no valen
+  // Si el SMILES lo escribiste tú (no viene de PubChem), el nombre es solo
+  // una etiqueta: no buscamos, para no sustituir tu estructura por otra.
+  // (Para buscar en PubChem, borra antes el SMILES.)
+  const smilesEscritoAMano = !fila.dataset.cid && fila.querySelector('.c-smiles').value.trim();
+  if (smilesEscritoAMano) return;
+
+  // El nombre ha cambiado: el enlace a PubChem anterior ya no vale
   delete fila.dataset.cid;
-  delete fila.dataset.formula;
-  delete fila.dataset.smiles;
   if (!nombre) {
-    pintarInfoReactivo(fila);
+    pintarInfoCompuesto(fila);
     return;
   }
 
-  pintarInfoReactivo(fila, 'Buscando en PubChem…');
+  pintarInfoCompuesto(fila, 'Buscando en PubChem…');
   try {
     const compuesto = await pubchemPropiedades(nombre);
     // Si mientras esperábamos el nombre ha vuelto a cambiar, ignoramos esta respuesta
     if (campoNombre.value.trim() !== nombre) return;
 
     if (!compuesto) {
-      pintarInfoReactivo(fila, 'No encontrado en PubChem: escribe el PM a mano.');
+      pintarInfoCompuesto(fila, 'No está en PubChem: pega el SMILES o escribe el PM.');
       return;
     }
     fila.dataset.cid = compuesto.cid;
     fila.dataset.formula = compuesto.formula;
-    fila.dataset.smiles = compuesto.smiles;
-    fila.querySelector('.r-pm').value = compuesto.pm;
-    pintarInfoReactivo(fila);
+    fila.querySelector('.c-smiles').value = compuesto.smiles;
+    fila.querySelector('.c-pm').value = compuesto.pm;
+    pintarInfoCompuesto(fila);
     recalcular();
+    pintarEsquema();
     hayCambiosSinGuardar = true;
   } catch (error) {
-    pintarInfoReactivo(fila, 'Sin conexión con PubChem: escribe el PM a mano.');
+    pintarInfoCompuesto(fila, 'Sin conexión con PubChem: escribe el PM a mano.');
   }
+}
+
+// Al escribir o pegar un SMILES a mano: calcular fórmula y PM.
+function actualizarDesdeSmiles(fila) {
+  const smiles = fila.querySelector('.c-smiles').value.trim();
+  delete fila.dataset.cid; // ya no es (necesariamente) el compuesto de PubChem
+  delete fila.dataset.formula;
+
+  if (smiles) {
+    const molecula = dibujarMolecula(smiles);
+    if (!molecula) {
+      pintarInfoCompuesto(fila, 'SMILES no válido: revísalo.');
+      return;
+    }
+    fila.dataset.formula = molecula.formula;
+    const pm = pesoMolecular(molecula.formula);
+    if (Number.isFinite(pm)) {
+      fila.querySelector('.c-pm').value = pm;
+    }
+  }
+  pintarInfoCompuesto(fila);
+  recalcular();
+  pintarEsquema();
 }
 
 // Lee la tabla y devuelve una lista de reactivos (ignora filas vacías).
 function leerReactivos() {
   return [...cuerpoReactivos.rows]
     .map(fila => ({
-      nombre: fila.querySelector('.r-nombre').value,
-      pm: fila.querySelector('.r-pm').value,
+      ...leerCompuesto(fila), // "..." copia aquí todos los datos comunes
       equiv: fila.querySelector('.r-equiv').value,
-      cid: fila.dataset.cid ?? '',
-      formula: fila.dataset.formula ?? '',
-      smiles: fila.dataset.smiles ?? '',
     }))
-    .filter(r => r.nombre || r.pm || r.equiv);
+    .filter(r => r.nombre || r.smiles || r.pm || r.equiv);
+}
+
+// Lee la tabla y devuelve una lista de productos (ignora filas vacías).
+function leerProductos() {
+  return [...cuerpoProductos.rows]
+    .map(fila => ({
+      ...leerCompuesto(fila),
+      masa: fila.querySelector('.p-masa').value,
+    }))
+    .filter(p => p.nombre || p.smiles || p.pm || p.masa);
 }
 
 // Añade una fila <tr> a la tabla de disolventes.
@@ -361,7 +453,7 @@ function recalcular() {
   const escala = parseFloat(formulario.elements.escala.value); // mmol del limitante
 
   for (const fila of cuerpoReactivos.rows) {
-    const pm = parseFloat(fila.querySelector('.r-pm').value);
+    const pm = parseFloat(fila.querySelector('.c-pm').value);
     const equiv = parseFloat(fila.querySelector('.r-equiv').value);
     const mmol = escala * equiv;
     const masa = mmol * pm; // mmol × g/mol = mg
@@ -379,13 +471,95 @@ function recalcular() {
     ? concentracion.toFixed(3) + ' M'
     : '—';
 
-  // Rendimiento suponiendo estequiometría 1:1 entre limitante y producto.
-  const pmProducto = parseFloat(formulario.elements.pmProducto.value);
-  const masaProducto = parseFloat(formulario.elements.masaProducto.value);
-  const rendimiento = (masaProducto / pmProducto) / escala * 100;
-  textoRendimiento.textContent = Number.isFinite(rendimiento)
-    ? rendimiento.toFixed(1) + ' %'
-    : '—';
+  // Rendimiento de cada producto, suponiendo 1 mol de producto por mol de limitante.
+  for (const fila of cuerpoProductos.rows) {
+    const pm = parseFloat(fila.querySelector('.c-pm').value);
+    const masa = parseFloat(fila.querySelector('.p-masa').value);
+    const rendimiento = (masa / pm) / escala * 100; // mg / (g/mol) = mmol
+    fila.querySelector('.p-rendimiento').textContent = Number.isFinite(rendimiento)
+      ? rendimiento.toFixed(1) + ' %'
+      : '—';
+  }
+}
+
+// -------------------------------------------------------------
+// ESQUEMA DE REACCIÓN
+//   materiales de partida  →  productos
+//   (sobre la flecha: reactivos sin estructura; debajo: disolventes y condiciones)
+// -------------------------------------------------------------
+
+// Una molécula del esquema: su dibujo y su nombre debajo.
+// Si no hay SMILES (o no es válido), solo se muestra el nombre.
+function crearMoleculaEsquema(compuesto) {
+  const figura = crear('figure', 'molecula');
+  const molecula = compuesto.smiles ? dibujarMolecula(compuesto.smiles) : null;
+  if (molecula) {
+    figura.append(molecula.svg);
+  }
+  figura.append(crear('figcaption', '', compuesto.nombre || (molecula ? '' : '?')));
+  return figura;
+}
+
+// Nombre corto de un disolvente: "Tetrahidrofurano (THF)" → "THF".
+function abreviatura(nombre) {
+  const entreParentesis = nombre.match(/\(([^)]+)\)\s*$/); // lo que hay entre ( ) al final
+  return entreParentesis ? entreParentesis[1] : nombre;
+}
+
+function pintarEsquema() {
+  const reactivos = leerReactivos();
+  const productos = leerProductos();
+  const conEstructura = reactivos.filter(r => r.smiles);    // van a la izquierda
+  const sinEstructura = reactivos.filter(r => !r.smiles && r.nombre); // van sobre la flecha
+
+  esquema.innerHTML = '';
+  const hayAlgo = conEstructura.length > 0 || productos.some(p => p.smiles);
+  document.getElementById('sin-esquema').hidden = hayAlgo;
+  if (!hayAlgo) return;
+
+  // Lado izquierdo: materiales de partida separados por "+"
+  conEstructura.forEach((reactivo, i) => {
+    if (i > 0) esquema.append(crear('span', 'mas', '+'));
+    esquema.append(crearMoleculaEsquema(reactivo));
+  });
+
+  // Flecha con texto encima y debajo
+  const condiciones = [
+    ...leerDisolventes().map(d => abreviatura(d.nombre)).filter(Boolean),
+    formulario.elements.temperatura.value,
+    formulario.elements.tiempo.value
+      ? `${formulario.elements.tiempo.value} ${formulario.elements.unidadTiempo.value}`
+      : '',
+  ].filter(Boolean); // quita los textos vacíos
+
+  const flecha = crear('div', 'flecha');
+  flecha.append(
+    crear('span', 'flecha-texto', sinEstructura.map(r => r.nombre).join(', ')),
+    crear('span', 'flecha-linea'),
+    crear('span', 'flecha-texto', condiciones.join(', ')),
+  );
+  esquema.append(flecha);
+
+  // Lado derecho: productos separados por "+"
+  productos
+    .filter(p => p.smiles || p.nombre)
+    .forEach((producto, i) => {
+      if (i > 0) esquema.append(crear('span', 'mas', '+'));
+      esquema.append(crearMoleculaEsquema(producto));
+    });
+
+  // Ya en la página, ajustar cada dibujo a su tamaño real
+  for (const svg of esquema.querySelectorAll('svg')) {
+    recortarMolecula(svg);
+  }
+}
+
+// Redibujar en cada pulsación de tecla sería un desperdicio: esperamos
+// a que pasen 400 ms sin escribir y entonces redibujamos una sola vez.
+let temporizadorEsquema;
+function programarEsquema() {
+  clearTimeout(temporizadorEsquema);
+  temporizadorEsquema = setTimeout(pintarEsquema, 400);
 }
 
 // Copia lo que hay en el formulario al experimento actual y lo guarda.
@@ -396,6 +570,9 @@ async function guardarActual() {
   }
   actual.reactivos = leerReactivos();
   actual.disolventes = leerDisolventes();
+  actual.productos = leerProductos();
+  delete actual.pmProducto;   // formato antiguo (un solo producto), ya pasado a "productos"
+  delete actual.masaProducto;
   actual.modificado = new Date().toISOString(); // fecha y hora de la última edición
 
   // Primero los archivos. Si fallan (p. ej. sin espacio), se lanza un
@@ -571,6 +748,7 @@ document.getElementById('btn-nuevo').addEventListener('click', () => {
     estado: 'Planificado',
     reactivos: [],
     disolventes: [],
+    productos: [],
     adjuntos: [],
     creado: new Date().toISOString(),
   });
@@ -588,6 +766,11 @@ document.getElementById('btn-anadir-disolvente').addEventListener('click', () =>
   hayCambiosSinGuardar = true;
 });
 
+document.getElementById('btn-anadir-producto').addEventListener('click', () => {
+  anadirFilaProducto();
+  hayCambiosSinGuardar = true;
+});
+
 // Un solo "escuchador" para los clics dentro del formulario:
 // botones ✕ (tablas y adjuntos) y pestañas.
 formulario.addEventListener('click', (evento) => {
@@ -598,6 +781,7 @@ formulario.addEventListener('click', (evento) => {
   } else if (objetivo.classList.contains('btn-quitar')) {
     objetivo.closest('tr').remove();
     recalcular();
+    pintarEsquema();
     hayCambiosSinGuardar = true;
   }
 
@@ -605,6 +789,8 @@ formulario.addEventListener('click', (evento) => {
   const pestana = objetivo.closest('.pestana');
   if (pestana) {
     mostrarPestana(pestana.dataset.panel);
+    // El esquema solo se puede ajustar bien si está visible: redibujarlo al volver
+    if (pestana.dataset.panel === 'panel-datos') pintarEsquema();
   }
 });
 
@@ -627,10 +813,10 @@ botonGuardar.addEventListener('click', () => {
   }
 });
 
-// Mientras escribes el nombre de un reactivo → pedir sugerencias a PubChem.
+// Mientras escribes el nombre de un reactivo o producto → pedir sugerencias a PubChem.
 let temporizadorSugerencias;
-cuerpoReactivos.addEventListener('input', (evento) => {
-  if (!evento.target.classList.contains('r-nombre')) return;
+formulario.addEventListener('input', (evento) => {
+  if (!evento.target.classList.contains('c-nombre')) return;
   const texto = evento.target.value.trim();
   clearTimeout(temporizadorSugerencias);
   if (texto.length < 3) return;
@@ -651,11 +837,15 @@ cuerpoReactivos.addEventListener('input', (evento) => {
   }, 300);
 });
 
-// Al terminar de escribir el nombre (salir del campo o elegir una sugerencia)
-// → buscar sus propiedades en PubChem.
-cuerpoReactivos.addEventListener('change', (evento) => {
-  if (evento.target.classList.contains('r-nombre')) {
-    buscarEnPubchem(evento.target.closest('tr'));
+// Al terminar de escribir (salir del campo o elegir una sugerencia):
+//  - en un nombre → buscar sus propiedades en PubChem
+//  - en un SMILES → calcular fórmula y PM
+formulario.addEventListener('change', (evento) => {
+  const fila = evento.target.closest('tr');
+  if (evento.target.classList.contains('c-nombre')) {
+    buscarEnPubchem(fila);
+  } else if (evento.target.classList.contains('c-smiles')) {
+    actualizarDesdeSmiles(fila);
   }
 });
 
@@ -668,9 +858,10 @@ formulario.addEventListener('keydown', (evento) => {
   }
 });
 
-// Cualquier cosa que se escriba en el formulario → recalcular.
+// Cualquier cosa que se escriba en el formulario → recalcular y redibujar el esquema.
 formulario.addEventListener('input', () => {
   recalcular();
+  programarEsquema();
   hayCambiosSinGuardar = true;
 });
 

@@ -244,8 +244,17 @@ td input {
   padding: 0.4rem 0.5rem;
 }
 
-.r-nombre {
-  min-width: 140px;
+/* Celda de compuesto (reactivo o producto): nombre y, debajo, el SMILES */
+.c-nombre,
+.c-smiles {
+  min-width: 170px;
+}
+
+.c-smiles {
+  margin-top: 0.25rem;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--color-suave);
 }
 
 /* Celdas que calcula la app (no se escriben a mano) */
@@ -261,19 +270,79 @@ td input {
   color: var(--color-peligro);
 }
 
-/* Datos de PubChem debajo del nombre del reactivo */
-.r-info {
+/* Fórmula / enlace a PubChem debajo del SMILES */
+.c-info {
   font-size: 0.75rem;
   margin-top: 0.2rem;
 }
 
-.r-info a {
+.c-info a {
   color: var(--color-principal);
 }
 
-.smiles {
-  font-family: ui-monospace, Consolas, monospace;
-  word-break: break-all; /* los SMILES largos se parten en varias líneas */
+/* --- Esquema de reacción --- */
+.esquema {
+  display: flex;
+  flex-wrap: wrap; /* en el móvil, lo que no cabe pasa a la línea siguiente */
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.molecula {
+  margin: 0;
+  text-align: center;
+}
+
+.molecula svg {
+  display: block;
+  max-width: 100%; /* una molécula muy grande nunca se sale de la pantalla */
+  height: auto;
+  margin: 0 auto;
+}
+
+.molecula figcaption {
+  font-size: 0.8rem;
+  color: var(--color-suave);
+}
+
+.mas {
+  font-size: 1.4rem;
+  color: var(--color-suave);
+}
+
+.flecha {
+  display: flex;
+  flex-direction: column; /* texto encima, línea, texto debajo */
+  align-items: center;
+  min-width: 90px;
+  max-width: 180px;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--color-texto);
+}
+
+.flecha-texto {
+  min-height: 1.1rem; /* reserva el hueco aunque esté vacío, para centrar la línea */
+}
+
+.flecha-linea {
+  position: relative;
+  align-self: stretch;
+  height: 2px;
+  margin: 0.3rem 8px 0.3rem 0;
+  background: var(--color-texto);
+}
+
+/* La punta de la flecha: un triángulo hecho con bordes */
+.flecha-linea::after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  top: -5px;
+  border-left: 9px solid var(--color-texto);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
 }
 
 /* La tabla de disolventes tiene pocas columnas: no necesita ser ancha */
