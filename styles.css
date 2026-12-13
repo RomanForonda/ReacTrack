@@ -1,0 +1,257 @@
+/* =============================================================
+   ReacTrack · styles.css
+   ASPECTO de la página: colores, tamaños, márgenes.
+   Diseño "mobile first": primero pensado para el móvil y,
+   al final del archivo, ajustes para pantallas grandes.
+   ============================================================= */
+
+/* --- Colores y medidas reutilizables ---
+   Cambia un valor aquí y cambia en toda la aplicación. */
+:root {
+  --color-principal: #2563eb;
+  --color-peligro: #dc2626;
+  --color-fondo: #f4f6f8;
+  --color-tarjeta: #ffffff;
+  --color-texto: #1f2937;
+  --color-suave: #6b7280;
+  --color-borde: #d1d5db;
+  --radio: 10px;
+  --sombra: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* Lo que lleva "hidden" se oculta siempre, aunque otra regla diga lo contrario */
+[hidden] {
+  display: none !important;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  line-height: 1.5;
+}
+
+/* --- Barra superior --- */
+.barra-superior {
+  background: var(--color-principal);
+  color: white;
+  padding: 0.75rem 1rem;
+  position: sticky; /* se queda arriba al hacer scroll */
+  top: 0;
+  z-index: 10;
+}
+
+.barra-superior h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+/* --- Botones --- */
+button,
+.boton {
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.6rem 1rem;
+  min-height: 44px; /* tamaño cómodo para pulsar con el dedo */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background: white;
+  color: var(--color-texto);
+  cursor: pointer;
+}
+
+.boton-principal {
+  background: var(--color-principal);
+  border-color: var(--color-principal);
+  color: white;
+}
+
+.boton-peligro {
+  color: var(--color-peligro);
+  border-color: var(--color-peligro);
+}
+
+/* --- Campos de texto --- */
+input,
+select,
+textarea {
+  font: inherit;
+  font-size: 16px; /* con menos de 16px el iPhone hace zoom al escribir */
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  background: white;
+  color: var(--color-texto);
+}
+
+textarea {
+  resize: vertical;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--color-suave);
+}
+
+label input,
+label select {
+  margin-top: 0.25rem;
+}
+
+/* --- Bloques del formulario (cada <fieldset> es una "tarjeta") --- */
+fieldset {
+  border: none;
+  background: var(--color-tarjeta);
+  border-radius: var(--radio);
+  padding: 1rem;
+  margin: 0 0 1rem;
+  box-shadow: var(--sombra);
+}
+
+legend {
+  float: left; /* truco para que el título quede dentro de la tarjeta */
+  width: 100%;
+  padding: 0;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+legend + * {
+  clear: both;
+}
+
+/* --- Lista de experimentos --- */
+.fila-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.fila-acciones input[type="search"] {
+  flex: 1;
+  min-width: 0;
+}
+
+#lista-experimentos {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem;
+}
+
+.tarjeta {
+  background: var(--color-tarjeta);
+  border-radius: var(--radio);
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+  box-shadow: var(--sombra);
+  cursor: pointer;
+}
+
+.tarjeta:hover {
+  outline: 2px solid var(--color-principal);
+}
+
+.tarjeta-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Etiqueta de color según el estado (data-estado lo pone app.js) */
+.etiqueta-estado {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: #e5e7eb;
+  white-space: nowrap;
+}
+.etiqueta-estado[data-estado="En curso"]  { background: #fef3c7; color: #92400e; }
+.etiqueta-estado[data-estado="Terminado"] { background: #dcfce7; color: #166534; }
+.etiqueta-estado[data-estado="Fallido"]   { background: #fee2e2; color: #991b1b; }
+
+.texto-suave {
+  color: var(--color-suave);
+  font-size: 0.9rem;
+}
+
+.copia {
+  border-top: 1px solid var(--color-borde);
+  padding-top: 1rem;
+}
+
+#btn-volver {
+  margin-bottom: 1rem;
+}
+
+/* --- Tabla de reactivos --- */
+.tabla-scroll {
+  overflow-x: auto; /* en pantallas estrechas, desliza la tabla con el dedo */
+  margin-bottom: 0.75rem;
+}
+
+table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+}
+
+th {
+  text-align: left;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-suave);
+  padding: 0.25rem;
+}
+
+td {
+  padding: 0.25rem;
+}
+
+td input {
+  padding: 0.4rem 0.5rem;
+}
+
+.r-nombre {
+  min-width: 140px;
+}
+
+/* Celdas que calcula la app (no se escriben a mano) */
+.calculado {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-quitar {
+  min-height: 36px;
+  padding: 0.3rem 0.6rem;
+  color: var(--color-peligro);
+}
+
+/* --- Pantallas grandes (tablet / ordenador) --- */
+@media (min-width: 700px) {
+  .rejilla {
+    display: grid;
+    grid-template-columns: 1fr 1fr; /* dos columnas */
+    column-gap: 1rem;
+  }
+}

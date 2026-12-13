@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<!--
+  ReacTrack · index.html
+  ESTRUCTURA de la página: qué elementos hay (botones, campos, tablas...).
+  El aspecto está en styles.css y el comportamiento en app.js.
+  Los atributos id="..." son los "nombres" que usa app.js para encontrar cada elemento.
+-->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <!-- Hace que la página se adapte al ancho de la pantalla del móvil -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ReacTrack · Cuaderno de laboratorio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="barra-superior">
+    <h1>⚗️ ReacTrack</h1>
+  </header>
+
+  <main>
+
+    <!-- ===================== VISTA 1: LISTA DE EXPERIMENTOS ===================== -->
+    <section id="vista-lista">
+      <div class="fila-acciones">
+        <input type="search" id="buscador" placeholder="Buscar por código o título…">
+        <button type="button" id="btn-nuevo" class="boton-principal">+ Nuevo</button>
+      </div>
+
+      <!-- app.js rellena esta lista con una "tarjeta" por experimento -->
+      <ul id="lista-experimentos"></ul>
+      <p id="mensaje-vacio" class="texto-suave">
+        Todavía no hay experimentos. Pulsa «+ Nuevo» para crear el primero.
+      </p>
+
+      <!-- Copias de seguridad: los datos viven solo en este navegador -->
+      <div class="fila-acciones copia">
+        <button type="button" id="btn-exportar">Exportar copia (.json)</button>
+        <label class="boton">
+          Importar copia
+          <input type="file" id="input-importar" accept=".json,application/json" hidden>
+        </label>
+      </div>
+    </section>
+
+    <!-- ===================== VISTA 2: EDITOR DE UN EXPERIMENTO ===================== -->
+    <!-- "hidden" la oculta al principio; app.js la muestra al abrir un experimento -->
+    <section id="vista-editor" hidden>
+      <form id="formulario">
+        <button type="button" id="btn-volver">← Volver</button>
+
+        <fieldset>
+          <legend>Datos generales</legend>
+          <div class="rejilla">
+            <!-- El atributo name="..." debe coincidir con la lista CAMPOS de app.js -->
+            <label>Código
+              <input name="codigo" required placeholder="EXP-001">
+            </label>
+            <label>Fecha
+              <input name="fecha" type="date">
+            </label>
+            <label>Título
+              <input name="titulo" placeholder="p. ej. Esterificación de Fischer">
+            </label>
+            <label>Estado
+              <select name="estado">
+                <option>Planificado</option>
+                <option>En curso</option>
+                <option>Terminado</option>
+                <option>Fallido</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Reactivos</legend>
+          <label>Escala (mmol del reactivo limitante)
+            <input name="escala" type="number" step="any" min="0" inputmode="decimal">
+          </label>
+
+          <!-- En el móvil la tabla se puede desplazar en horizontal -->
+          <div class="tabla-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Reactivo</th>
+                  <th>PM (g/mol)</th>
+                  <th>Equiv.</th>
+                  <th>mmol</th>
+                  <th>Masa (mg)</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <!-- app.js añade aquí una fila <tr> por reactivo -->
+              <tbody id="cuerpo-reactivos"></tbody>
+            </table>
+          </div>
+          <button type="button" id="btn-anadir-reactivo">+ Añadir reactivo</button>
+        </fieldset>
+
+        <fieldset>
+          <legend>Procedimiento</legend>
+          <textarea name="procedimiento" rows="6"
+            placeholder="Paso a paso: adición, temperatura, tiempo, work-up…"></textarea>
+        </fieldset>
+
+        <fieldset>
+          <legend>Observaciones</legend>
+          <textarea name="observaciones" rows="4"
+            placeholder="TLC (eluyente, Rf), cambios de color, incidencias…"></textarea>
+        </fieldset>
+
+        <fieldset>
+          <legend>Resultado</legend>
+          <div class="rejilla">
+            <label>PM del producto (g/mol)
+              <input name="pmProducto" type="number" step="any" min="0" inputmode="decimal">
+            </label>
+            <label>Masa obtenida (mg)
+              <input name="masaProducto" type="number" step="any" min="0" inputmode="decimal">
+            </label>
+          </div>
+          <p>Rendimiento: <strong id="rendimiento">—</strong></p>
+        </fieldset>
+
+        <div class="fila-acciones">
+          <button type="submit" class="boton-principal">Guardar</button>
+          <button type="button" id="btn-borrar" class="boton-peligro">Borrar experimento</button>
+        </div>
+      </form>
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
