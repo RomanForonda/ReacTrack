@@ -11,7 +11,8 @@
 // (un enlace mide 30 unidades → 30 × 0.8 = 24 px).
 // Usar la misma escala para todas hace que los enlaces midan
 // lo mismo en todo el esquema, como en una publicación.
-const ESCALA_DIBUJO = 0.8;
+const ESCALA_DIBUJO = 0.8;  // esquema dentro del experimento
+const ESCALA_MINI = 0.55;   // esquema resumido en las tarjetas (se encoge si no cabe)
 
 // Masas atómicas (g/mol) de los elementos más habituales en síntesis.
 // Si necesitas otro elemento, añádelo aquí.
@@ -56,7 +57,7 @@ function dibujarMolecula(smiles) {
 // La librería dibuja siempre en un cuadrado, que deja huecos blancos en
 // moléculas alargadas. Esto recorta el dibujo a lo que ocupa de verdad.
 // Solo funciona si el dibujo ya está visible en la página.
-function recortarMolecula(svg) {
+function recortarMolecula(svg, escala = ESCALA_DIBUJO) {
   const caja = svg.getBBox(); // rectángulo que ocupan las líneas y letras
   if (caja.width === 0) return; // no visible (p. ej. en otra pestaña): se deja igual
 
@@ -64,8 +65,98 @@ function recortarMolecula(svg) {
   const ancho = caja.width + 2 * margen;
   const alto = caja.height + 2 * margen;
   svg.setAttribute('viewBox', `${caja.x - margen} ${caja.y - margen} ${ancho} ${alto}`);
-  svg.setAttribute('width', Math.round(ancho * ESCALA_DIBUJO));
-  svg.setAttribute('height', Math.round(alto * ESCALA_DIBUJO));
+  svg.setAttribute('width', Math.round(ancho * escala));
+  svg.setAttribute('height', Math.round(alto * escala));
+}
+
+// -------------------------------------------------------------
+// ESQUEMA DE REACCIÓN
+//   materiales de partida  →  productos
+//   (sobre la flecha: reactivos sin estructura; debajo: disolventes y condiciones)
+// Se usa en el editor (grande) y en las tarjetas de la lista (pequeño).
+// -------------------------------------------------------------
+
+// Construye el esquema dentro de "contenedor" a partir de los datos de un
+// experimento: { reactivos, productos, disolventes, temperatura, tiempo, unidadTiempo }.
+// Devuelve false si no hay nada que dibujar.
+// Importante: el contenedor debe estar visible para poder recortar los dibujos.
+function construirEsquema(contenedor, datos, escala = ESCALA_DIBUJO) {
+  contenedor.innerHTML = '';
+  const reactivos = datos.reactivos ?? [];
+  const productos = (datos.productos ?? []).filter(p => p.smiles || p.nombre);
+  const conEstructura = reactivos.filter(r => r.smiles);              // van a la izquierda
+  const sinEstructura = reactivos.filter(r => !r.smiles && r.nombre); // van sobre la flecha
+
+  const hayAlgo = conEstructura.length > 0 || productos.some(p => p.smiles);
+  if (!hayAlgo) return false;
+
+  // Lado izquierdo: materiales de partida separados por "+"
+  anadirMoleculas(contenedor, conEstructura);
+
+  // Flecha con texto encima y debajo
+  const condiciones = [
+    ...(datos.disolventes ?? []).map(d => abreviatura(d.nombre)),
+    datos.temperatura,
+    datos.tiempo ? `${datos.tiempo} ${datos.unidadTiempo || 'h'}` : '',
+  ].filter(Boolean); // quita los textos vacíos
+
+  const flecha = crear('div', 'flecha');
+  flecha.append(
+    crear('span', 'flecha-texto', sinEstructura.map(r => r.nombre).join(', ')),
+    crear('span', 'flecha-linea'),
+    crear('span', 'flecha-texto', condiciones.join(', ')),
+  );
+  contenedor.append(flecha);
+
+  // Lado derecho: productos separados por "+"
+  anadirMoleculas(contenedor, productos);
+
+  // Ya en la página, ajustar cada dibujo a su tamaño real
+  for (const svg of contenedor.querySelectorAll('svg')) {
+    recortarMolecula(svg, escala);
+  }
+  return true;
+}
+
+// Si el esquema es más ancho que su recuadro (p. ej. en el móvil),
+// encoge los dibujos lo justo para que quepa (como mucho, a la mitad).
+function encajarEsquema(contenedor) {
+  const sobra = contenedor.scrollWidth - contenedor.clientWidth; // píxeles que no caben
+  if (sobra <= 0) return;
+
+  const dibujos = [...contenedor.querySelectorAll('svg')];
+  const anchoDibujos = dibujos.reduce((suma, svg) => suma + Number(svg.getAttribute('width')), 0);
+  const factor = Math.max(0.5, (anchoDibujos - sobra) / anchoDibujos);
+  for (const svg of dibujos) {
+    svg.setAttribute('width', Math.floor(svg.getAttribute('width') * factor));
+    svg.setAttribute('height', Math.floor(svg.getAttribute('height') * factor));
+  }
+}
+
+// Añade varias moléculas al contenedor, con un "+" entre ellas.
+function anadirMoleculas(contenedor, compuestos) {
+  compuestos.forEach((compuesto, i) => {
+    if (i > 0) contenedor.append(crear('span', 'mas', '+'));
+    contenedor.append(crearMoleculaEsquema(compuesto));
+  });
+}
+
+// Una molécula del esquema: su dibujo y su nombre debajo.
+// Si no hay SMILES (o no es válido), solo se muestra el nombre.
+function crearMoleculaEsquema(compuesto) {
+  const figura = crear('figure', 'molecula');
+  const molecula = compuesto.smiles ? dibujarMolecula(compuesto.smiles) : null;
+  if (molecula) {
+    figura.append(molecula.svg);
+  }
+  figura.append(crear('figcaption', '', compuesto.nombre || (molecula ? '' : '?')));
+  return figura;
+}
+
+// Nombre corto de un disolvente: "Tetrahidrofurano (THF)" → "THF".
+function abreviatura(nombre = '') {
+  const entreParentesis = nombre.match(/\(([^)]+)\)\s*$/); // lo que hay entre ( ) al final
+  return entreParentesis ? entreParentesis[1] : nombre;
 }
 
 // Calcula el peso molecular a partir de la fórmula.

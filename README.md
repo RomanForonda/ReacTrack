@@ -51,6 +51,20 @@ Haz doble clic en `index.html`: se abre en tu navegador. No hace falta instalar 
   → deja su SMILES vacío.
 - Los experimentos anteriores se adaptan solos (su producto pasa a la tabla nueva).
 
+## Novedades de la versión 0.5
+
+- **Menú principal** con tres secciones (abajo en el móvil, arriba en el ordenador):
+  - **Cuaderno**: las reacciones del cuaderno en el que estás trabajando.
+  - **Cuadernos**: un cuaderno por proyecto, cada uno con su prefijo de códigos
+    (p. ej. `LIG-001`). Al pulsar uno pasa a ser el actual. Aquí están también las copias.
+  - **Buscar**: en todos los cuadernos a la vez, por reactivo, producto, SMILES,
+    disolvente, código, título, procedimiento… Sin importar tildes ni mayúsculas,
+    y con filtros por cuaderno y estado.
+- Cada tarjeta muestra un **esquema resumido** con las estructuras.
+- Una reacción se puede **mover de cuaderno** desde su ficha (campo «Cuaderno»).
+- Solo se pueden borrar cuadernos vacíos, para no perder reacciones por accidente.
+- Tus reacciones anteriores pasan solas a un primer cuaderno, «Mi cuaderno».
+
 ## Cómo está organizado el código
 
 | Archivo      | Qué contiene                                     | Lenguaje   |
@@ -60,7 +74,9 @@ Haz doble clic en `index.html`: se abre en tu navegador. No hace falta instalar 
 | `app.js`     | El **comportamiento**: guardar, calcular, listar | JavaScript |
 | `pubchem.js` | La **conexión con PubChem** (nombres, PM, SMILES) | JavaScript |
 | `archivos.js` | El **almacén de papers y fotos** (IndexedDB)   | JavaScript |
-| `estructuras.js` | **Dibujo de moléculas**, fórmula y PM desde el SMILES | JavaScript |
+| `estructuras.js` | **Dibujo de moléculas y esquemas**, fórmula y PM desde el SMILES | JavaScript |
+| `cuadernos.js` | Los **cuadernos** (proyectos) y su ventana de edición | JavaScript |
+| `busqueda.js` | La **búsqueda** en todos los cuadernos           | JavaScript |
 | `lib/`       | Librerías de otros autores (SmilesDrawer, licencia MIT) — no hace falta tocarlas | JavaScript |
 | `logo.svg`   | El **logo** (dibujo vectorial, editable como texto) | SVG     |
 
@@ -85,9 +101,12 @@ Si algo falla, pulsa **F12 → Consola** en el navegador: ahí aparecen los erro
 - [x] **v0.2** – Disolventes, condiciones y datos automáticos desde PubChem.
 - [x] **v0.3** – Logo, pestañas, papers (PDF) y fotos.
 - [x] **v0.4** – Esquema de reacción con estructuras, varios productos, PM desde SMILES.
+- [x] **v0.5** – Menú principal, cuadernos por proyecto, búsqueda global, esquemas en las tarjetas.
 - [ ] Publicar con GitHub Pages (para abrirlo desde el móvil con una URL).
-- [ ] **v0.5** – Copia de seguridad completa (datos + papers + fotos en un solo archivo).
-- [ ] **v0.6** – Reactivos líquidos (densidad → volumen en µL/mL).
-- [ ] **v0.7** – Instalable en el móvil y funcionando sin conexión (PWA).
-- [ ] **v0.8** – Editor de estructuras (dibujar moléculas con el dedo/ratón).
+- [ ] Copia de seguridad completa (datos + papers + fotos en un solo archivo).
+- [ ] Duplicar una reacción (repetirla o cambiar la escala).
+- [ ] Reactivos líquidos (densidad → volumen en µL/mL).
+- [ ] Instalable en el móvil y funcionando sin conexión (PWA).
+- [ ] Búsqueda por subestructura (p. ej. «todas las reacciones con un anillo de piridina»).
+- [ ] Editor de estructuras (dibujar moléculas con el dedo/ratón).
 - [ ] **v1.0** – Sincronizar entre dispositivos con cuenta de usuario (base de datos en la nube).

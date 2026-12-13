@@ -1,17 +1,18 @@
 // =============================================================
 //  ReacTrack · app.js
-//  COMPORTAMIENTO de la aplicación (versión 0.4).
+//  COMPORTAMIENTO de la aplicación (versión 0.5).
 //
 //  Idea general:
 //   - Cada experimento es un objeto de JavaScript: { id, codigo, fecha, ... }.
 //   - Todos los experimentos están en la lista "experimentos".
 //   - Esa lista se guarda en el navegador (localStorage) como texto JSON.
+//   - Cada experimento pertenece a un cuaderno (ver cuadernos.js).
 //   - Los papers y fotos van aparte, en IndexedDB (ver archivos.js).
 //   - Las estructuras se dibujan a partir del SMILES (ver estructuras.js).
 //   - Reactivos y productos son "compuestos": sus campos comunes llevan
 //     clases que empiezan por "c-" (c-nombre, c-smiles, c-pm, c-info).
-//   - Hay dos "vistas" en index.html: la lista y el editor.
-//     Solo se ve una a la vez (la otra lleva el atributo "hidden").
+//   - Hay cuatro "vistas" en index.html: cuaderno, cuadernos, búsqueda
+//     y editor. Solo se ve una a la vez (las demás llevan "hidden").
 // =============================================================
 
 
@@ -19,14 +20,14 @@
 // 1. AJUSTES QUE PUEDES CAMBIAR
 // -------------------------------------------------------------
 
-// Prefijo para el código de los experimentos nuevos (p. ej. tus iniciales: "RF").
+// Prefijo de códigos para el primer cuaderno (cada cuaderno tiene el suyo).
 const PREFIJO_CODIGO = 'EXP';
 
 // Campos "sencillos" del formulario. Cada nombre coincide con un name="..."
 // de index.html. Si añades un campo nuevo al HTML, añade aquí su nombre
 // y se guardará y cargará automáticamente.
 const CAMPOS = [
-  'codigo', 'fecha', 'titulo', 'estado', 'escala',
+  'codigo', 'fecha', 'titulo', 'estado', 'cuadernoId', 'escala',
   'temperatura', 'tiempo', 'unidadTiempo',
   'procedimiento', 'observaciones',
 ];
@@ -69,11 +70,9 @@ let hayCambiosSinGuardar = false;
 // -------------------------------------------------------------
 // document.getElementById('x') busca en index.html el elemento con id="x".
 
-const vistaLista = document.getElementById('vista-lista');
-const vistaEditor = document.getElementById('vista-editor');
 const listaExperimentos = document.getElementById('lista-experimentos');
 const mensajeVacio = document.getElementById('mensaje-vacio');
-const buscador = document.getElementById('buscador');
+const menuPrincipal = document.getElementById('menu-principal');
 const formulario = document.getElementById('formulario');
 const cuerpoReactivos = document.getElementById('cuerpo-reactivos');
 const cuerpoDisolventes = document.getElementById('cuerpo-disolventes');
@@ -123,72 +122,116 @@ function formatearTamano(bytes) {
   return (bytes / 1024 / 1024).toFixed(1) + ' MB';
 }
 
-// Propone el siguiente código: EXP-001, EXP-002, ...
-function siguienteCodigo() {
-  const numero = String(experimentos.length + 1).padStart(3, '0');
-  return `${PREFIJO_CODIGO}-${numero}`;
-}
-
-
 // -------------------------------------------------------------
-// 5. VISTA DE LISTA
+// 5. NAVEGACIÓN ENTRE VISTAS (menú principal)
 // -------------------------------------------------------------
 
-function mostrarLista() {
-  liberarUrlsTemporales();
-  vistaEditor.hidden = true;
-  vistaLista.hidden = false;
-  pintarLista();
+const VISTAS = ['vista-cuaderno', 'vista-cuadernos', 'vista-busqueda', 'vista-editor'];
+let vistaActiva = 'vista-cuaderno';
+let vistaAnterior = 'vista-cuaderno'; // a dónde vuelve "← Volver" desde el editor
+
+// Muestra una vista, oculta las demás y la rellena con datos al día.
+function mostrarVista(idVista) {
+  if (vistaActiva === 'vista-editor' && idVista !== 'vista-editor') {
+    liberarUrlsTemporales(); // salimos del editor: liberar fotos y PDFs en memoria
+  }
+  if (idVista === 'vista-editor' && vistaActiva !== 'vista-editor') {
+    vistaAnterior = vistaActiva;
+  }
+  vistaActiva = idVista;
+
+  for (const id of VISTAS) {
+    document.getElementById(id).hidden = id !== idVista;
+  }
+  // El menú se oculta en el editor (para eso está "← Volver")
+  menuPrincipal.hidden = idVista === 'vista-editor';
+  for (const boton of menuPrincipal.querySelectorAll('button')) {
+    boton.classList.toggle('activo', boton.dataset.vista === idVista);
+  }
+
+  // Rellenar la vista (después de mostrarla: los esquemas necesitan estar visibles)
+  if (idVista === 'vista-cuaderno') pintarCuaderno();
+  if (idVista === 'vista-cuadernos') pintarCuadernos();
+  if (idVista === 'vista-busqueda') pintarBusqueda();
   window.scrollTo(0, 0);
 }
 
-// Dibuja una tarjeta por experimento (filtrando por el buscador).
-function pintarLista() {
-  const filtro = buscador.value.trim().toLowerCase();
+menuPrincipal.addEventListener('click', (evento) => {
+  const boton = evento.target.closest('button');
+  if (boton) mostrarVista(boton.dataset.vista);
+});
 
-  const visibles = experimentos
-    .filter(e => `${e.codigo} ${e.titulo}`.toLowerCase().includes(filtro))
+
+// -------------------------------------------------------------
+// 6. VISTA "CUADERNO": las reacciones del cuaderno actual
+// -------------------------------------------------------------
+
+function pintarCuaderno() {
+  const cuaderno = cuadernoActual();
+  document.getElementById('nombre-cuaderno-actual').textContent = cuaderno.nombre;
+  document.getElementById('descripcion-cuaderno-actual').textContent = cuaderno.descripcion;
+
+  const suyos = experimentosDelCuaderno(cuaderno.id)
     .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')); // más recientes primero
 
   listaExperimentos.innerHTML = ''; // vaciar antes de volver a dibujar
-
-  for (const exp of visibles) {
-    const etiquetaEstado = crear('span', 'etiqueta-estado', exp.estado);
-    etiquetaEstado.dataset.estado = exp.estado; // styles.css lo usa para el color
-
-    const cabecera = crear('div', 'tarjeta-cabecera');
-    cabecera.append(crear('strong', '', exp.codigo), etiquetaEstado);
-
-    // Línea inferior: fecha y, si hay, número de papers y fotos
-    const adjuntos = exp.adjuntos ?? [];
-    const numPapers = adjuntos.filter(a => a.categoria === 'paper').length;
-    const numFotos = adjuntos.filter(a => a.categoria === 'foto').length;
-    const detalles = [exp.fecha];
-    if (numPapers) detalles.push(`${numPapers} ${numPapers === 1 ? 'paper' : 'papers'}`);
-    if (numFotos) detalles.push(`${numFotos} ${numFotos === 1 ? 'foto' : 'fotos'}`);
-
-    const tarjeta = crear('li', 'tarjeta');
-    tarjeta.append(
-      cabecera,
-      crear('div', '', exp.titulo || '(sin título)'),
-      crear('div', 'texto-suave', detalles.join(' · ')),
-    );
-    // structuredClone hace una copia: lo que se edite no toca el original hasta "Guardar".
-    tarjeta.addEventListener('click', () => abrirEditor(structuredClone(exp)));
-
-    listaExperimentos.append(tarjeta);
+  for (const exp of suyos) {
+    listaExperimentos.append(crearTarjetaExperimento(exp));
   }
+  mensajeVacio.hidden = suyos.length > 0;
+}
 
-  mensajeVacio.hidden = experimentos.length > 0;
+// Tarjeta de un experimento (se usa aquí y en la búsqueda).
+// Primero se añade a la página y luego se dibuja el esquema, porque los
+// dibujos solo se pueden recortar a su tamaño si ya están visibles.
+function crearTarjetaExperimento(exp, mostrarCuaderno = false) {
+  const etiquetaEstado = crear('span', 'etiqueta-estado', exp.estado);
+  etiquetaEstado.dataset.estado = exp.estado; // styles.css lo usa para el color
+
+  const cabecera = crear('div', 'tarjeta-cabecera');
+  cabecera.append(crear('strong', '', exp.codigo), etiquetaEstado);
+
+  // Línea inferior: (cuaderno), fecha y, si hay, número de papers y fotos
+  const adjuntos = exp.adjuntos ?? [];
+  const numPapers = adjuntos.filter(a => a.categoria === 'paper').length;
+  const numFotos = adjuntos.filter(a => a.categoria === 'foto').length;
+  const detalles = [exp.fecha];
+  if (mostrarCuaderno) detalles.unshift(buscarCuaderno(exp.cuadernoId)?.nombre); // unshift: al principio
+  if (numPapers) detalles.push(`${numPapers} ${numPapers === 1 ? 'paper' : 'papers'}`);
+  if (numFotos) detalles.push(`${numFotos} ${numFotos === 1 ? 'foto' : 'fotos'}`);
+
+  const miniEsquema = crear('div', 'esquema compacto');
+
+  const tarjeta = crear('li', 'tarjeta');
+  tarjeta.append(
+    cabecera,
+    crear('div', '', exp.titulo || '(sin título)'),
+    miniEsquema,
+    crear('div', 'texto-suave', detalles.filter(Boolean).join(' · ')),
+  );
+  // structuredClone hace una copia: lo que se edite no toca el original hasta "Guardar".
+  tarjeta.addEventListener('click', () => abrirEditor(structuredClone(exp)));
+
+  // El esquema se dibuja justo después de que la tarjeta entre en la página
+  // (requestAnimationFrame = "en cuanto el navegador vaya a pintar").
+  requestAnimationFrame(() => {
+    const hayEsquema = construirEsquema(miniEsquema, exp, ESCALA_MINI);
+    miniEsquema.hidden = !hayEsquema;
+    if (hayEsquema) encajarEsquema(miniEsquema);
+  });
+  return tarjeta;
 }
 
 
 // -------------------------------------------------------------
-// 6. VISTA DE EDITOR
+// 7. VISTA DE EDITOR
 // -------------------------------------------------------------
 
 function abrirEditor(experimento) {
   actual = experimento;
+
+  // Opciones del selector de cuaderno (antes de rellenar los campos)
+  rellenarSelectCuadernos(formulario.elements.cuadernoId);
 
   // Rellenar los campos sencillos
   for (const campo of CAMPOS) {
@@ -247,10 +290,8 @@ function abrirEditor(experimento) {
   mostrarPestana('panel-datos');
   recalcular();
   hayCambiosSinGuardar = false;
-  vistaLista.hidden = true;
-  vistaEditor.hidden = false;
+  mostrarVista('vista-editor');
   pintarEsquema();
-  window.scrollTo(0, 0);
 }
 
 // Añade una fila <tr> a la tabla de reactivos.
@@ -482,76 +523,18 @@ function recalcular() {
   }
 }
 
-// -------------------------------------------------------------
-// ESQUEMA DE REACCIÓN
-//   materiales de partida  →  productos
-//   (sobre la flecha: reactivos sin estructura; debajo: disolventes y condiciones)
-// -------------------------------------------------------------
-
-// Una molécula del esquema: su dibujo y su nombre debajo.
-// Si no hay SMILES (o no es válido), solo se muestra el nombre.
-function crearMoleculaEsquema(compuesto) {
-  const figura = crear('figure', 'molecula');
-  const molecula = compuesto.smiles ? dibujarMolecula(compuesto.smiles) : null;
-  if (molecula) {
-    figura.append(molecula.svg);
-  }
-  figura.append(crear('figcaption', '', compuesto.nombre || (molecula ? '' : '?')));
-  return figura;
-}
-
-// Nombre corto de un disolvente: "Tetrahidrofurano (THF)" → "THF".
-function abreviatura(nombre) {
-  const entreParentesis = nombre.match(/\(([^)]+)\)\s*$/); // lo que hay entre ( ) al final
-  return entreParentesis ? entreParentesis[1] : nombre;
-}
-
+// Esquema de reacción del editor, con lo que haya ahora mismo en el formulario.
+// (La función que lo construye está en estructuras.js.)
 function pintarEsquema() {
-  const reactivos = leerReactivos();
-  const productos = leerProductos();
-  const conEstructura = reactivos.filter(r => r.smiles);    // van a la izquierda
-  const sinEstructura = reactivos.filter(r => !r.smiles && r.nombre); // van sobre la flecha
-
-  esquema.innerHTML = '';
-  const hayAlgo = conEstructura.length > 0 || productos.some(p => p.smiles);
-  document.getElementById('sin-esquema').hidden = hayAlgo;
-  if (!hayAlgo) return;
-
-  // Lado izquierdo: materiales de partida separados por "+"
-  conEstructura.forEach((reactivo, i) => {
-    if (i > 0) esquema.append(crear('span', 'mas', '+'));
-    esquema.append(crearMoleculaEsquema(reactivo));
+  const hayAlgo = construirEsquema(esquema, {
+    reactivos: leerReactivos(),
+    productos: leerProductos(),
+    disolventes: leerDisolventes(),
+    temperatura: formulario.elements.temperatura.value,
+    tiempo: formulario.elements.tiempo.value,
+    unidadTiempo: formulario.elements.unidadTiempo.value,
   });
-
-  // Flecha con texto encima y debajo
-  const condiciones = [
-    ...leerDisolventes().map(d => abreviatura(d.nombre)).filter(Boolean),
-    formulario.elements.temperatura.value,
-    formulario.elements.tiempo.value
-      ? `${formulario.elements.tiempo.value} ${formulario.elements.unidadTiempo.value}`
-      : '',
-  ].filter(Boolean); // quita los textos vacíos
-
-  const flecha = crear('div', 'flecha');
-  flecha.append(
-    crear('span', 'flecha-texto', sinEstructura.map(r => r.nombre).join(', ')),
-    crear('span', 'flecha-linea'),
-    crear('span', 'flecha-texto', condiciones.join(', ')),
-  );
-  esquema.append(flecha);
-
-  // Lado derecho: productos separados por "+"
-  productos
-    .filter(p => p.smiles || p.nombre)
-    .forEach((producto, i) => {
-      if (i > 0) esquema.append(crear('span', 'mas', '+'));
-      esquema.append(crearMoleculaEsquema(producto));
-    });
-
-  // Ya en la página, ajustar cada dibujo a su tamaño real
-  for (const svg of esquema.querySelectorAll('svg')) {
-    recortarMolecula(svg);
-  }
+  document.getElementById('sin-esquema').hidden = hayAlgo;
 }
 
 // Redibujar en cada pulsación de tecla sería un desperdicio: esperamos
@@ -593,7 +576,7 @@ async function guardarActual() {
 
 
 // -------------------------------------------------------------
-// 7. PESTAÑAS, PAPERS Y FOTOS
+// 8. PESTAÑAS, PAPERS Y FOTOS
 // -------------------------------------------------------------
 
 // Muestra un panel (pestaña) y oculta los demás.
@@ -737,13 +720,14 @@ async function pintarAdjuntos() {
 
 
 // -------------------------------------------------------------
-// 8. EVENTOS: qué pasa al pulsar botones o escribir
+// 9. EVENTOS: qué pasa al pulsar botones o escribir
 // -------------------------------------------------------------
 
 document.getElementById('btn-nuevo').addEventListener('click', () => {
   abrirEditor({
     id: nuevoId(),
-    codigo: siguienteCodigo(),
+    cuadernoId: idCuadernoActual,
+    codigo: siguienteCodigo(cuadernoActual()),
     fecha: hoy(),
     estado: 'Planificado',
     reactivos: [],
@@ -753,8 +737,6 @@ document.getElementById('btn-nuevo').addEventListener('click', () => {
     creado: new Date().toISOString(),
   });
 });
-
-buscador.addEventListener('input', pintarLista);
 
 document.getElementById('btn-anadir-reactivo').addEventListener('click', () => {
   anadirFilaReactivo();
@@ -870,7 +852,7 @@ formulario.addEventListener('submit', async (evento) => {
   botonGuardar.disabled = true; // evita guardar dos veces con un doble clic
   try {
     await guardarActual();
-    mostrarLista();
+    mostrarVista(vistaAnterior);
   } catch (error) {
     alert('No se pudieron guardar los archivos (¿falta espacio en el dispositivo?).\n' + error.message);
   } finally {
@@ -882,7 +864,7 @@ document.getElementById('btn-volver').addEventListener('click', () => {
   if (hayCambiosSinGuardar && !confirm('Tienes cambios sin guardar. ¿Salir igualmente?')) {
     return;
   }
-  mostrarLista();
+  mostrarVista(vistaAnterior);
 });
 
 botonBorrar.addEventListener('click', () => {
@@ -896,12 +878,13 @@ botonBorrar.addEventListener('click', () => {
   }
   experimentos = experimentos.filter(e => e.id !== actual.id);
   guardarExperimentos();
-  mostrarLista();
+  mostrarVista(vistaAnterior);
 });
 
-// --- Copia de seguridad: descargar todos los experimentos en un archivo ---
+// --- Copia de seguridad: descargar cuadernos y experimentos en un archivo ---
 document.getElementById('btn-exportar').addEventListener('click', () => {
-  const texto = JSON.stringify(experimentos, null, 2);
+  const copia = { formato: 'reactrack', version: 2, cuadernos, experimentos };
+  const texto = JSON.stringify(copia, null, 2);
   const archivo = new Blob([texto], { type: 'application/json' });
   const enlace = document.createElement('a');
   enlace.href = URL.createObjectURL(archivo);
@@ -915,14 +898,23 @@ document.getElementById('input-importar').addEventListener('change', async (even
   const archivo = evento.target.files[0];
   if (!archivo) return;
   try {
-    const importados = JSON.parse(await archivo.text());
+    const datos = JSON.parse(await archivo.text());
+    // Copias antiguas: solo una lista de experimentos (sin cuadernos).
+    // Copias nuevas: { cuadernos: [...], experimentos: [...] }
+    const importados = Array.isArray(datos) ? datos : datos.experimentos;
     if (!Array.isArray(importados)) throw new Error('Formato no válido');
+
+    for (const cuaderno of datos.cuadernos ?? []) {
+      if (!buscarCuaderno(cuaderno.id)) cuadernos.push(cuaderno);
+    }
+    guardarCuadernos();
     for (const exp of importados) {
       ponerEnLista(exp);
     }
+    prepararCuadernos(); // los que no traen cuaderno van al actual (y se guarda)
     guardarExperimentos();
-    pintarLista();
-    alert(`Importados ${importados.length} experimentos.`);
+    pintarCuadernos();
+    alert(`Importadas ${importados.length} reacciones.`);
   } catch (error) {
     alert('No se pudo leer el archivo. ¿Es una copia exportada desde ReacTrack?');
   }
@@ -931,6 +923,7 @@ document.getElementById('input-importar').addEventListener('change', async (even
 
 
 // -------------------------------------------------------------
-// 9. ARRANQUE
+// 10. ARRANQUE
 // -------------------------------------------------------------
-mostrarLista();
+prepararCuadernos();
+mostrarVista('vista-cuaderno');
