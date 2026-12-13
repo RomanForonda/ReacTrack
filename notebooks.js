@@ -53,7 +53,8 @@ function prepareNotebooks() {
   }
   let changed = 0;
   for (const exp of experiments) {
-    if (!findNotebook(exp.notebookId)) {
+    // (Someone else's reaction is never moved: it belongs to a shared notebook.)
+    if (!findNotebook(exp.notebookId) && isMine(exp)) {
       exp.notebookId = currentNotebookId;
       exp.modified = new Date().toISOString();
       changed++;
@@ -107,9 +108,13 @@ function paintNotebooks() {
 
     const header = create('div', 'card-header');
     header.append(create('strong', '', notebook.name));
+    const badges = create('span', 'card-status');
+    const role = notebookRole(notebook.id); // shared? (sharing.js)
+    if (role) badges.append(create('span', 'status-badge badge-shared', '👥 ' + t('role.' + role)));
     if (notebook.id === currentNotebookId) {
-      header.append(create('span', 'status-badge badge-current', t('notebooks.current')));
+      badges.append(create('span', 'status-badge badge-current', t('notebooks.current')));
     }
+    header.append(badges);
 
     const details = [
       t('notebooks.reactions', { count: own.length }),
@@ -119,13 +124,26 @@ function paintNotebooks() {
 
     const editButton = create('button', 'btn-edit', t('notebooks.edit'));
     editButton.type = 'button';
+    editButton.hidden = !canEditNotebook(notebook); // only its owner (sharing.js)
     editButton.addEventListener('click', (event) => {
       event.stopPropagation(); // so the notebook is not opened as well
       openNotebookDialog(notebook);
     });
 
+    // "Share" (owner) or "People" (the others): the window of sharing.js
+    const shareButton = create('button', 'btn-edit',
+      canEditNotebook(notebook) ? t('share.button') : t('share.people'));
+    shareButton.type = 'button';
+    shareButton.hidden = !syncClient;
+    shareButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openShareDialog(notebook);
+    });
+
+    const buttons = create('span', 'card-buttons');
+    buttons.append(shareButton, editButton);
     const footer = create('div', 'card-footer');
-    footer.append(create('span', 'muted', details.join(' · ')), editButton);
+    footer.append(create('span', 'muted', details.join(' · ')), buttons);
 
     const card = create('li', 'card');
     card.append(header);
@@ -196,7 +214,7 @@ document.getElementById('btn-cancel-notebook').addEventListener('click', () => {
 document.getElementById('btn-delete-notebook').addEventListener('click', () => {
   if (!confirm(t('notebookDialog.confirmDelete', { name: editingNotebook.name }))) return;
   notebooks = notebooks.filter(n => n !== editingNotebook);
-  recordDeletion('notebook', editingNotebook.id); // also on the other devices (sync.js)
+  recordDeletion('notebook', editingNotebook.id, editingNotebook); // also on the other devices (sync.js)
   saveNotebooks();
   prepareNotebooks(); // in case it was the current one or the last one
   notebookDialog.close();

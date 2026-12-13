@@ -27,7 +27,7 @@ Live version: https://romanforonda.github.io/ReacTrack/
 - **Reagents and solvents table**: one row per compound with MW, mass, mmol, eq,
   volume, density, **concentration** (reagents in solution, e.g. n-BuLi 2.5 M) and
   **role**. Type one of mass, mmol, eq or mL and the rest is calculated.
-  Products show their **yield** (with **purity** and **stoichiometry**) and the
+  Products show their **yield** and the
   theoretical mass. ✎ opens a **structure editor** to draw with the finger.
 - **PubChem**: name suggestions, and MW, formula, SMILES and **GHS hazard pictograms**.
 - **Characterization**: spectra and analysis files (NMR, IR, MS, HPLC, ChemDraw…);
@@ -43,6 +43,8 @@ Live version: https://romanforonda.github.io/ReacTrack/
   or drawn), in any compound, only reactants or only products.
 - **Duplicate**, **closed reactions** with history, **full backup**.
 - **Dark mode** and **sync between devices** with an account.
+- **Shared notebooks** for the group: owner, member (edits only their own
+  reactions) and reader; **comments** on any reaction to point out mistakes.
 
 ## Version history
 
@@ -61,6 +63,12 @@ Live version: https://romanforonda.github.io/ReacTrack/
   substructure search (RDKit); sync between devices (Supabase).
 - **v0.10** – New look: side bar with notebooks and recent reactions (slides in
   with ☰ on the phone), clean white design with blue accents, rounded buttons.
+  Compounds table: titles on every row, **limiting reagent** button instead of
+  typing the scale, **final concentration** for solvents; purity and
+  stoichiometry fields removed.
+- **v0.11** – **Shared notebooks** with roles (owner, member, reader), invitations
+  by e-mail, author shown on each reaction, someone else's reactions read only,
+  and **comments** that the author marks as resolved.
 
 ## Cloud sync (one-time setup)
 
@@ -81,6 +89,30 @@ How it works: each device keeps its own copy and works offline; when there is
 connection, changes are sent and received (after saving, every 5 minutes, or with
 the ☁️ button). If the same reaction was changed on two devices, the most recent
 change wins. Files are downloaded to a device the first time they are opened there.
+
+### Shared notebooks (one more step)
+
+6. **SQL Editor → New query**: paste all of `supabase-sharing.sql` and press **Run**
+   (after `supabase-setup.sql`). It adds the members, invitations and comments,
+   and the rules of each role. Until it is run, the app works as before and the
+   **Share** button says that sharing is not set up yet.
+
+How it works:
+
+- In a notebook: **Share** → write the e-mail of a colleague and choose
+  **Member** or **Reader**. The colleague needs a ReacTrack account with that
+  e-mail; the invitation appears in their side bar (**Accept** / **Reject**).
+- **Owner**: sees and edits everything, invites, changes roles, removes people.
+  **Member**: sees everything, creates reactions, edits only their own.
+  **Reader**: only sees. **Everybody can comment** (comments need internet).
+- The rules are checked by Supabase, not only by the app: a member cannot change
+  someone else's reaction even with a modified app.
+- A reaction created in a shared notebook **belongs to the notebook**: if someone
+  leaves or is removed, their reactions stay there (like a paper notebook stays
+  in the lab) and the notebook disappears from their devices.
+- Supabase's own e-mail service only sends a few e-mails per hour, and only to
+  the members of your Supabase team. For colleagues to create accounts, set up
+  an e-mail provider (e.g. Brevo or Resend) in **Authentication → SMTP Settings**.
 
 > Before storing unpublished results in the cloud, check your institution's
 > data policy (where the server is, who can access it).
@@ -104,6 +136,7 @@ change wins. Files are downloaded to a device the first time they are opened the
 | `timers.js`      | The **timers** with alarm                                    |
 | `report.js`      | **Print / PDF**, Supporting Information, **vial labels**      |
 | `sync.js`        | **Account and sync** between devices (Supabase)              |
+| `sharing.js`     | **Shared notebooks**: roles, invitations, comments           |
 | `config.js`      | Address and public key of your Supabase project              |
 | `theme.js`       | **Light / dark** mode                                        |
 | `sidebar.js`     | The **side bar**: menu, notebooks, recent reactions, account  |
@@ -113,6 +146,7 @@ change wins. Files are downloaded to a device the first time they are opened the
 | `files.js`       | The **store of papers, photos and spectra** (IndexedDB)      |
 | `sw.js`, `manifest.webmanifest`, `icons/` | The **installable app** and offline mode |
 | `supabase-setup.sql` | Setup of the Supabase project (run once)                 |
+| `supabase-sharing.sql` | Shared notebooks in Supabase (run once, after the setup) |
 | `lib/`           | Third-party libraries: no need to touch them (see below)     |
 | `logo.svg`       | The **logo** (vector drawing, editable as text)              |
 
@@ -154,4 +188,7 @@ If something fails, press **F12 → Console** in the browser: errors show up the
 - [x] Substructure search.
 - [x] Structure editor (draw molecules with finger/mouse).
 - [x] Sync between devices with a user account.
-- [ ] **v1.0** – Shared notebooks for a research group; inventory of chemicals.
+- [x] Shared notebooks for a research group, with comments.
+- [ ] Share a single reaction (read only) with someone outside the group.
+- [ ] Reproducibility reports: others repeat a reaction and say if it worked.
+- [ ] **v1.0** – Inventory of chemicals; Play Store.

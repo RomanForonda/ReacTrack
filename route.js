@@ -103,7 +103,13 @@ function useProductInNewReaction() {
   if (hasUnsavedChanges && !confirm(t('editor.confirmLeave'))) return;
   const exp = currentAsShown();
   const product = withRole(exp, 'product')[0];
-  const notebook = findNotebook(exp.notebookId) ?? currentNotebook();
+  // Same notebook, unless I am only a reader there (sharing.js)
+  let notebook = findNotebook(exp.notebookId) ?? currentNotebook();
+  if (!canCreateIn(notebook.id)) notebook = notebooks.find(n => canCreateIn(n.id));
+  if (!notebook) {
+    alert(t('share.readerCannotCreate'));
+    return;
+  }
   openEditor({
     id: newId(),
     notebookId: notebook.id,

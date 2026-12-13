@@ -1,0 +1,308 @@
+-- =============================================================
+--  ReacTrack · supabase-sharing.sql   (app v0.11)
+--  SHARED NOTEBOOKS. Run it ONCE, AFTER supabase-setup.sql:
+--    Supabase → SQL Editor → New query → paste everything → Run.
+--  Running it twice does no harm.
+--
+--  It adds:
+--   1. "notebook_id" in each row of "items" (the server calculates it),
+--   2. "members": who is in each shared notebook, and with which role:
+--        owner  = sees and edits everything, decides who is in
+--        member = sees everything, creates reactions, edits only HIS/HER OWN
+--        reader = only sees (and can comment)
+--   3. "invitations": invitations not accepted yet,
+--   4. "comments": comments on a reaction (e.g. "the mmol of X are wrong"),
+--   5. new security rules for "items" and for the files.
+--
+--  Rule of the group: a reaction created in a shared notebook belongs to
+--  that notebook. If someone leaves (or is removed from) the notebook,
+--  his/her reactions stay in it, like a paper notebook stays in the lab.
+-- =============================================================
+
+
+-- 1. NOTEBOOK OF EACH ROW ------------------------------------------
+-- For a notebook it is its own id; for a reaction, data.notebookId.
+alter table public.items add column if not exists notebook_id text
+  generated always as (case when kind = 'notebook' then id else data->>'notebookId' end) stored;
+
+create index if not exists items_notebook on public.items (notebook_id, updated_at);
+
+-- The id of a notebook can only exist once: nobody can create a notebook
+-- with the id of someone else's notebook to "get into" it.
+create unique index if not exists items_notebook_unique on public.items (id) where kind = 'notebook';
+
+
+-- 2. MEMBERS --------------------------------------------------------
+create table if not exists public.members (
+  notebook_id text        not null,
+  user_id     uuid        not null references auth.users on delete cascade,
+  email       text,
+  role        text        not null check (role in ('owner', 'member', 'reader')),
+  created_at  timestamptz not null default now(),
+  primary key (notebook_id, user_id)
+);
+
+
+-- 3. INVITATIONS (by e-mail; they appear in the app of that account) --
+create table if not exists public.invitations (
+  notebook_id   text        not null,
+  email         text        not null check (email = lower(email)),
+  role          text        not null check (role in ('member', 'reader')),
+  notebook_name text,
+  invited_by    text        default (auth.jwt() ->> 'email'),
+  created_at    timestamptz not null default now(),
+  primary key (notebook_id, email)
+);
+
+
+-- 4. COMMENTS ---------------------------------------------------------
+create table if not exists public.comments (
+  id            uuid        primary key default gen_random_uuid(),
+  notebook_id   text        not null,
+  experiment_id text        not null,
+  user_id       uuid        not null default auth.uid() references auth.users on delete cascade,
+  email         text        default (auth.jwt() ->> 'email'),
+  body          text        not null check (char_length(body) between 1 and 4000),
+  resolved      boolean     not null default false,
+  created_at    timestamptz not null default now()
+);
+
+create index if not exists comments_experiment on public.comments (experiment_id, created_at);
+
+
+-- 5. HELPER FUNCTIONS -------------------------------------------------
+-- "security definer" = they run with full rights, so the rules below can
+-- look at "members" without going round in circles.
+
+-- My role in a notebook: 'owner', 'member', 'reader' or null (not in it)
+create or replace function public.my_role(nb text) returns text
+language sql stable security definer set search_path = public as $$
+  select role from public.members where notebook_id = nb and user_id = auth.uid()
+$$;
+
+-- Is the notebook shared (does it have members)?
+create or replace function public.is_shared(nb text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.members where notebook_id = nb)
+$$;
+
+-- May I save MY OWN reactions in this notebook?
+--  shared notebook     → only owner and member
+--  not shared notebook → yes, unless the notebook belongs to someone else
+create or replace function public.can_write(nb text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when nb is null then true
+    when public.is_shared(nb) then coalesce(public.my_role(nb) in ('owner', 'member'), false)
+    else not exists (select 1 from public.items
+                     where kind = 'notebook' and id = nb and user_id <> auth.uid())
+  end
+$$;
+
+-- May I save this row of "items"? (k = kind, owner = user_id of the row)
+create or replace function public.may_save(k text, item_id text, owner uuid, nb text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    -- a notebook: only its owner (and if it is shared, only with the owner role)
+    when k = 'notebook' then
+      owner = auth.uid() and (not public.is_shared(item_id) or public.my_role(item_id) = 'owner')
+    -- a reaction: my own one where I may write, or any one if I am the owner of the notebook
+    else
+      (owner = auth.uid() and public.can_write(nb)) or coalesce(public.my_role(nb) = 'owner', false)
+  end
+$$;
+
+-- Share a notebook: its owner becomes the first member (role "owner")
+create or replace function public.share_notebook(nb text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.items
+                 where kind = 'notebook' and id = nb and user_id = auth.uid() and not deleted) then
+    raise exception 'Only the owner of a notebook can share it (synchronise it first)';
+  end if;
+  insert into public.members (notebook_id, user_id, email, role)
+  values (nb, auth.uid(), auth.jwt() ->> 'email', 'owner')
+  on conflict (notebook_id, user_id) do nothing;
+end $$;
+
+-- Accept an invitation sent to MY e-mail
+create or replace function public.accept_invitation(nb text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  invitation public.invitations;
+begin
+  select * into invitation from public.invitations
+  where notebook_id = nb and email = lower(auth.jwt() ->> 'email');
+  if not found then
+    raise exception 'Invitation not found';
+  end if;
+  insert into public.members as m (notebook_id, user_id, email, role)
+  values (nb, auth.uid(), invitation.email, invitation.role)
+  on conflict (notebook_id, user_id) do update set role = excluded.role
+    where m.role <> 'owner'; -- the owner never becomes less than owner
+  delete from public.invitations where notebook_id = nb and email = invitation.email;
+end $$;
+
+-- Only signed-in users may call these functions (visitors without an account may not)
+revoke execute on function
+  public.my_role(text), public.is_shared(text), public.can_write(text),
+  public.may_save(text, text, uuid, text),
+  public.share_notebook(text), public.accept_invitation(text)
+from public, anon;
+grant execute on function
+  public.my_role(text), public.is_shared(text), public.can_write(text),
+  public.may_save(text, text, uuid, text),
+  public.share_notebook(text), public.accept_invitation(text)
+to authenticated;
+
+
+-- 6. RULES OF "items" (they replace "items: own rows") -----------------
+drop policy if exists "items: own rows" on public.items;
+
+-- Read: the rows of the notebooks I am in, and my own rows that are not in a shared notebook
+drop policy if exists "items: read" on public.items;
+create policy "items: read" on public.items
+  for select to authenticated
+  using (public.my_role(notebook_id) is not null
+         or (user_id = auth.uid() and not public.is_shared(notebook_id)));
+
+drop policy if exists "items: add" on public.items;
+create policy "items: add" on public.items
+  for insert to authenticated
+  with check (public.may_save(kind, id, user_id,
+    case when kind = 'notebook' then id else data->>'notebookId' end));
+
+drop policy if exists "items: change" on public.items;
+create policy "items: change" on public.items
+  for update to authenticated
+  using (user_id = auth.uid() or public.my_role(notebook_id) = 'owner')
+  with check (public.may_save(kind, id, user_id,
+    case when kind = 'notebook' then id else data->>'notebookId' end));
+
+drop policy if exists "items: remove" on public.items;
+create policy "items: remove" on public.items
+  for delete to authenticated
+  using (user_id = auth.uid());
+
+
+-- 7. RULES OF "members", "invitations" and "comments" -------------------
+grant select, delete on public.members to authenticated;
+grant update (role) on public.members to authenticated;     -- only the role can be changed
+grant select, insert, delete on public.invitations to authenticated;
+grant select, insert, delete on public.comments to authenticated;
+grant update (resolved) on public.comments to authenticated; -- only "resolved" can be changed
+revoke all on public.members, public.invitations, public.comments from anon;
+
+alter table public.members enable row level security;
+alter table public.invitations enable row level security;
+alter table public.comments enable row level security;
+
+-- MEMBERS: everybody in the notebook sees the list; the owner changes roles
+-- and removes people; anybody (except the owner) can leave.
+-- (People are only added by the functions share_notebook and accept_invitation.)
+drop policy if exists "members: read" on public.members;
+create policy "members: read" on public.members
+  for select to authenticated
+  using (public.my_role(notebook_id) is not null);
+
+drop policy if exists "members: change role" on public.members;
+create policy "members: change role" on public.members
+  for update to authenticated
+  using (public.my_role(notebook_id) = 'owner' and role <> 'owner')
+  with check (role in ('member', 'reader'));
+
+drop policy if exists "members: remove" on public.members;
+create policy "members: remove" on public.members
+  for delete to authenticated
+  using (role <> 'owner' and (public.my_role(notebook_id) = 'owner' or user_id = auth.uid()));
+
+-- INVITATIONS: the owner sends and cancels them; the invited person sees
+-- them and can reject them (accepting is done with accept_invitation).
+drop policy if exists "invitations: read" on public.invitations;
+create policy "invitations: read" on public.invitations
+  for select to authenticated
+  using (public.my_role(notebook_id) = 'owner' or email = lower(auth.jwt() ->> 'email'));
+
+drop policy if exists "invitations: send" on public.invitations;
+create policy "invitations: send" on public.invitations
+  for insert to authenticated
+  with check (public.my_role(notebook_id) = 'owner');
+
+drop policy if exists "invitations: remove" on public.invitations;
+create policy "invitations: remove" on public.invitations
+  for delete to authenticated
+  using (public.my_role(notebook_id) = 'owner' or email = lower(auth.jwt() ->> 'email'));
+
+-- COMMENTS: everybody in the notebook (also readers) reads and writes them.
+-- The author of the reaction and the owner of the notebook mark them as resolved.
+drop policy if exists "comments: read" on public.comments;
+create policy "comments: read" on public.comments
+  for select to authenticated
+  using (public.my_role(notebook_id) is not null);
+
+drop policy if exists "comments: write" on public.comments;
+create policy "comments: write" on public.comments
+  for insert to authenticated
+  with check (
+    user_id = auth.uid()
+    and email is not distinct from (auth.jwt() ->> 'email')
+    and public.my_role(comments.notebook_id) is not null
+    and exists (select 1 from public.items i
+                where i.kind = 'experiment' and i.id = comments.experiment_id
+                  and i.notebook_id = comments.notebook_id));
+
+drop policy if exists "comments: resolve" on public.comments;
+create policy "comments: resolve" on public.comments
+  for update to authenticated
+  using (
+    public.my_role(comments.notebook_id) = 'owner'
+    or exists (select 1 from public.items i
+               where i.kind = 'experiment' and i.id = comments.experiment_id
+                 and i.user_id = auth.uid()));
+
+drop policy if exists "comments: delete own" on public.comments;
+create policy "comments: delete own" on public.comments
+  for delete to authenticated
+  using (user_id = auth.uid());
+
+
+-- 8. FILES of shared reactions ---------------------------------------
+-- They stay in the folder of the author of the reaction ("<author id>/<file id>").
+-- Read: my folder, or a file listed in a reaction I can see (of that same author).
+drop policy if exists "files: read own" on storage.objects;
+drop policy if exists "files: read" on storage.objects;
+create policy "files: read" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'files' and (
+    (storage.foldername(name))[1] = auth.uid()::text
+    or exists (select 1 from public.items i
+               where i.kind = 'experiment' and not i.deleted
+                 and i.user_id::text = (storage.foldername(name))[1]
+                 and i.data -> 'attachments' @> jsonb_build_array(jsonb_build_object('id', storage.filename(name))))));
+
+-- Upload: my folder, or (owner of the notebook) the folder of the author of a reaction of it
+drop policy if exists "files: upload own" on storage.objects;
+drop policy if exists "files: upload" on storage.objects;
+create policy "files: upload" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'files' and (
+    (storage.foldername(name))[1] = auth.uid()::text
+    or exists (select 1 from public.items i
+               where i.kind = 'experiment'
+                 and i.user_id::text = (storage.foldername(name))[1]
+                 and public.my_role(i.notebook_id) = 'owner'
+                 and i.data -> 'attachments' @> jsonb_build_array(jsonb_build_object('id', storage.filename(name))))));
+
+drop policy if exists "files: update own" on storage.objects;
+drop policy if exists "files: update" on storage.objects;
+create policy "files: update" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'files' and (
+    (storage.foldername(name))[1] = auth.uid()::text
+    or exists (select 1 from public.items i
+               where i.kind = 'experiment'
+                 and i.user_id::text = (storage.foldername(name))[1]
+                 and public.my_role(i.notebook_id) = 'owner'
+                 and i.data -> 'attachments' @> jsonb_build_array(jsonb_build_object('id', storage.filename(name))))));
+
+-- Delete: only in my own folder ("files: delete own" from supabase-setup.sql stays)

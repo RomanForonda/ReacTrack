@@ -6,6 +6,7 @@
 --   1. the "items" table (one row per notebook or experiment),
 --   2. the rules so each user only sees their OWN rows (RLS),
 --   3. the private storage "files" for papers, photos and spectra.
+--  For shared notebooks, run supabase-sharing.sql afterwards.
 --  Running it twice does no harm.
 -- =============================================================
 
@@ -43,6 +44,8 @@ grant select, insert, update, delete on public.items to authenticated;
 revoke all on public.items from anon;
 
 -- And the row rules: of the table, each user only sees their own rows.
+-- (supabase-sharing.sql replaces this rule with the rules of shared notebooks.
+--  If you already ran it and run this file again, run supabase-sharing.sql again too.)
 alter table public.items enable row level security;
 
 drop policy if exists "items: own rows" on public.items;

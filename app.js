@@ -198,6 +198,7 @@ function paintNotebook() {
   const notebook = currentNotebook();
   document.getElementById('current-notebook-name').textContent = notebook.name;
   document.getElementById('current-notebook-description').textContent = notebook.description;
+  paintNotebookSharing(notebook); // shared? my role? (sharing.js)
 
   const all = notebookExperiments(notebook.id);
   paintTagFilter(all);
@@ -274,9 +275,11 @@ function createExperimentCard(exp, showNotebook = false) {
   const header = create('div', 'card-header');
   header.append(create('strong', '', exp.code), right);
 
-  // Bottom line: (notebook), date, yield, papers and photos
-  const details = [exp.date];
+  // Bottom line: (notebook), date, author, yield, papers and photos
+  const details = [exp.date, authorLabel(exp)]; // author: only in shared notebooks (sharing.js)
   if (showNotebook) details.unshift(findNotebook(exp.notebookId)?.name); // unshift: at the start
+  const openComments = syncState.openComments[exp.id];
+  if (openComments) details.push('💬 ' + t('card.comments', { count: openComments }));
   const yields = (exp.components ?? [])
     .filter(c => c.role === 'product')
     .map(componentYield)
@@ -328,10 +331,15 @@ function createExperimentCard(exp, showNotebook = false) {
 
 function openEditor(experiment) {
   current = experiment;
-  readOnly = Boolean(experiment.closed);
+  // Read only: closed, or someone else's reaction in a shared notebook (sharing.js)
+  readOnly = Boolean(experiment.closed) || !canEdit(experiment);
 
-  // Options of the notebook selector (before filling in the fields)
+  // Options of the notebook selector (before filling in the fields):
+  // not the notebooks where I am only a reader (except its own one)
   fillNotebookSelect(form.elements.notebookId);
+  for (const option of [...form.elements.notebookId.options]) {
+    if (!canCreateIn(option.value) && option.value !== experiment.notebookId) option.remove();
+  }
 
   // Fill in the simple fields
   for (const field of FIELDS) {
@@ -366,6 +374,7 @@ function openEditor(experiment) {
   drawScheme();
   paintTagSuggestions();
   loadMissingSafety(); // pictograms of older compounds (components.js)
+  paintComments(); // comments of the group, if the notebook is shared (sharing.js)
 }
 
 // Everything that is in the form right now, as an object.
@@ -450,6 +459,16 @@ function applyReadOnly() {
   // "Delete" only if it can be edited and the reaction was already saved
   deleteButton.hidden = readOnly || !experiments.some(e => e.id === current.id);
 
+  // Someone else's reaction (shared notebook): whose it is and what I can do
+  const editable = canEdit(current);
+  const sharedBanner = document.getElementById('shared-banner');
+  sharedBanner.hidden = editable;
+  if (!editable) {
+    sharedBanner.textContent = notebookRole(current.notebookId) === 'reader'
+      ? t('share.readOnlyReader', { author: authorLabel(current) })
+      : t('share.readOnly', { author: authorLabel(current) });
+  }
+
   const banner = document.getElementById('closed-banner');
   banner.hidden = !current.closed;
   if (!current.closed) return;
@@ -457,7 +476,7 @@ function applyReadOnly() {
   document.getElementById('closed-text').textContent = readOnly
     ? t('closed.readOnly', { date: formatDateTime(current.closed) })
     : t('closed.unlocked');
-  document.getElementById('btn-unlock').hidden = !readOnly;
+  document.getElementById('btn-unlock').hidden = !readOnly || !editable;
 
   const history = document.getElementById('closed-history');
   history.innerHTML = '';
@@ -500,7 +519,14 @@ function duplicateCurrent() {
     data.scale = String(newScale);
   }
 
-  const notebook = findNotebook(data.notebookId) ?? currentNotebook();
+  // The copy goes to the same notebook… unless I am only a reader there:
+  // then to the first notebook where I can create reactions.
+  let notebook = findNotebook(data.notebookId) ?? currentNotebook();
+  if (!canCreateIn(notebook.id)) notebook = notebooks.find(n => canCreateIn(n.id));
+  if (!notebook) {
+    alert(t('share.readerCannotCreate'));
+    return;
+  }
   const note = factor === 1
     ? t('duplicate.note', { code: current.code })
     : t('duplicate.noteScaled', { code: current.code, factor: formatNumber(factor, 3) });
@@ -605,7 +631,7 @@ async function paintAttachments() {
   for (const attachment of current.attachments) {
     try {
       // From memory, from this device, or downloaded from the cloud (sync.js)
-      const file = pendingFiles.get(attachment.id) ?? await readFileAnywhere(attachment);
+      const file = pendingFiles.get(attachment.id) ?? await readFileAnywhere(attachment, current.ownerId);
       if (file) urls.set(attachment.id, URL.createObjectURL(file));
     } catch (error) {
       // If it cannot be read, it is shown without a link.
@@ -683,6 +709,11 @@ async function paintAttachments() {
 // all of them have the class "new-reaction".
 document.querySelectorAll('.new-reaction').forEach(button => button.addEventListener('click', () => {
   if (!canLeaveEditor()) return;
+  // A reader of a shared notebook cannot add reactions to it (sharing.js)
+  if (!canCreateIn(currentNotebookId)) {
+    alert(t('share.readerCannotCreate'));
+    return;
+  }
   openEditor({
     id: newId(),
     notebookId: currentNotebookId,
@@ -804,7 +835,7 @@ deleteButton.addEventListener('click', () => {
     deleteFile(attachment.id).catch(() => {}); // if one fails, nothing serious happens
     recordFileDeletion(attachment.id);
   }
-  recordDeletion('experiment', current.id); // so it is also deleted on the other devices
+  recordDeletion('experiment', current.id, saved); // so it is also deleted on the other devices
   experiments = experiments.filter(e => e.id !== current.id);
   saveExperiments();
   showView(previousView);

@@ -18,8 +18,7 @@
 //  reaction, so  mL of solvent = scale / M − mL already added in solutions.
 //  You can type in mass, mmol, eq or mL: the app calculates the rest from
 //  the last one you typed (it stores it as the row's "source").
-//  Products: type the mass obtained → mmol → yield. The yield takes into
-//  account the purity (%) and the mol of product per mol of limiting reagent.
+//  Products: type the mass obtained → mmol → yield and theoretical mass.
 // =============================================================
 
 const componentsBody = document.getElementById('components-body');
@@ -78,12 +77,6 @@ const COMPONENT_ROW_HTML = `
       <button type="button" class="c-draw" data-i18n-title="components.draw">✎</button>
     </span>
     <div class="c-info muted"></div>
-    <div class="c-product">
-      <label class="mini"><span data-i18n="components.purity">Purity %</span>
-        <input class="c-purity" type="number" step="any" min="0" max="100" inputmode="decimal" placeholder="100"></label>
-      <label class="mini"><span data-i18n="components.stoich">mol / mol lim.</span>
-        <input class="c-stoich" type="number" step="any" min="0" inputmode="decimal" placeholder="1"></label>
-    </div>
     <div class="c-extra"><span class="c-ghs"></span><span class="c-yield"></span></div>
   </td>
   <td><span class="cell-label" data-i18n-html="components.mw"></span>
@@ -113,7 +106,6 @@ const COMPONENT_ROW_HTML = `
 const NUMBER_FIELDS = {
   mw: '.c-mw', mass: '.c-mass', mmol: '.c-mmol', equiv: '.c-equiv',
   volume: '.c-volume', density: '.c-density', concentration: '.c-concentration',
-  purity: '.c-purity', stoich: '.c-stoich', // these two only for products
 };
 
 // Which value becomes the row's "source" when you type in each field
@@ -264,20 +256,16 @@ function scaleComponents(components, factor) {
   });
 }
 
-// Yield (%) of a product = pure mmol obtained / theoretical mmol.
-//   pure mmol        = mmol × purity / 100        (purity empty = 100 %)
-//   theoretical mmol = scale × stoich             (stoich = mol of product per
-//                                                   mol of limiting reagent; empty = 1)
-// As equiv = mmol / scale, this is: equiv × purity / 100 / stoich × 100.
+// Yield (%) of a product = mmol obtained / mmol of limiting reagent × 100.
+// As equiv = mmol / scale, this is simply: equiv × 100.
 function componentYield(component) {
-  const purity = parseFloat(component.purity) || 100;
-  const stoich = parseFloat(component.stoich) || 1;
-  return parseFloat(component.equiv) * (purity / 100) / stoich * 100;
+  return parseFloat(component.equiv) * 100;
 }
 
-// Theoretical mass (mg) of a product: scale × stoich × MW
+// Theoretical mass (mg) of a product: scale × MW
+// (1 mol of product per mol of limiting reagent)
 function theoreticalMass(component, scale) {
-  return scale * (parseFloat(component.stoich) || 1) * parseFloat(component.mw);
+  return scale * parseFloat(component.mw);
 }
 
 // -------------------------------------------------------------

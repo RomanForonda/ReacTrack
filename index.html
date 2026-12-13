@@ -64,6 +64,11 @@
 
     <!-- Notebooks and recent reactions (sidebar.js fills them) -->
     <div class="sidebar-scroll">
+      <!-- Invitations to shared notebooks (sharing.js) -->
+      <div id="sidebar-invitations" hidden>
+        <div class="sidebar-label"><span data-i18n="share.invitations">Invitations</span></div>
+        <ul class="sidebar-list" id="sidebar-invitation-list"></ul>
+      </div>
       <div class="sidebar-label">
         <span data-i18n="sidebar.notebooks">Notebooks</span>
         <button type="button" class="icon-button" id="btn-sidebar-new-notebook" data-i18n-title="notebooks.new">
@@ -118,8 +123,14 @@
           <p class="eyebrow" data-i18n="notebook.eyebrow">Current notebook</p>
           <h2 id="current-notebook-name"></h2>
           <p class="muted" id="current-notebook-description"></p>
+          <!-- "👥 Shared · 3 people · your role: member" (sharing.js) -->
+          <p class="sharing-line" id="current-notebook-sharing" hidden></p>
         </div>
-        <button type="button" class="btn-primary new-reaction" data-i18n="notebook.newReactionPlus">+ New reaction</button>
+        <div class="view-header-buttons">
+          <!-- Opens the "Share" window (sharing.js) -->
+          <button type="button" id="btn-share-notebook" data-i18n="share.button">Share</button>
+          <button type="button" class="btn-primary new-reaction" data-i18n="notebook.newReactionPlus">+ New reaction</button>
+        </div>
       </div>
 
       <!-- Filters and order of the list (app.js) -->
@@ -226,6 +237,9 @@
           </div>
           <button type="button" id="btn-unlock" data-i18n="closed.unlock">Unlock to edit</button>
         </div>
+
+        <!-- Someone else's reaction in a shared notebook (read only). app.js fills it. -->
+        <div class="shared-banner" id="shared-banner" hidden></div>
 
         <!-- Tabs: each button shows the panel whose id is in data-panel -->
         <nav class="tabs">
@@ -451,6 +465,19 @@
           <button type="button" id="btn-delete" class="btn-danger" data-i18n="editor.delete">Delete experiment</button>
         </div>
       </form>
+
+      <!-- Comments of the group (only in shared notebooks). Outside the form,
+           so writing a comment does not count as a change of the reaction. -->
+      <section class="comments" id="comments-box" hidden>
+        <h3 data-i18n="comments.title">Comments</h3>
+        <p class="muted" data-i18n="comments.explanation">For the group: notes, questions or possible mistakes.</p>
+        <ul class="comment-list" id="comment-list"></ul>
+        <p class="muted" id="comments-status"></p>
+        <textarea id="comment-text" rows="2" maxlength="4000" data-i18n-placeholder="comments.placeholder"></textarea>
+        <div class="actions-row">
+          <button type="button" class="btn-primary" id="btn-add-comment" data-i18n="comments.add">Comment</button>
+        </div>
+      </section>
     </section>
 
   </main>
@@ -476,6 +503,34 @@
         <button type="button" id="btn-delete-notebook" class="btn-danger" data-i18n="notebookDialog.delete">Delete</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ===================== WINDOW: SHARE NOTEBOOK (sharing.js) ===================== -->
+  <dialog id="share-dialog">
+    <h2 id="share-title"></h2>
+    <div id="share-content">
+      <p class="muted" data-i18n-html="share.roles"></p>
+      <h3 data-i18n="share.members">People in this notebook</h3>
+      <ul class="member-list" id="member-list"></ul>
+      <!-- Only the owner can invite -->
+      <div id="share-invite">
+        <h3 data-i18n="share.invite">Invite someone</h3>
+        <div class="invite-row">
+          <input type="email" id="invite-email" autocomplete="off" data-i18n-placeholder="sync.email">
+          <select id="invite-role">
+            <option value="member" data-i18n="role.member">Member</option>
+            <option value="reader" data-i18n="role.reader">Reader</option>
+          </select>
+          <button type="button" class="btn-primary" id="btn-invite" data-i18n="share.send">Invite</button>
+        </div>
+        <p class="muted" data-i18n="share.inviteHelp"></p>
+      </div>
+    </div>
+    <p class="muted" id="share-status"></p>
+    <div class="actions-row dialog-close">
+      <button type="button" id="btn-leave-notebook" class="btn-danger" hidden data-i18n="share.leave">Leave notebook</button>
+      <button type="button" id="btn-close-share" class="btn-primary" data-i18n="settings.close">Close</button>
+    </div>
   </dialog>
 
   <!-- ===================== WINDOW: SETTINGS ===================== -->
@@ -578,6 +633,7 @@
   <script src="report.js"></script>
   <script src="backup.js"></script>
   <script src="sync.js"></script>
+  <script src="sharing.js"></script>
   <script src="sidebar.js"></script>
   <script src="app.js"></script>
 </body>

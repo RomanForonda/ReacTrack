@@ -16,7 +16,7 @@
 //  and change VERSION (e.g. 'v0.9.1'), so the phones take the new list.
 // =============================================================
 
-const VERSION = 'v0.10';
+const VERSION = 'v0.11';
 const CACHE = `reactrack-${VERSION}`;
 
 // Files saved when the app is installed. The big libraries (structure
@@ -28,7 +28,7 @@ const CORE_FILES = [
   'config.js', 'i18n.js', 'theme.js', 'pubchem.js', 'files.js', 'structures.js',
   'structure-editor.js', 'components.js', 'storage.js', 'characterization.js',
   'notebooks.js', 'search.js', 'substructure.js', 'route.js', 'timers.js',
-  'report.js', 'backup.js', 'sync.js', 'sidebar.js', 'app.js',
+  'report.js', 'backup.js', 'sync.js', 'sharing.js', 'sidebar.js', 'app.js',
 ];
 
 // Installing: save the core files

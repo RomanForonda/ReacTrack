@@ -171,9 +171,7 @@ const TEXTS = {
       '<li>Solvents: type the mL, or the <strong>final concentration</strong> of the reaction ' +
       '(e.g. 0.5 M) and the mL are calculated, discounting what the solutions already add.</li>' +
       '<li>No SMILES? Tap ✎ to draw the structure with your finger.</li>' +
-      '<li>Products: type the mass obtained to see the yield. If the product is not pure ' +
-      '(e.g. 95 % by NMR) type the purity; if 1 mol of limiting reagent gives 2 mol of ' +
-      'product (or ½), change “mol / mol lim.”.</li>' +
+      '<li>Products: type the mass obtained to see the yield and the theoretical mass.</li>' +
       '<li>The role decides the scheme: reactants on the left, catalysts above the ' +
       'arrow, solvents below and products on the right.</li>',
 
@@ -274,8 +272,6 @@ const TEXTS = {
     // --- v0.9 ---
     'components.concentration': 'Conc.<br><small>M</small>',
     'components.draw': 'Draw the structure',
-    'components.purity': 'Purity %',
-    'components.stoich': 'mol / mol lim.',
     'components.theory': 'theor. {value} mg',
 
     'general.tags': 'Tags',
@@ -358,6 +354,60 @@ const TEXTS = {
     'sync.state.syncing': 'Synchronising…',
     'sync.state.ok': 'Synchronised',
     'sync.state.error': 'Synchronisation error: {error}',
+
+    // Shared notebooks (sharing.js)
+    'share.button': 'Share',
+    'share.people': 'People',
+    'share.title': 'Share “{name}”',
+    'share.roles': '<b>Owner</b>: sees and edits everything and decides who is in. <b>Member</b>: sees everything, creates reactions and edits only their own. <b>Reader</b>: only sees. Everybody can comment.',
+    'share.members': 'People in this notebook',
+    'share.notShared': 'Not shared yet: only you can see this notebook.',
+    'share.invite': 'Invite someone',
+    'share.send': 'Invite',
+    'share.inviteHelp': 'The person needs a ReacTrack account with this e-mail. The invitation will appear in their side bar.',
+    'share.pending': 'invited, not accepted yet',
+    'share.cancelInvite': 'Cancel the invitation',
+    'share.remove': 'Remove from the notebook',
+    'share.confirmRemove': 'Remove {email} from this notebook?\nTheir reactions stay in the notebook.',
+    'share.leave': 'Leave notebook',
+    'share.confirmLeave': 'Leave “{name}”?\nIt will disappear from your devices. Your reactions in it stay in the notebook: they belong to the group.',
+    'share.needAccount': 'To share notebooks you need to sign in (Settings → Account and synchronisation).',
+    'share.notInstalled': 'Sharing is not set up in the cloud yet: whoever manages the app must run supabase-sharing.sql in Supabase (see README).',
+    'share.offline': 'No connection: try again when you are online.',
+    'share.badEmail': 'Write a valid e-mail.',
+    'share.notYourself': 'That is your own e-mail.',
+    'share.alreadyIn': '{email} is already in this notebook.',
+    'share.alreadyInvited': '{email} is already invited.',
+    'share.invited': 'Invitation sent to {email}. They will see it in ReacTrack when they sign in.',
+    'share.you': 'you',
+    'share.sharedLine_one': '👥 Shared · {count} person · your role: {role}',
+    'share.sharedLine': '👥 Shared · {count} people · your role: {role}',
+    'share.readerCannotCreate': 'You are a reader in this notebook: you cannot create reactions in it.',
+    'share.readOnly': 'Reaction of {author}: you can read it and comment on it, but only its author (or the owner of the notebook) can change it.',
+    'share.readOnlyReader': 'Reaction of {author}. You are a reader in this notebook: you can read it and comment on it.',
+    'share.refused_one': '{count} change was not uploaded: you do not have permission (your role in a shared notebook changed?).',
+    'share.refused': '{count} changes were not uploaded: you do not have permission (your role in a shared notebook changed?).',
+    'share.invitations': 'Invitations',
+    'share.invitedBy': '{email} invites you as {role}',
+    'share.accept': 'Accept',
+    'share.decline': 'Reject',
+    'share.confirmDecline': 'Reject the invitation to “{name}”?',
+    'role.owner': 'Owner',
+    'role.member': 'Member',
+    'role.reader': 'Reader',
+    'card.comments_one': '{count} open comment',
+    'card.comments': '{count} open comments',
+    'comments.title': 'Comments',
+    'comments.explanation': 'For the group: notes, questions or possible mistakes. The author of the reaction marks them as resolved once fixed.',
+    'comments.placeholder': 'Write a comment…',
+    'comments.add': 'Comment',
+    'comments.none': 'No comments yet.',
+    'comments.offline': 'No connection: comments need internet.',
+    'comments.resolve': 'Mark as resolved',
+    'comments.reopen': 'Reopen',
+    'comments.resolved': 'Resolved',
+    'comments.delete': 'Delete',
+    'comments.confirmDelete': 'Delete this comment?',
   },
 
   // -----------------------------------------------------------
@@ -507,9 +557,7 @@ const TEXTS = {
       '<li>Disolventes: escribe los mL, o la <strong>concentración final</strong> de la reacción ' +
       '(p. ej. 0.5 M) y se calculan los mL, descontando lo que ya aportan las disoluciones.</li>' +
       '<li>¿Sin SMILES? Toca ✎ para dibujar la estructura con el dedo.</li>' +
-      '<li>Productos: escribe la masa obtenida y verás el rendimiento. Si el producto no es puro ' +
-      '(p. ej. 95 % por RMN), escribe la pureza; si 1 mol de limitante da 2 mol de producto ' +
-      '(o ½), cambia «mol / mol lim.».</li>' +
+      '<li>Productos: escribe la masa obtenida y verás el rendimiento y la masa teórica.</li>' +
       '<li>El rol decide el esquema: reactivos a la izquierda, catalizadores sobre la ' +
       'flecha, disolventes debajo y productos a la derecha.</li>',
 
@@ -610,8 +658,6 @@ const TEXTS = {
     // --- v0.9 ---
     'components.concentration': 'Conc.<br><small>M</small>',
     'components.draw': 'Dibujar la estructura',
-    'components.purity': 'Pureza %',
-    'components.stoich': 'mol / mol lim.',
     'components.theory': 'teór. {value} mg',
 
     'general.tags': 'Etiquetas',
@@ -694,6 +740,60 @@ const TEXTS = {
     'sync.state.syncing': 'Sincronizando…',
     'sync.state.ok': 'Sincronizado',
     'sync.state.error': 'Error de sincronización: {error}',
+
+    // Cuadernos compartidos (sharing.js)
+    'share.button': 'Compartir',
+    'share.people': 'Personas',
+    'share.title': 'Compartir «{name}»',
+    'share.roles': '<b>Propietario</b>: ve y edita todo y decide quién entra. <b>Miembro</b>: ve todo, crea reacciones y solo edita las suyas. <b>Lector</b>: solo ve. Todos pueden comentar.',
+    'share.members': 'Personas en este cuaderno',
+    'share.notShared': 'Aún no está compartido: solo tú ves este cuaderno.',
+    'share.invite': 'Invitar a alguien',
+    'share.send': 'Invitar',
+    'share.inviteHelp': 'La persona necesita una cuenta de ReacTrack con este correo. La invitación le aparecerá en su barra lateral.',
+    'share.pending': 'invitado, aún sin aceptar',
+    'share.cancelInvite': 'Cancelar la invitación',
+    'share.remove': 'Quitar del cuaderno',
+    'share.confirmRemove': '¿Quitar a {email} de este cuaderno?\nSus reacciones se quedan en el cuaderno.',
+    'share.leave': 'Salir del cuaderno',
+    'share.confirmLeave': '¿Salir de «{name}»?\nDesaparecerá de tus dispositivos. Tus reacciones en él se quedan en el cuaderno: son del grupo.',
+    'share.needAccount': 'Para compartir cuadernos tienes que iniciar sesión (Ajustes → Cuenta y sincronización).',
+    'share.notInstalled': 'Compartir aún no está activado en la nube: quien gestione la app debe ejecutar supabase-sharing.sql en Supabase (ver README).',
+    'share.offline': 'Sin conexión: inténtalo de nuevo cuando tengas internet.',
+    'share.badEmail': 'Escribe un correo válido.',
+    'share.notYourself': 'Ese es tu propio correo.',
+    'share.alreadyIn': '{email} ya está en este cuaderno.',
+    'share.alreadyInvited': '{email} ya está invitado.',
+    'share.invited': 'Invitación enviada a {email}. La verá en ReacTrack al iniciar sesión.',
+    'share.you': 'tú',
+    'share.sharedLine_one': '👥 Compartido · {count} persona · tu papel: {role}',
+    'share.sharedLine': '👥 Compartido · {count} personas · tu papel: {role}',
+    'share.readerCannotCreate': 'Eres lector en este cuaderno: no puedes crear reacciones en él.',
+    'share.readOnly': 'Reacción de {author}: puedes leerla y comentarla, pero solo su autor (o el propietario del cuaderno) puede cambiarla.',
+    'share.readOnlyReader': 'Reacción de {author}. Eres lector en este cuaderno: puedes leerla y comentarla.',
+    'share.refused_one': '{count} cambio no se subió: no tienes permiso (¿ha cambiado tu papel en un cuaderno compartido?).',
+    'share.refused': '{count} cambios no se subieron: no tienes permiso (¿ha cambiado tu papel en un cuaderno compartido?).',
+    'share.invitations': 'Invitaciones',
+    'share.invitedBy': '{email} te invita como {role}',
+    'share.accept': 'Aceptar',
+    'share.decline': 'Rechazar',
+    'share.confirmDecline': '¿Rechazar la invitación a «{name}»?',
+    'role.owner': 'Propietario',
+    'role.member': 'Miembro',
+    'role.reader': 'Lector',
+    'card.comments_one': '{count} comentario abierto',
+    'card.comments': '{count} comentarios abiertos',
+    'comments.title': 'Comentarios',
+    'comments.explanation': 'Para el grupo: notas, dudas o posibles errores. El autor de la reacción los marca como resueltos cuando lo corrige.',
+    'comments.placeholder': 'Escribe un comentario…',
+    'comments.add': 'Comentar',
+    'comments.none': 'Aún no hay comentarios.',
+    'comments.offline': 'Sin conexión: los comentarios necesitan internet.',
+    'comments.resolve': 'Marcar como resuelto',
+    'comments.reopen': 'Reabrir',
+    'comments.resolved': 'Resuelto',
+    'comments.delete': 'Borrar',
+    'comments.confirmDelete': '¿Borrar este comentario?',
   },
 };
 

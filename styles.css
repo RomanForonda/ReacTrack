@@ -1197,7 +1197,7 @@ fieldset:disabled label.btn {
   font-size: 0.85rem;
 }
 
-/* --- Components table: SMILES with the "draw" button, purity/stoichiometry --- */
+/* --- Components table: SMILES with the "draw" button --- */
 .smiles-row {
   display: flex;
   gap: 0.25rem;
@@ -1217,32 +1217,6 @@ fieldset:disabled label.btn {
 
 fieldset:disabled .c-draw {
   display: none;
-}
-
-/* Purity and stoichiometry: only for products */
-.c-product {
-  display: none;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.6rem;
-  margin-top: 0.25rem;
-}
-
-.components-table tr[data-role="product"] .c-product {
-  display: flex;
-}
-
-label.mini {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin: 0;
-  font-size: 0.75rem;
-  white-space: nowrap;
-}
-
-label.mini input {
-  margin: 0;
-  width: 3.6rem !important;
 }
 
 /* --- Tags --- */
@@ -1627,4 +1601,170 @@ dialog {
   main:has(> #view-editor:not([hidden])) {
     max-width: 1120px;
   }
+}
+
+/* =============================================================
+   SHARED NOTEBOOKS (sharing.js): share window, invitations,
+   someone else's reaction and comments
+   ============================================================= */
+
+/* Buttons on the right of the notebook title */
+.view-header-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sharing-line {
+  color: var(--color-primary);
+  font-size: 0.85rem;
+}
+
+.badge-shared {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+/* "Share" and "Edit" on the notebook cards */
+.card-buttons {
+  display: inline-flex;
+  gap: 0.4rem;
+}
+
+/* Someone else's reaction: blue banner */
+.shared-banner {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary);
+  font-size: 0.9rem;
+}
+
+/* Share window: people and invitation */
+#share-dialog {
+  width: min(94vw, 520px);
+}
+
+.member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.member {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.member-email {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere; /* long e-mails break instead of overflowing */
+}
+
+.member select.member-role {
+  width: auto;
+}
+
+.member.pending .member-email {
+  font-style: italic;
+}
+
+.invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.invite-row input {
+  flex: 1 1 14rem;
+}
+
+.invite-row select {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+/* Invitations in the side bar */
+.invitation {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0 0.25rem 0.5rem;
+  padding: 0.6rem;
+  border-radius: 12px;
+  background: var(--color-primary-soft);
+  font-size: 0.85rem;
+}
+
+.invitation-buttons {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.invitation-buttons button {
+  min-height: 32px;
+  padding: 0.2rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* Comments under the reaction */
+.comment-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.comment {
+  margin-bottom: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card);
+}
+
+.comment.resolved {
+  opacity: 0.65;
+}
+
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+
+.comment-body {
+  margin: 0.3rem 0 0;
+  white-space: pre-wrap; /* keeps the line breaks of the comment */
+  overflow-wrap: anywhere;
+}
+
+.comment-resolved {
+  background: var(--color-soft-ok);
+  color: #166534;
+}
+
+[data-theme="dark"] .comment-resolved {
+  color: #86efac;
+}
+
+.comment-actions {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.comment-actions button {
+  min-height: 32px;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+#comment-text {
+  margin-bottom: 0.5rem;
 }

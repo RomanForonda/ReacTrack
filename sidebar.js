@@ -58,7 +58,10 @@ function paintSidebar() {
   sidebarNotebooks.innerHTML = '';
   for (const notebook of notebooks) {
     const active = notebook.id === currentNotebookId && activeView === 'view-notebook';
-    sidebarNotebooks.append(sidebarItem(notebook.name, String(notebookExperiments(notebook.id).length), active, () => {
+    // 👥 = shared notebook (sharing.js)
+    const count = String(notebookExperiments(notebook.id).length);
+    const detail = notebookRole(notebook.id) ? '👥 ' + count : count;
+    sidebarNotebooks.append(sidebarItem(notebook.name, detail, active, () => {
       if (!canLeaveEditor()) return;
       setCurrentNotebook(notebook.id);
       showView('view-notebook');
@@ -79,6 +82,7 @@ function paintSidebar() {
   }
   if (recent.length === 0) sidebarRecent.append(create('li', 'sidebar-empty muted', t('sidebar.noRecent')));
 
+  paintInvitations(); // invitations to shared notebooks (sharing.js)
   paintAccount();
   paintTopTitle();
 }
