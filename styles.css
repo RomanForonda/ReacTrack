@@ -1768,3 +1768,60 @@ dialog {
 #comment-text {
   margin-bottom: 0.5rem;
 }
+
+/* --- Reproducibility reports (sharing.js) --- */
+.reports-summary {
+  font-weight: 600;
+}
+
+/* ✔ / ~ / ✖ as three pill buttons */
+.outcome-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.85rem;
+}
+
+.outcome-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.outcome-choice input {
+  width: auto;
+  margin: 0;
+}
+
+.outcome-choice label:has(input:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.report-form h4 {
+  margin: 1rem 0 0;
+}
+
+.outcome-reproduced { background: #dcfce7; color: #166534; }
+.outcome-partial    { background: #fef3c7; color: #92400e; }
+.outcome-failed     { background: #fee2e2; color: #991b1b; }
+
+/* Answer of the author, under the report */
+.report-reply {
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.7rem;
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.9rem;
+}
+
+.leave-policy select {
+  width: 100%;
+}

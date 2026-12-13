@@ -78,6 +78,11 @@
       <ul class="sidebar-list" id="sidebar-notebooks"></ul>
       <div class="sidebar-label"><span data-i18n="sidebar.recent">Recent</span></div>
       <ul class="sidebar-list" id="sidebar-recent"></ul>
+      <!-- Single reactions other people shared with me (sharing.js) -->
+      <div id="sidebar-shared" hidden>
+        <div class="sidebar-label"><span data-i18n="reactionShare.withMe">Shared with me</span></div>
+        <ul class="sidebar-list" id="sidebar-shared-list"></ul>
+      </div>
     </div>
 
     <!-- Account (bottom): opens the settings -->
@@ -462,6 +467,8 @@
           <button type="button" id="btn-duplicate" data-i18n="editor.duplicate">Duplicate</button>
           <button type="button" id="btn-print" data-i18n="editor.print">Print / PDF</button>
           <button type="button" id="btn-labels" data-i18n="editor.labels">Vial labels</button>
+          <!-- Share this one reaction, read only, with someone outside (sharing.js) -->
+          <button type="button" id="btn-share-reaction" hidden data-i18n="reactionShare.button">Share reaction</button>
           <button type="button" id="btn-delete" class="btn-danger" data-i18n="editor.delete">Delete experiment</button>
         </div>
       </form>
@@ -476,6 +483,31 @@
         <textarea id="comment-text" rows="2" maxlength="4000" data-i18n-placeholder="comments.placeholder"></textarea>
         <div class="actions-row">
           <button type="button" class="btn-primary" id="btn-add-comment" data-i18n="comments.add">Comment</button>
+        </div>
+      </section>
+
+      <!-- Reproducibility reports: others repeated it, did it work? (sharing.js) -->
+      <section class="reports" id="reports-box" hidden>
+        <h3 data-i18n="reports.title">Reproducibility</h3>
+        <p class="muted" data-i18n="reports.explanation"></p>
+        <p class="reports-summary" id="reports-summary"></p>
+        <ul class="comment-list" id="report-list"></ul>
+        <p class="muted" id="reports-status"></p>
+        <!-- Hidden for the author: nobody reports on his/her own reaction -->
+        <div class="report-form" id="report-form">
+          <h4 data-i18n="reports.add">I repeated this reaction</h4>
+          <div class="outcome-choice">
+            <label><input type="radio" name="report-outcome" value="reproduced"> <span data-i18n="reports.reproduced">✔ It worked</span></label>
+            <label><input type="radio" name="report-outcome" value="partial"> <span data-i18n="reports.partial">~ Partly</span></label>
+            <label><input type="radio" name="report-outcome" value="failed"> <span data-i18n="reports.failed">✖ It did not work</span></label>
+          </div>
+          <label><span data-i18n="reports.yield">My yield (%) – optional</span>
+            <input type="number" id="report-yield" min="0" max="100" step="any" inputmode="decimal">
+          </label>
+          <textarea id="report-notes" rows="2" maxlength="4000" data-i18n-placeholder="reports.notesPlaceholder"></textarea>
+          <div class="actions-row">
+            <button type="button" class="btn-primary" id="btn-add-report" data-i18n="reports.send">Send report</button>
+          </div>
         </div>
       </section>
     </section>
@@ -512,6 +544,13 @@
       <p class="muted" data-i18n-html="share.roles"></p>
       <h3 data-i18n="share.members">People in this notebook</h3>
       <ul class="member-list" id="member-list"></ul>
+      <!-- The owner decides; the others only see it -->
+      <label class="leave-policy"><span data-i18n="share.leavePolicy">If someone leaves the notebook</span>
+        <select id="leave-policy">
+          <option value="group" data-i18n="share.leaveGroup">their reactions stay in the group</option>
+          <option value="copy" data-i18n="share.leaveCopy">their reactions stay, and they keep a copy</option>
+        </select>
+      </label>
       <!-- Only the owner can invite -->
       <div id="share-invite">
         <h3 data-i18n="share.invite">Invite someone</h3>
@@ -530,6 +569,23 @@
     <div class="actions-row dialog-close">
       <button type="button" id="btn-leave-notebook" class="btn-danger" hidden data-i18n="share.leave">Leave notebook</button>
       <button type="button" id="btn-close-share" class="btn-primary" data-i18n="settings.close">Close</button>
+    </div>
+  </dialog>
+
+  <!-- ===================== WINDOW: SHARE ONE REACTION (sharing.js) ===================== -->
+  <dialog id="reaction-share-dialog">
+    <h2 id="reaction-share-title"></h2>
+    <div id="reaction-share-content">
+      <p class="muted" data-i18n="reactionShare.explanation"></p>
+      <ul class="member-list" id="reaction-share-list"></ul>
+      <div class="invite-row">
+        <input type="email" id="reaction-share-email" autocomplete="off" data-i18n-placeholder="sync.email">
+        <button type="button" class="btn-primary" id="btn-reaction-share" data-i18n="reactionShare.send">Share</button>
+      </div>
+    </div>
+    <p class="muted" id="reaction-share-status"></p>
+    <div class="actions-row dialog-close">
+      <button type="button" id="btn-close-reaction-share" class="btn-primary" data-i18n="settings.close">Close</button>
     </div>
   </dialog>
 

@@ -45,6 +45,8 @@ Live version: https://romanforonda.github.io/ReacTrack/
 - **Dark mode** and **sync between devices** with an account.
 - **Shared notebooks** for the group: owner, member (edits only their own
   reactions) and reader; **comments** on any reaction to point out mistakes.
+- **Share one reaction** (read only) with someone outside the group, and
+  **reproducibility reports**: whoever repeats a reaction says if it worked.
 
 ## Version history
 
@@ -69,7 +71,9 @@ Live version: https://romanforonda.github.io/ReacTrack/
 - **v0.11** – **Shared notebooks** with roles (owner, member, reader), invitations
   by e-mail, author shown on each reaction, someone else's reactions read only,
   and **comments** that the author marks as resolved.
-
+- **v0.12** – The owner chooses what happens to the reactions of someone who
+  leaves (stay in the group, or also a copy for that person). **Share one
+  reaction** read only by e-mail (
 ## Cloud sync (one-time setup)
 
 Sync uses [Supabase](https://supabase.com) (free plan is enough to start).
@@ -109,7 +113,19 @@ How it works:
   someone else's reaction even with a modified app.
 - A reaction created in a shared notebook **belongs to the notebook**: if someone
   leaves or is removed, their reactions stay there (like a paper notebook stays
-  in the lab) and the notebook disappears from their devices.
+  in the lab) and the notebook disappears from their devices. The owner can
+  choose in **Share** that the person **also keeps a copy** of their own reactions.
+  (The copy is made by the app of that person: it is a convenience, not a lock —
+  anybody who can read a reaction can always copy it by hand.)
+- **Share reaction** (in the editor): read only, by e-mail, for someone outside
+  the notebook. It appears in their side bar under **Shared with me**; with
+  **Duplicate** they copy it to one of their notebooks to repeat it.
+- **Reproducibility**: under each reaction, whoever can see it and is not its
+  author can send a report: ✔ it worked / ~ partly / ✖ it did not, with yield
+  and notes. Reports are signed with the account; the author can answer.
+  The cards show the summary (e.g. ✔ 2 · ✖ 1).
+- If you ran an older `supabase-sharing.sql`, run the whole file again
+  (it can be run as many times as needed).
 - Supabase's own e-mail service only sends a few e-mails per hour, and only to
   the members of your Supabase team. For colleagues to create accounts, set up
   an e-mail provider (e.g. Brevo or Resend) in **Authentication → SMTP Settings**.
@@ -189,6 +205,6 @@ If something fails, press **F12 → Console** in the browser: errors show up the
 - [x] Structure editor (draw molecules with finger/mouse).
 - [x] Sync between devices with a user account.
 - [x] Shared notebooks for a research group, with comments.
-- [ ] Share a single reaction (read only) with someone outside the group.
-- [ ] Reproducibility reports: others repeat a reaction and say if it worked.
+- [x] Share a single reaction (read only) with someone outside the group.
+- [x] Reproducibility reports: others repeat a reaction and say if it worked.
 - [ ] **v1.0** – Inventory of chemicals; Play Store.

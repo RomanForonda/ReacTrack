@@ -280,6 +280,9 @@ function createExperimentCard(exp, showNotebook = false) {
   if (showNotebook) details.unshift(findNotebook(exp.notebookId)?.name); // unshift: at the start
   const openComments = syncState.openComments[exp.id];
   if (openComments) details.push('💬 ' + t('card.comments', { count: openComments }));
+  // Reproducibility: "✔ 2 · ✖ 1" (sharing.js)
+  const reports = syncState.reportCounts[exp.id];
+  if (reports) details.push(reportSummaryShort(reports));
   const yields = (exp.components ?? [])
     .filter(c => c.role === 'product')
     .map(componentYield)
@@ -375,6 +378,8 @@ function openEditor(experiment) {
   paintTagSuggestions();
   loadMissingSafety(); // pictograms of older compounds (components.js)
   paintComments(); // comments of the group, if the notebook is shared (sharing.js)
+  paintReactionSharing(); // "Share reaction" button (sharing.js)
+  paintReports(); // reproducibility reports (sharing.js)
 }
 
 // Everything that is in the form right now, as an object.
@@ -464,9 +469,11 @@ function applyReadOnly() {
   const sharedBanner = document.getElementById('shared-banner');
   sharedBanner.hidden = editable;
   if (!editable) {
-    sharedBanner.textContent = notebookRole(current.notebookId) === 'reader'
-      ? t('share.readOnlyReader', { author: authorLabel(current) })
-      : t('share.readOnly', { author: authorLabel(current) });
+    const role = notebookRole(current.notebookId);
+    const key = role === 'reader' ? 'share.readOnlyReader'
+      : role ? 'share.readOnly'
+      : 'share.readOnlyExternal'; // a single reaction shared with me
+    sharedBanner.textContent = t(key, { author: authorLabel(current) });
   }
 
   const banner = document.getElementById('closed-banner');

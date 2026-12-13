@@ -12,7 +12,11 @@
 --        reader = only sees (and can comment)
 --   3. "invitations": invitations not accepted yet,
 --   4. "comments": comments on a reaction (e.g. "the mmol of X are wrong"),
+--      "reaction_shares": ONE reaction shared (read only) with someone outside,
+--      "reports": reproducibility reports (someone repeated it: did it work?),
 --   5. new security rules for "items" and for the files.
+--  (v0.12 added reaction_shares and reports: if you had run an older copy of
+--   this file, just run the whole file again.)
 --
 --  Rule of the group: a reaction created in a shared notebook belongs to
 --  that notebook. If someone leaves (or is removed from) the notebook,
@@ -69,6 +73,35 @@ create table if not exists public.comments (
 
 create index if not exists comments_experiment on public.comments (experiment_id, created_at);
 
+-- 4b. ONE REACTION SHARED (read only) with someone outside the notebook ----
+-- owner_id = author of the reaction (user_id of its row in "items")
+create table if not exists public.reaction_shares (
+  experiment_id text        not null,
+  owner_id      uuid        not null references auth.users on delete cascade,
+  email         text        not null check (email = lower(email)),
+  title         text,                  -- "code · title", to show it in the list
+  shared_by     text        default (auth.jwt() ->> 'email'),
+  created_at    timestamptz not null default now(),
+  primary key (experiment_id, owner_id, email)
+);
+
+-- 4c. REPRODUCIBILITY REPORTS: someone repeated the reaction. Did it work? --
+create table if not exists public.reports (
+  id            uuid        primary key default gen_random_uuid(),
+  experiment_id text        not null,
+  author_id     uuid        not null,  -- author of the REACTION (not of the report)
+  user_id       uuid        not null default auth.uid() references auth.users on delete cascade,
+  email         text        default (auth.jwt() ->> 'email'),
+  outcome       text        not null check (outcome in ('reproduced', 'partial', 'failed')),
+  yield_percent numeric     check (yield_percent between 0 and 100),
+  notes         text        check (char_length(notes) <= 4000),
+  reply         text        check (char_length(reply) <= 4000), -- answer of the author
+  replied_at    timestamptz,
+  created_at    timestamptz not null default now()
+);
+
+create index if not exists reports_experiment on public.reports (experiment_id, created_at);
+
 
 -- 5. HELPER FUNCTIONS -------------------------------------------------
 -- "security definer" = they run with full rights, so the rules below can
@@ -112,6 +145,22 @@ language sql stable security definer set search_path = public as $$
   end
 $$;
 
+-- Has this reaction been shared with MY e-mail?
+create or replace function public.shared_with_me(exp text, owner uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.reaction_shares
+                 where experiment_id = exp and owner_id = owner
+                   and email = lower(auth.jwt() ->> 'email'))
+$$;
+
+-- May I share this reaction with someone outside? (its author, or the owner of its notebook)
+create or replace function public.can_share(exp text, owner uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.items i
+                 where i.kind = 'experiment' and i.id = exp and i.user_id = owner and not i.deleted
+                   and (owner = auth.uid() or public.my_role(i.notebook_id) = 'owner'))
+$$;
+
 -- Share a notebook: its owner becomes the first member (role "owner")
 create or replace function public.share_notebook(nb text) returns void
 language plpgsql security definer set search_path = public as $$
@@ -147,11 +196,13 @@ end $$;
 revoke execute on function
   public.my_role(text), public.is_shared(text), public.can_write(text),
   public.may_save(text, text, uuid, text),
+  public.shared_with_me(text, uuid), public.can_share(text, uuid),
   public.share_notebook(text), public.accept_invitation(text)
 from public, anon;
 grant execute on function
   public.my_role(text), public.is_shared(text), public.can_write(text),
   public.may_save(text, text, uuid, text),
+  public.shared_with_me(text, uuid), public.can_share(text, uuid),
   public.share_notebook(text), public.accept_invitation(text)
 to authenticated;
 
@@ -159,12 +210,14 @@ to authenticated;
 -- 6. RULES OF "items" (they replace "items: own rows") -----------------
 drop policy if exists "items: own rows" on public.items;
 
--- Read: the rows of the notebooks I am in, and my own rows that are not in a shared notebook
+-- Read: the rows of the notebooks I am in, my own rows that are not in a
+-- shared notebook, and the single reactions shared with my e-mail
 drop policy if exists "items: read" on public.items;
 create policy "items: read" on public.items
   for select to authenticated
   using (public.my_role(notebook_id) is not null
-         or (user_id = auth.uid() and not public.is_shared(notebook_id)));
+         or (user_id = auth.uid() and not public.is_shared(notebook_id))
+         or (kind = 'experiment' and public.shared_with_me(id, user_id)));
 
 drop policy if exists "items: add" on public.items;
 create policy "items: add" on public.items
@@ -262,6 +315,66 @@ create policy "comments: resolve" on public.comments
 
 drop policy if exists "comments: delete own" on public.comments;
 create policy "comments: delete own" on public.comments
+  for delete to authenticated
+  using (user_id = auth.uid());
+
+-- REACTION SHARED WITH SOMEONE OUTSIDE: its author (or the owner of the
+-- notebook) shares it and stops sharing it; the person who receives it
+-- sees it and can remove it from his/her list.
+grant select, insert, delete on public.reaction_shares to authenticated;
+revoke all on public.reaction_shares from anon;
+alter table public.reaction_shares enable row level security;
+
+drop policy if exists "reaction shares: read" on public.reaction_shares;
+create policy "reaction shares: read" on public.reaction_shares
+  for select to authenticated
+  using (email = lower(auth.jwt() ->> 'email') or public.can_share(experiment_id, owner_id));
+
+drop policy if exists "reaction shares: add" on public.reaction_shares;
+create policy "reaction shares: add" on public.reaction_shares
+  for insert to authenticated
+  with check (public.can_share(experiment_id, owner_id));
+
+drop policy if exists "reaction shares: remove" on public.reaction_shares;
+create policy "reaction shares: remove" on public.reaction_shares
+  for delete to authenticated
+  using (email = lower(auth.jwt() ->> 'email') or public.can_share(experiment_id, owner_id));
+
+-- REPRODUCIBILITY REPORTS: whoever can see a reaction can read its reports
+-- and, if it is not his/her own reaction, add one (never anonymous: the
+-- account and e-mail are saved). The author of the reaction can answer.
+grant select, insert, delete on public.reports to authenticated;
+grant update (reply, replied_at) on public.reports to authenticated; -- only the answer
+revoke all on public.reports from anon;
+alter table public.reports enable row level security;
+
+-- (The subquery reads "items" with MY rules: it only finds reactions I can see.)
+drop policy if exists "reports: read" on public.reports;
+create policy "reports: read" on public.reports
+  for select to authenticated
+  using (exists (select 1 from public.items i
+                 where i.kind = 'experiment' and i.id = reports.experiment_id
+                   and i.user_id = reports.author_id));
+
+drop policy if exists "reports: add" on public.reports;
+create policy "reports: add" on public.reports
+  for insert to authenticated
+  with check (
+    user_id = auth.uid()
+    and author_id <> auth.uid()           -- nobody reports on his/her own reaction
+    and email is not distinct from (auth.jwt() ->> 'email')
+    and reply is null and replied_at is null
+    and exists (select 1 from public.items i
+                where i.kind = 'experiment' and i.id = reports.experiment_id
+                  and i.user_id = reports.author_id and not i.deleted));
+
+drop policy if exists "reports: answer" on public.reports;
+create policy "reports: answer" on public.reports
+  for update to authenticated
+  using (author_id = auth.uid());
+
+drop policy if exists "reports: delete own" on public.reports;
+create policy "reports: delete own" on public.reports
   for delete to authenticated
   using (user_id = auth.uid());
 

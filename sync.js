@@ -47,11 +47,14 @@ let syncError = '';
 //  invitations:   invitations sent to me, not answered yet
 //  openComments:  { reaction id: number of comments not resolved }
 //  refused:       changes the cloud did not accept in the last sync (no permission)
+//  sharedWithMe:  single reactions others shared with me: [{ share, exp }]
+//  reportCounts:  { reaction id: { reproduced, partial, failed } }
 function loadSyncState() {
   const saved = JSON.parse(localStorage.getItem(SYNC_STATE_KEY) || '{}');
   return {
     synced: {}, deletions: [], fileDeletions: [], uploaded: [], lastPull: null, lastSync: null,
     roles: {}, people: {}, members: {}, invitations: [], openComments: {}, refused: 0,
+    sharedWithMe: [], reportCounts: {},
     ...saved,
   };
 }
@@ -182,9 +185,14 @@ async function pullChanges(sharing) {
 
   const firstTime = !syncState.lastPull;
   // Notebooks I am no longer in: out of this device (sharing.js)
-  let changed = forgetNotebooks(sharing.lost);
+  let changed = await forgetNotebooks(sharing.lost);
 
   for (const row of rows) {
+    // Someone else's reaction that is not in one of my notebooks (a single
+    // reaction shared with me): it is kept apart, in "Shared with me" (sharing.js)
+    const notebookOfRow = row.kind === 'notebook' ? row.id : row.data?.notebookId;
+    if (row.user_id !== syncUser.id && !notebookRole(notebookOfRow)) continue;
+
     const key = syncKey(row.kind, row.id);
     if (syncState.synced[key] === row.modified) continue; // we already have it
     const list = listOf(row.kind);
@@ -246,6 +254,8 @@ async function pushChanges() {
       // Someone else's reaction that I may not change: it is not pushed (sharing.js)
       if (kind === 'notebook' ? !canEditNotebook(item) : !canEdit(item)) continue;
       if (!item.ownerId) item.ownerId = syncUser.id; // created by me
+      // and my e-mail, so the group still sees who wrote it if I leave the notebook
+      if (item.ownerId === syncUser.id && !item.ownerEmail) item.ownerEmail = syncUser.email;
       rows.push({ user_id: item.ownerId, kind, id: item.id, data: item, deleted: false, modified: item.modified });
     }
     for (const deletion of syncState.deletions.filter(d => d.kind === kind)) {
@@ -445,7 +455,7 @@ async function signOut() {
   // (The roles are kept: someone else's reactions stay read only on this device.)
   syncState = {
     ...loadSyncState(), synced: {}, uploaded: [], lastPull: null, lastSync: null,
-    invitations: [], openComments: {},
+    invitations: [], openComments: {}, sharedWithMe: [], reportCounts: {},
   };
   paintSidebar(); // without the invitations (sidebar.js)
   saveSyncState();

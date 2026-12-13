@@ -83,6 +83,7 @@ function paintSidebar() {
   if (recent.length === 0) sidebarRecent.append(create('li', 'sidebar-empty muted', t('sidebar.noRecent')));
 
   paintInvitations(); // invitations to shared notebooks (sharing.js)
+  paintSharedWithMe(); // single reactions shared with me (sharing.js)
   paintAccount();
   paintTopTitle();
 }

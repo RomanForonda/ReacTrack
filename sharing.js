@@ -1,6 +1,8 @@
 // =============================================================
 //  ReacTrack · sharing.js
 //  SHARED NOTEBOOKS: roles, invitations and comments.
+//  Also: ONE REACTION shared (read only) with someone outside, and
+//  REPRODUCIBILITY REPORTS (sections 6–8 at the end).
 //
 //  Each notebook can be shared with other people of the group. Roles:
 //    owner  = sees and edits everything, and decides who is in
@@ -51,11 +53,11 @@ function canEditNotebook(notebook) {
   return role ? role === 'owner' : isMine(notebook);
 }
 
-// Author of a reaction to show on screen ("" if the notebook is not shared)
+// Author of a reaction to show on screen ("" if it is mine in a notebook that is not shared)
 function authorLabel(exp) {
-  if (!notebookRole(exp.notebookId)) return '';
-  if (isMine(exp)) return t('share.you');
-  return syncState.people[exp.ownerId] || '?';
+  if (isMine(exp)) return notebookRole(exp.notebookId) ? t('share.you') : '';
+  // someone else's: from the people of my notebooks, or who shared it with me
+  return syncState.people[exp.ownerId] || exp.ownerEmail || exp.sharedBy || '?';
 }
 
 
@@ -107,11 +109,56 @@ async function fetchSharing() {
     for (const row of rows) openComments[row.experiment_id] = (openComments[row.experiment_id] || 0) + 1;
   }
 
-  const changed = JSON.stringify([before, syncState.people, syncState.invitations, syncState.openComments])
-    !== JSON.stringify([roles, people, invitations, openComments]);
-  Object.assign(syncState, { roles, people, members, invitations, openComments });
+  // Single reactions shared with me, and how many reproducibility reports each reaction has
+  const sharedWithMe = await fetchSharedWithMe();
+  const reportCounts = await fetchReportCounts();
+
+  const changed = JSON.stringify([before, syncState.people, syncState.invitations, syncState.openComments,
+    syncState.sharedWithMe, syncState.reportCounts])
+    !== JSON.stringify([roles, people, invitations, openComments, sharedWithMe, reportCounts]);
+  Object.assign(syncState, { roles, people, members, invitations, openComments, sharedWithMe, reportCounts });
   saveSyncState();
   return { joined, lost, changed };
+}
+
+const myEmail = () => (syncUser?.email || '').toLowerCase();
+
+// Reactions that someone shared with MY e-mail: [{ share, exp }].
+// They are kept apart from my notebooks (read only, in "Shared with me").
+async function fetchSharedWithMe() {
+  const { data: shares, error } = await syncClient.from('reaction_shares').select('*').eq('email', myEmail());
+  if (isMissingTable(error)) { // the cloud has an older supabase-sharing.sql
+    syncState.reportsReady = false;
+    return [];
+  }
+  if (error) throw error;
+  syncState.reportsReady = true;
+  if (shares.length === 0) return [];
+
+  const { data: rows, error: rowsError } = await syncClient.from('items').select('*')
+    .eq('kind', 'experiment').in('id', shares.map(share => share.experiment_id));
+  if (rowsError) throw rowsError;
+  const list = [];
+  for (const share of shares) {
+    const row = rows.find(r => r.id === share.experiment_id && r.user_id === share.owner_id && !r.deleted);
+    // (if it is also in one of my notebooks, it is already there)
+    if (row && !experiments.some(e => e.id === row.id)) {
+      list.push({ share, exp: { ...row.data, ownerId: row.user_id } });
+    }
+  }
+  return list;
+}
+
+// Reports of the reactions I can see, counted: { reaction id: { reproduced, partial, failed } }
+async function fetchReportCounts() {
+  if (syncState.reportsReady === false) return {};
+  const rows = await fetchAllRows(() => syncClient.from('reports').select('experiment_id, outcome').order('created_at'));
+  const counts = {};
+  for (const row of rows) {
+    const count = (counts[row.experiment_id] ??= { reproduced: 0, partial: 0, failed: 0 });
+    count[row.outcome]++;
+  }
+  return counts;
 }
 
 // Removes a notebook or a reaction from THIS device only (the cloud keeps it).
@@ -127,16 +174,54 @@ function forgetItem(kind, item) {
 
 // Notebooks I am no longer in (I left or was removed): out of this device,
 // with all their reactions. My own notebooks are never removed here.
-function forgetNotebooks(notebookIds) {
+// If the owner chose "each person keeps a copy" (notebook.leavePolicy = 'copy'),
+// first my own reactions are copied into a new private notebook.
+async function forgetNotebooks(notebookIds) {
   let changed = false;
   for (const id of notebookIds) {
     const notebook = findNotebook(id);
     if (notebook && isMine(notebook)) continue;
+    if (notebook?.leavePolicy === 'copy') await copyMyReactions(notebook);
     for (const exp of notebookExperiments(id)) forgetItem('experiment', exp);
     if (notebook) forgetItem('notebook', notebook);
     changed = true;
   }
   return changed;
+}
+
+// Copies MY reactions of a shared notebook into a new notebook of mine
+// "Name (copy)", with new identifiers and their files. (The originals stay
+// in the group notebook.)
+async function copyMyReactions(notebook) {
+  const mine = notebookExperiments(notebook.id).filter(exp => exp.ownerId === syncUser?.id);
+  if (mine.length === 0) return;
+  const now = new Date().toISOString();
+  const copy = {
+    id: newId(),
+    name: `${notebook.name} (${t('share.copySuffix')})`,
+    prefix: notebook.prefix,
+    description: notebook.description || '',
+    created: now,
+    modified: now,
+  };
+  notebooks.push(copy);
+  for (const exp of mine) {
+    const attachments = [];
+    for (const attachment of exp.attachments ?? []) {
+      const newAttachment = { ...attachment, id: newId() };
+      try {
+        const file = await readFileAnywhere(attachment, exp.ownerId); // my own folder: still readable
+        if (file) await saveFile(newAttachment.id, file);
+      } catch (error) {
+        // without the file: it is listed as "not on this device"
+      }
+      attachments.push(newAttachment);
+    }
+    const newExp = { ...structuredClone(exp), id: newId(), notebookId: copy.id, attachments, modified: now };
+    delete newExp.ownerId; // the copy is mine (it is given my id when it is synchronised)
+    delete newExp.ownerEmail;
+    experiments.push(newExp);
+  }
 }
 
 // Someone else's reactions that are no longer in my shared notebooks
@@ -208,6 +293,9 @@ async function paintShareDialog() {
   const iAmOwner = canEditNotebook(notebook);
   document.getElementById('share-invite').hidden = !iAmOwner;
   document.getElementById('btn-leave-notebook').hidden = !role || role === 'owner';
+  // What happens to the reactions of someone who leaves: the owner decides
+  leavePolicySelect.value = notebook.leavePolicy || 'group';
+  leavePolicySelect.disabled = !iAmOwner;
 
   let members = [];
   let invitations = [];
@@ -316,8 +404,20 @@ async function changeRole(member, role) {
   await paintShareDialog();
 }
 
+// Owner: "if someone leaves the notebook, their reactions…" stay / are also copied.
+// It is saved in the notebook, so every member's app knows it.
+const leavePolicySelect = document.getElementById('leave-policy');
+leavePolicySelect.addEventListener('change', () => {
+  sharingNotebook.leavePolicy = leavePolicySelect.value;
+  sharingNotebook.modified = new Date().toISOString();
+  saveNotebooks(); // (notebooks.js) → synchronised in a few seconds
+});
+
+// The text of the confirmations depends on that choice
+const leaveText = (notebook) => t(notebook.leavePolicy === 'copy' ? 'share.theyKeepCopy' : 'share.theyStay');
+
 async function removeMember(member) {
-  if (!confirm(t('share.confirmRemove', { email: member.email }))) return;
+  if (!confirm(t('share.confirmRemove', { email: member.email, what: leaveText(sharingNotebook) }))) return;
   const { error } = await syncClient.from('members').delete()
     .eq('notebook_id', member.notebook_id).eq('user_id', member.user_id);
   if (error) setShareStatus(error.message, true);
@@ -335,14 +435,14 @@ async function cancelInvitation(invitation) {
 // Member or reader: leave the notebook. It disappears from this device.
 async function leaveNotebook() {
   const notebook = sharingNotebook;
-  if (!confirm(t('share.confirmLeave', { name: notebook.name }))) return;
+  if (!confirm(t('share.confirmLeave', { name: notebook.name, what: leaveText(notebook) }))) return;
   const { error } = await syncClient.from('members').delete()
     .eq('notebook_id', notebook.id).eq('user_id', syncUser.id);
   if (error) {
     setShareStatus(error.message, true);
     return;
   }
-  forgetNotebooks([notebook.id]);
+  await forgetNotebooks([notebook.id]);
   delete syncState.roles[notebook.id];
   saveSyncState();
   saveList(NOTEBOOKS_KEY, notebooks);
@@ -539,3 +639,288 @@ async function deleteComment(comment) {
 }
 
 document.getElementById('btn-add-comment').addEventListener('click', addComment);
+
+
+// -------------------------------------------------------------
+// 6. SHARE ONE REACTION (read only) with someone outside the notebook
+//    e.g. a collaborator in another group, or someone who wants to repeat it.
+//    The person needs a ReacTrack account with that e-mail; the reaction
+//    appears in his/her side bar, in "Shared with me".
+// -------------------------------------------------------------
+
+const reactionShareDialog = document.getElementById('reaction-share-dialog');
+const reactionShareList = document.getElementById('reaction-share-list');
+const reactionShareEmail = document.getElementById('reaction-share-email');
+const reactionShareStatus = document.getElementById('reaction-share-status');
+
+// Only the author (or the owner of the notebook) can share it, once it is saved
+function canShareReaction(exp) {
+  return (isMine(exp) || notebookRole(exp.notebookId) === 'owner') && experiments.some(e => e.id === exp.id);
+}
+
+// The "Share reaction" button of the editor (called by openEditor in app.js)
+function paintReactionSharing() {
+  document.getElementById('btn-share-reaction').hidden = !syncClient || !canShareReaction(current);
+}
+
+function setReactionShareStatus(text, isError = false) {
+  reactionShareStatus.textContent = text;
+  reactionShareStatus.className = isError ? 'error-text' : 'muted';
+}
+
+async function openReactionShareDialog() {
+  document.getElementById('reaction-share-title').textContent = t('reactionShare.title', { code: current.code });
+  reactionShareEmail.value = '';
+  reactionShareList.innerHTML = '';
+  setReactionShareStatus('');
+  reactionShareDialog.showModal();
+  const problem = sharingProblem() || (syncState.reportsReady === false ? t('share.notInstalled') : '');
+  document.getElementById('reaction-share-content').hidden = Boolean(problem);
+  if (problem) {
+    setReactionShareStatus(problem, true);
+    return;
+  }
+  await paintReactionShares();
+}
+
+// The people the reaction is shared with (fresh from the cloud)
+async function paintReactionShares() {
+  const exp = current;
+  const { data, error } = await syncClient.from('reaction_shares').select('*')
+    .eq('experiment_id', exp.id).eq('owner_id', exp.ownerId || syncUser.id).order('created_at');
+  if (error) {
+    setReactionShareStatus(error.message, true);
+    return;
+  }
+  reactionShareList.innerHTML = '';
+  if (data.length === 0) reactionShareList.append(create('li', 'muted', t('reactionShare.nobody')));
+  for (const share of data) {
+    const row = create('li', 'member');
+    const remove = create('button', 'btn-remove', '✕');
+    remove.type = 'button';
+    remove.title = t('reactionShare.stop');
+    remove.addEventListener('click', async () => {
+      const answer = await syncClient.from('reaction_shares').delete()
+        .eq('experiment_id', share.experiment_id).eq('owner_id', share.owner_id).eq('email', share.email);
+      if (answer.error) setReactionShareStatus(answer.error.message, true);
+      await paintReactionShares();
+    });
+    row.append(create('span', 'member-email', share.email), create('span', 'member-role muted', t('role.reader')), remove);
+    reactionShareList.append(row);
+  }
+}
+
+async function shareReaction() {
+  const exp = current;
+  const email = reactionShareEmail.value.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    setReactionShareStatus(t('share.badEmail'), true);
+    return;
+  }
+  if (email === myEmail()) {
+    setReactionShareStatus(t('share.notYourself'), true);
+    return;
+  }
+  setReactionShareStatus('…');
+  try {
+    // The reaction must be in the cloud first (with its last changes)
+    const saved = experiments.find(e => e.id === exp.id);
+    if (syncState.synced[syncKey('experiment', exp.id)] !== saved.modified) await synchronise();
+    const { error } = await syncClient.from('reaction_shares').insert({
+      experiment_id: exp.id,
+      owner_id: saved.ownerId || syncUser.id,
+      email,
+      title: `${exp.code} · ${exp.title || t('card.untitled')}`,
+    });
+    if (error?.code === '23505') throw new Error(t('reactionShare.already', { email }));
+    if (error) throw error;
+    reactionShareEmail.value = '';
+    await paintReactionShares();
+    setReactionShareStatus(t('reactionShare.done', { email }));
+  } catch (error) {
+    setReactionShareStatus(error.message, true);
+  }
+}
+
+document.getElementById('btn-share-reaction').addEventListener('click', openReactionShareDialog);
+document.getElementById('btn-reaction-share').addEventListener('click', shareReaction);
+reactionShareEmail.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') shareReaction();
+});
+document.getElementById('btn-close-reaction-share').addEventListener('click', () => reactionShareDialog.close());
+
+
+// -------------------------------------------------------------
+// 7. "SHARED WITH ME" (side bar): single reactions of other people
+// -------------------------------------------------------------
+
+function paintSharedWithMe() {
+  const list = syncUser ? syncState.sharedWithMe : [];
+  document.getElementById('sidebar-shared').hidden = list.length === 0;
+  const ul = document.getElementById('sidebar-shared-list');
+  ul.innerHTML = '';
+  for (const entry of list) {
+    const active = activeView === 'view-editor' && current?.id === entry.exp.id;
+    ul.append(sidebarItem(entry.exp.title || t('card.untitled'), entry.exp.code, active, () => {
+      if (!canLeaveEditor()) return;
+      openSharedReaction(entry);
+    }));
+  }
+}
+
+// Opens it in the editor, read only (it is not saved on this device).
+// "Duplicate" makes a copy in one of my notebooks, to repeat it.
+function openSharedReaction(entry) {
+  openEditor({ ...structuredClone(entry.exp), sharedBy: entry.share.shared_by });
+}
+
+const isSharedWithMe = (id) => syncState.sharedWithMe.some(entry => entry.exp.id === id);
+
+
+// -------------------------------------------------------------
+// 8. REPRODUCIBILITY REPORTS
+//    Someone who can see a reaction (a colleague of the notebook, or a
+//    person it was shared with) repeats it and says: ✔ it worked,
+//    ~ partly, ✖ it did not work, with the yield and notes. Never
+//    anonymous, and nobody reports on his/her own reaction. The author
+//    can answer each report. Science that can be checked.
+// -------------------------------------------------------------
+
+const reportsBox = document.getElementById('reports-box');
+const reportList = document.getElementById('report-list');
+const reportsStatus = document.getElementById('reports-status');
+const OUTCOMES = ['reproduced', 'partial', 'failed'];
+const OUTCOME_SIGNS = { reproduced: '✔', partial: '~', failed: '✖' };
+
+// Short summary for the cards: "✔ 2 · ✖ 1"
+function reportSummaryShort(counts) {
+  return OUTCOMES.filter(o => counts[o]).map(o => `${OUTCOME_SIGNS[o]} ${counts[o]}`).join(' · ');
+}
+
+async function paintReports() {
+  const exp = current;
+  const saved = experiments.some(e => e.id === exp.id) || isSharedWithMe(exp.id);
+  const shown = Boolean(syncUser && saved && syncState.reportsReady !== false);
+  reportsBox.hidden = !shown;
+  if (!shown) return;
+
+  const mine = isMine(exp);
+  document.getElementById('report-form').hidden = mine; // nobody reports on his/her own reaction
+  reportList.innerHTML = '';
+  document.getElementById('reports-summary').textContent = '';
+  if (!navigator.onLine) {
+    reportsStatus.textContent = t('comments.offline');
+    return;
+  }
+  reportsStatus.textContent = '…';
+  const { data, error } = await syncClient.from('reports').select('*')
+    .eq('experiment_id', exp.id).eq('author_id', exp.ownerId || syncUser.id).order('created_at');
+  if (current !== exp) return; // another reaction was opened meanwhile
+  if (error) {
+    reportsStatus.textContent = error.message;
+    return;
+  }
+  reportsStatus.textContent = '';
+
+  const counts = { reproduced: 0, partial: 0, failed: 0 };
+  for (const report of data) counts[report.outcome]++;
+  document.getElementById('reports-summary').textContent = data.length
+    ? t('reports.summary', counts)
+    : t(mine ? 'reports.noneMine' : 'reports.none');
+
+  for (const report of data) {
+    const isMe = report.user_id === syncUser.id;
+    const badge = create('span', 'status-badge outcome-' + report.outcome, t('reports.badge.' + report.outcome));
+    const head = create('div', 'comment-head');
+    head.append(
+      create('strong', '', isMe ? t('share.you') : (report.email || '?')),
+      create('span', 'muted', formatDateTime(report.created_at)),
+      badge,
+    );
+    const item = create('li', 'comment report');
+    item.append(head);
+    if (report.yield_percent !== null && report.yield_percent !== undefined) {
+      item.append(create('p', 'comment-body', t('reports.yieldValue', { value: report.yield_percent })));
+    }
+    if (report.notes) item.append(create('p', 'comment-body', report.notes));
+    if (report.reply) {
+      const reply = create('div', 'report-reply');
+      reply.append(create('strong', '', t('reports.replyFrom')), create('p', 'comment-body', report.reply));
+      item.append(reply);
+    }
+
+    const actions = create('div', 'comment-actions');
+    if (mine) { // the author of the reaction answers
+      const answer = create('button', '', t(report.reply ? 'reports.editReply' : 'reports.reply'));
+      answer.type = 'button';
+      answer.addEventListener('click', () => replyToReport(report));
+      actions.append(answer);
+    }
+    if (isMe) {
+      const remove = create('button', '', t('comments.delete'));
+      remove.type = 'button';
+      remove.addEventListener('click', () => deleteReport(report));
+      actions.append(remove);
+    }
+    if (actions.children.length) item.append(actions);
+    reportList.append(item);
+  }
+
+  // Summary of the cards up to date
+  if (data.length) syncState.reportCounts[exp.id] = counts;
+  else delete syncState.reportCounts[exp.id];
+  saveSyncState();
+}
+
+async function addReport() {
+  const exp = current;
+  const outcome = document.querySelector('input[name="report-outcome"]:checked')?.value;
+  if (!outcome) {
+    reportsStatus.textContent = t('reports.chooseOutcome');
+    return;
+  }
+  const yieldText = document.getElementById('report-yield').value.replace(',', '.');
+  const yieldPercent = yieldText === '' ? null : Number(yieldText);
+  if (yieldPercent !== null && !(yieldPercent >= 0 && yieldPercent <= 100)) {
+    reportsStatus.textContent = t('reports.badYield');
+    return;
+  }
+  const button = document.getElementById('btn-add-report');
+  button.disabled = true;
+  const { error } = await syncClient.from('reports').insert({
+    experiment_id: exp.id,
+    author_id: exp.ownerId || syncUser.id,
+    outcome,
+    yield_percent: yieldPercent,
+    notes: document.getElementById('report-notes').value.trim() || null,
+  });
+  button.disabled = false;
+  if (error) {
+    reportsStatus.textContent = error.message;
+    return;
+  }
+  // Empty the form
+  document.querySelectorAll('input[name="report-outcome"]').forEach(radio => { radio.checked = false; });
+  document.getElementById('report-yield').value = '';
+  document.getElementById('report-notes').value = '';
+  paintReports();
+}
+
+async function replyToReport(report) {
+  const text = prompt(t('reports.askReply'), report.reply || '');
+  if (text === null) return; // "Cancel"
+  const { error } = await syncClient.from('reports')
+    .update({ reply: text.trim() || null, replied_at: text.trim() ? new Date().toISOString() : null })
+    .eq('id', report.id);
+  if (error) reportsStatus.textContent = error.message;
+  else paintReports();
+}
+
+async function deleteReport(report) {
+  if (!confirm(t('reports.confirmDelete'))) return;
+  const { error } = await syncClient.from('reports').delete().eq('id', report.id);
+  if (error) reportsStatus.textContent = error.message;
+  else paintReports();
+}
+
+document.getElementById('btn-add-report').addEventListener('click', addReport);
