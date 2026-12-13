@@ -71,40 +71,45 @@ function recortarMolecula(svg, escala = ESCALA_DIBUJO) {
 
 // -------------------------------------------------------------
 // ESQUEMA DE REACCIÓN
-//   materiales de partida  →  productos
-//   (sobre la flecha: reactivos sin estructura; debajo: disolventes y condiciones)
+//   reactivos  →  productos
+//   sobre la flecha: catalizadores (y reactivos sin estructura)
+//   debajo de la flecha: disolventes y condiciones
 // Se usa en el editor (grande) y en las tarjetas de la lista (pequeño).
 // -------------------------------------------------------------
 
 // Construye el esquema dentro de "contenedor" a partir de los datos de un
-// experimento: { reactivos, productos, disolventes, temperatura, tiempo, unidadTiempo }.
+// experimento: { componentes, temperatura, tiempo, unidadTiempo, atmosfera }.
 // Devuelve false si no hay nada que dibujar.
 // Importante: el contenedor debe estar visible para poder recortar los dibujos.
 function construirEsquema(contenedor, datos, escala = ESCALA_DIBUJO) {
   contenedor.innerHTML = '';
-  const reactivos = datos.reactivos ?? [];
-  const productos = (datos.productos ?? []).filter(p => p.smiles || p.nombre);
-  const conEstructura = reactivos.filter(r => r.smiles);              // van a la izquierda
-  const sinEstructura = reactivos.filter(r => !r.smiles && r.nombre); // van sobre la flecha
+  const componentes = datos.componentes ?? [];
+  const conRol = (rol) => componentes.filter(c => c.rol === rol && (c.nombre || c.smiles));
+  const reactivos = conRol('reactivo');
+  const productos = conRol('producto');
 
-  const hayAlgo = conEstructura.length > 0 || productos.some(p => p.smiles);
+  const izquierda = reactivos.filter(r => r.smiles);
+  const sobreFlecha = [...conRol('catalizador'), ...reactivos.filter(r => !r.smiles)];
+
+  const hayAlgo = izquierda.length > 0 || productos.some(p => p.smiles);
   if (!hayAlgo) return false;
 
-  // Lado izquierdo: materiales de partida separados por "+"
-  anadirMoleculas(contenedor, conEstructura);
+  // Lado izquierdo: reactivos separados por "+"
+  anadirMoleculas(contenedor, izquierda);
 
   // Flecha con texto encima y debajo
-  const condiciones = [
-    ...(datos.disolventes ?? []).map(d => abreviatura(d.nombre)),
+  const debajoFlecha = [
+    ...conRol('disolvente').map(nombreCorto),
     datos.temperatura,
     datos.tiempo ? `${datos.tiempo} ${datos.unidadTiempo || 'h'}` : '',
+    datos.atmosfera && datos.atmosfera !== 'Aire' ? datos.atmosfera : '',
   ].filter(Boolean); // quita los textos vacíos
 
   const flecha = crear('div', 'flecha');
   flecha.append(
-    crear('span', 'flecha-texto', sinEstructura.map(r => r.nombre).join(', ')),
+    crear('span', 'flecha-texto', sobreFlecha.map(nombreCorto).join(', ')),
     crear('span', 'flecha-linea'),
-    crear('span', 'flecha-texto', condiciones.join(', ')),
+    crear('span', 'flecha-texto', debajoFlecha.join(', ')),
   );
   contenedor.append(flecha);
 
@@ -153,10 +158,17 @@ function crearMoleculaEsquema(compuesto) {
   return figura;
 }
 
-// Nombre corto de un disolvente: "Tetrahidrofurano (THF)" → "THF".
-function abreviatura(nombre = '') {
+// Nombre corto de un compuesto para la flecha:
+//  - si es un líquido conocido (por su CID de PubChem): su abreviatura, "THF"
+//  - si es un disolvente cuyo nombre acaba en paréntesis: lo de dentro,
+//    "Tetrahidrofurano (THF)" → "THF"  (en reactivos no: "NaOH (aq)" se queda igual)
+//  - si no, el nombre tal cual
+function nombreCorto(componente) {
+  const conocido = LIQUIDOS_CONOCIDOS[componente.cid];
+  if (conocido) return conocido.abreviatura;
+  const nombre = componente.nombre || '';
   const entreParentesis = nombre.match(/\(([^)]+)\)\s*$/); // lo que hay entre ( ) al final
-  return entreParentesis ? entreParentesis[1] : nombre;
+  return componente.rol === 'disolvente' && entreParentesis ? entreParentesis[1] : nombre;
 }
 
 // Calcula el peso molecular a partir de la fórmula.

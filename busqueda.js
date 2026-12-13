@@ -2,8 +2,8 @@
 //  ReacTrack · busqueda.js
 //  Búsqueda rápida de reacciones en TODOS los cuadernos.
 //
-//  Busca en: código, título, cuaderno, reactivos, productos (nombre
-//  y SMILES), disolventes, condiciones, procedimiento y observaciones.
+//  Busca en: código, título, cuaderno, componentes (nombre, SMILES y
+//  fórmula), condiciones, procedimiento, purificación y observaciones.
 //  Sin distinguir mayúsculas ni tildes: "benzaldehido" encuentra "benzaldehído".
 //  Con varias palabras, la reacción debe contenerlas todas: "Pd THF".
 // =============================================================
@@ -27,13 +27,12 @@ function normalizar(texto) {
 
 // Todo el texto de un experimento en el que se puede buscar, junto.
 function textoBuscable(exp) {
-  const compuestos = [...(exp.reactivos ?? []), ...(exp.productos ?? [])];
   return normalizar([
     exp.codigo, exp.titulo, exp.estado, exp.fecha,
     buscarCuaderno(exp.cuadernoId)?.nombre,
-    ...compuestos.flatMap(c => [c.nombre, c.smiles, c.formula]),
-    ...(exp.disolventes ?? []).map(d => d.nombre),
-    exp.temperatura, exp.procedimiento, exp.observaciones,
+    ...(exp.componentes ?? []).flatMap(c => [c.nombre, c.smiles, c.formula, nombreCorto(c)]),
+    exp.temperatura, exp.atmosfera, exp.procedimiento,
+    exp.purificacion, exp.purificacionDetalles, exp.observaciones,
   ].join(' '));
 }
 

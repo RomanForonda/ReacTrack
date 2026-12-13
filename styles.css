@@ -487,13 +487,165 @@ td input {
   font-size: 1rem;
 }
 
-/* La tabla de disolventes tiene pocas columnas: no necesita ser ancha */
-.tabla-disolventes {
-  min-width: 0;
+/* --- Tabla de reactivos y disolventes (v0.6) --- */
+.campo-escala {
+  max-width: 22rem;
+  margin-bottom: 0.75rem;
 }
 
-.d-volumen {
-  width: 6.5rem; /* columna de volumen estrecha → más sitio para el nombre */
+.tabla-componentes {
+  min-width: 780px; /* en el móvil se desliza en horizontal */
+}
+
+/* Columnas numéricas estrechas: más sitio para el nombre */
+.tabla-componentes td input[type="number"] {
+  width: 4.6rem;
+  padding: 0.4rem 0.35rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla-componentes .c-nombre,
+.tabla-componentes .c-smiles {
+  min-width: 150px;
+}
+
+.tabla-componentes .c-rol {
+  width: auto;
+  padding: 0.4rem;
+}
+
+/* Una línea de color a la izquierda de cada fila según su rol */
+.tabla-componentes tr[data-rol] td:first-child {
+  border-left: 4px solid var(--color-borde);
+}
+.tabla-componentes tr[data-rol="reactivo"]    td:first-child { border-left-color: #2563eb; }
+.tabla-componentes tr[data-rol="catalizador"] td:first-child { border-left-color: #9333ea; }
+.tabla-componentes tr[data-rol="disolvente"]  td:first-child { border-left-color: #0891b2; }
+.tabla-componentes tr[data-rol="producto"]    td:first-child { border-left-color: #16a34a; }
+
+.tabla-componentes tbody tr + tr td {
+  border-top: 1px solid var(--color-borde); /* separa las filas */
+}
+
+/* Pictogramas y rendimiento debajo del nombre */
+.c-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.c-rend {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #166534;
+}
+
+.pictogramas {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  text-decoration: none;
+}
+
+img.ghs {
+  width: 28px;
+  height: 28px;
+}
+
+.senal {
+  margin-left: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-peligro);
+  text-transform: uppercase;
+}
+
+/* Resumen de peligros de toda la reacción */
+.resumen-peligros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radio);
+  background: #fef2f2;
+  font-size: 0.85rem;
+}
+
+.peligro {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* Ayuda desplegable */
+.ayuda {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--color-suave);
+}
+
+.ayuda summary {
+  cursor: pointer;
+  color: var(--color-principal);
+}
+
+.ayuda ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
+
+/* --- Reacción cerrada (solo lectura) --- */
+.aviso-cerrado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radio);
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+}
+
+.aviso-cerrado ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+}
+
+/* Campos desactivados: se leen bien, pero se nota que no se pueden editar */
+fieldset:disabled input,
+fieldset:disabled select,
+fieldset:disabled textarea {
+  background: #f9fafb;
+  color: var(--color-texto);
+}
+
+fieldset:disabled .btn-quitar,
+fieldset:disabled #btn-anadir-componente {
+  display: none;
+}
+
+/* Candado en las tarjetas */
+.tarjeta-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.icono-candado {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--color-suave);
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
 
 /* Campo numérico + selector de unidad, uno al lado del otro (tiempo + h/min) */

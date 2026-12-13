@@ -1,18 +1,22 @@
 // =============================================================
 //  ReacTrack · app.js
-//  COMPORTAMIENTO de la aplicación (versión 0.5).
+//  COMPORTAMIENTO principal de la aplicación (versión 0.6).
 //
 //  Idea general:
 //   - Cada experimento es un objeto de JavaScript: { id, codigo, fecha, ... }.
 //   - Todos los experimentos están en la lista "experimentos".
 //   - Esa lista se guarda en el navegador (localStorage) como texto JSON.
-//   - Cada experimento pertenece a un cuaderno (ver cuadernos.js).
-//   - Los papers y fotos van aparte, en IndexedDB (ver archivos.js).
-//   - Las estructuras se dibujan a partir del SMILES (ver estructuras.js).
-//   - Reactivos y productos son "compuestos": sus campos comunes llevan
-//     clases que empiezan por "c-" (c-nombre, c-smiles, c-pm, c-info).
 //   - Hay cuatro "vistas" en index.html: cuaderno, cuadernos, búsqueda
 //     y editor. Solo se ve una a la vez (las demás llevan "hidden").
+//
+//  Otros archivos:
+//   - componentes.js → tabla de reactivos, disolventes y productos
+//   - cuadernos.js   → cuadernos (proyectos)
+//   - busqueda.js    → búsqueda en todos los cuadernos
+//   - copias.js      → copia de seguridad completa
+//   - estructuras.js → dibujo de moléculas y esquemas
+//   - pubchem.js     → conexión con PubChem
+//   - archivos.js    → papers y fotos (IndexedDB)
 // =============================================================
 
 
@@ -28,8 +32,8 @@ const PREFIJO_CODIGO = 'EXP';
 // y se guardará y cargará automáticamente.
 const CAMPOS = [
   'codigo', 'fecha', 'titulo', 'estado', 'cuadernoId', 'escala',
-  'temperatura', 'tiempo', 'unidadTiempo',
-  'procedimiento', 'observaciones',
+  'temperatura', 'tiempo', 'unidadTiempo', 'atmosfera',
+  'procedimiento', 'purificacion', 'purificacionDetalles', 'observaciones',
 ];
 
 // Nombre con el que se guardan los datos dentro del navegador.
@@ -60,9 +64,21 @@ function ponerEnLista(experimento) {
   }
 }
 
+// Deja los datos al día: adapta los formatos de versiones anteriores y
+// se asegura de que cada reacción tenga cuaderno. Al arrancar y al importar.
+function prepararDatos() {
+  let hayCambios = false;
+  for (const exp of experimentos) {
+    if (migrarExperimento(exp)) hayCambios = true; // (componentes.js)
+  }
+  if (hayCambios) guardarExperimentos();
+  prepararCuadernos(); // (cuadernos.js)
+}
+
 let experimentos = cargarExperimentos(); // todos los experimentos
 let actual = null;                       // el que está abierto en el editor
 let hayCambiosSinGuardar = false;
+let modoLectura = false;                 // true = reacción cerrada, no se puede editar
 
 
 // -------------------------------------------------------------
@@ -74,12 +90,7 @@ const listaExperimentos = document.getElementById('lista-experimentos');
 const mensajeVacio = document.getElementById('mensaje-vacio');
 const menuPrincipal = document.getElementById('menu-principal');
 const formulario = document.getElementById('formulario');
-const cuerpoReactivos = document.getElementById('cuerpo-reactivos');
-const cuerpoDisolventes = document.getElementById('cuerpo-disolventes');
-const cuerpoProductos = document.getElementById('cuerpo-productos');
 const esquema = document.getElementById('esquema');
-const listaSugerencias = document.getElementById('sugerencias-pubchem');
-const textoConcentracion = document.getElementById('concentracion');
 const botonBorrar = document.getElementById('btn-borrar');
 const botonGuardar = document.getElementById('btn-guardar');
 const listaPapers = document.getElementById('lista-papers');
@@ -99,16 +110,16 @@ function crear(etiqueta, clase, texto) {
   return elemento;
 }
 
-// Número con 2 decimales, o "—" si no se puede calcular (falta algún dato).
-function formatear(valor) {
-  return Number.isFinite(valor) ? valor.toFixed(2) : '—';
-}
-
 // Fecha de hoy en formato AAAA-MM-DD (hora local, no UTC).
 function hoy() {
   const d = new Date();
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 10);
+}
+
+// "2026-12-13T14:02:00.000Z" → "13/12/26, 15:02" (en la hora local)
+function fechaHoraLegible(iso) {
+  return new Date(iso).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
 }
 
 // Identificador único interno (el usuario no lo ve).
@@ -121,6 +132,11 @@ function formatearTamano(bytes) {
   if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
   return (bytes / 1024 / 1024).toFixed(1) + ' MB';
 }
+
+// Icono de candado (para las reacciones cerradas)
+const SVG_CANDADO = `<svg class="icono-candado" viewBox="0 0 24 24" aria-label="Cerrada">
+  <path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>`;
+
 
 // -------------------------------------------------------------
 // 5. NAVEGACIÓN ENTRE VISTAS (menú principal)
@@ -182,21 +198,30 @@ function pintarCuaderno() {
 }
 
 // Tarjeta de un experimento (se usa aquí y en la búsqueda).
-// Primero se añade a la página y luego se dibuja el esquema, porque los
-// dibujos solo se pueden recortar a su tamaño si ya están visibles.
 function crearTarjetaExperimento(exp, mostrarCuaderno = false) {
   const etiquetaEstado = crear('span', 'etiqueta-estado', exp.estado);
   etiquetaEstado.dataset.estado = exp.estado; // styles.css lo usa para el color
 
-  const cabecera = crear('div', 'tarjeta-cabecera');
-  cabecera.append(crear('strong', '', exp.codigo), etiquetaEstado);
+  const derecha = crear('span', 'tarjeta-estado');
+  if (exp.cerrado) derecha.innerHTML = SVG_CANDADO; // HTML nuestro: seguro
+  derecha.append(etiquetaEstado);
 
-  // Línea inferior: (cuaderno), fecha y, si hay, número de papers y fotos
+  const cabecera = crear('div', 'tarjeta-cabecera');
+  cabecera.append(crear('strong', '', exp.codigo), derecha);
+
+  // Línea inferior: (cuaderno), fecha, rendimiento, papers y fotos
+  const detalles = [exp.fecha];
+  if (mostrarCuaderno) detalles.unshift(buscarCuaderno(exp.cuadernoId)?.nombre); // unshift: al principio
+  const rendimientos = (exp.componentes ?? [])
+    .filter(c => c.rol === 'producto')
+    .map(rendimiento)
+    .filter(Number.isFinite);
+  if (rendimientos.length) {
+    detalles.push('Rend. ' + rendimientos.map(r => r.toFixed(0) + ' %').join(' / '));
+  }
   const adjuntos = exp.adjuntos ?? [];
   const numPapers = adjuntos.filter(a => a.categoria === 'paper').length;
   const numFotos = adjuntos.filter(a => a.categoria === 'foto').length;
-  const detalles = [exp.fecha];
-  if (mostrarCuaderno) detalles.unshift(buscarCuaderno(exp.cuadernoId)?.nombre); // unshift: al principio
   if (numPapers) detalles.push(`${numPapers} ${numPapers === 1 ? 'paper' : 'papers'}`);
   if (numFotos) detalles.push(`${numFotos} ${numFotos === 1 ? 'foto' : 'fotos'}`);
 
@@ -213,7 +238,8 @@ function crearTarjetaExperimento(exp, mostrarCuaderno = false) {
   tarjeta.addEventListener('click', () => abrirEditor(structuredClone(exp)));
 
   // El esquema se dibuja justo después de que la tarjeta entre en la página
-  // (requestAnimationFrame = "en cuanto el navegador vaya a pintar").
+  // (requestAnimationFrame = "en cuanto el navegador vaya a pintar"), porque
+  // los dibujos solo se pueden recortar a su tamaño si ya están visibles.
   requestAnimationFrame(() => {
     const hayEsquema = construirEsquema(miniEsquema, exp, ESCALA_MINI);
     miniEsquema.hidden = !hayEsquema;
@@ -228,7 +254,9 @@ function crearTarjetaExperimento(exp, mostrarCuaderno = false) {
 // -------------------------------------------------------------
 
 function abrirEditor(experimento) {
+  migrarExperimento(experimento); // por si viene de una versión anterior
   actual = experimento;
+  modoLectura = Boolean(experimento.cerrado);
 
   // Opciones del selector de cuaderno (antes de rellenar los campos)
   rellenarSelectCuadernos(formulario.elements.cuadernoId);
@@ -243,39 +271,13 @@ function abrirEditor(experimento) {
     }
   }
 
-  // Rellenar la tabla de reactivos
-  cuerpoReactivos.innerHTML = '';
-  const reactivos = experimento.reactivos ?? [];
-  for (const reactivo of reactivos) {
-    anadirFilaReactivo(reactivo);
+  // Rellenar la tabla de componentes (una fila vacía si no hay ninguno)
+  cuerpoComponentes.innerHTML = '';
+  for (const componente of experimento.componentes ?? []) {
+    anadirFilaComponente(componente);
   }
-  if (reactivos.length === 0) {
-    anadirFilaReactivo(); // una fila vacía para empezar
-  }
-
-  // Rellenar la tabla de disolventes
-  cuerpoDisolventes.innerHTML = '';
-  const disolventes = experimento.disolventes ?? [];
-  for (const disolvente of disolventes) {
-    anadirFilaDisolvente(disolvente);
-  }
-  if (disolventes.length === 0) {
-    anadirFilaDisolvente();
-  }
-
-  // Rellenar la tabla de productos.
-  // Los experimentos de versiones anteriores tenían un solo producto
-  // (pmProducto y masaProducto): lo pasamos a la tabla.
-  cuerpoProductos.innerHTML = '';
-  let productos = experimento.productos ?? [];
-  if (!experimento.productos && (experimento.pmProducto || experimento.masaProducto)) {
-    productos = [{ pm: experimento.pmProducto, masa: experimento.masaProducto }];
-  }
-  for (const producto of productos) {
-    anadirFilaProducto(producto);
-  }
-  if (productos.length === 0) {
-    anadirFilaProducto();
+  if (cuerpoComponentes.rows.length === 0) {
+    anadirFilaComponente();
   }
 
   // Papers y fotos
@@ -284,256 +286,29 @@ function abrirEditor(experimento) {
   archivosABorrar = [];
   pintarAdjuntos();
 
-  // "Borrar" solo tiene sentido si el experimento ya estaba guardado
-  botonBorrar.hidden = !experimentos.some(e => e.id === experimento.id);
-
   mostrarPestana('panel-datos');
-  recalcular();
+  aplicarModoLectura();
+  recalcularComponentes();
   hayCambiosSinGuardar = false;
   mostrarVista('vista-editor');
   pintarEsquema();
+  completarSeguridadPendiente(); // pictogramas de compuestos antiguos (componentes.js)
 }
 
-// Añade una fila <tr> a la tabla de reactivos.
-function anadirFilaReactivo(reactivo = {}) {
-  const fila = document.createElement('tr');
-  // innerHTML es seguro aquí porque este HTML lo escribimos nosotros;
-  // los valores del usuario se ponen después con .value
-  fila.innerHTML = `
-    <td>${HTML_CELDA_COMPUESTO}</td>
-    <td><input class="c-pm" type="number" step="any" min="0" inputmode="decimal"></td>
-    <td><input class="r-equiv" type="number" step="any" min="0" inputmode="decimal"></td>
-    <td class="r-mmol calculado">—</td>
-    <td class="r-masa calculado">—</td>
-    <td><button type="button" class="btn-quitar" title="Quitar fila">✕</button></td>
-  `;
-  rellenarCompuesto(fila, reactivo);
-  fila.querySelector('.r-equiv').value = reactivo.equiv ?? '';
-  cuerpoReactivos.append(fila);
-}
-
-// Añade una fila <tr> a la tabla de productos.
-function anadirFilaProducto(producto = {}) {
-  const fila = document.createElement('tr');
-  fila.innerHTML = `
-    <td>${HTML_CELDA_COMPUESTO}</td>
-    <td><input class="c-pm" type="number" step="any" min="0" inputmode="decimal"></td>
-    <td><input class="p-masa" type="number" step="any" min="0" inputmode="decimal"></td>
-    <td class="p-rendimiento calculado">—</td>
-    <td><button type="button" class="btn-quitar" title="Quitar fila">✕</button></td>
-  `;
-  rellenarCompuesto(fila, producto);
-  fila.querySelector('.p-masa').value = producto.masa ?? '';
-  cuerpoProductos.append(fila);
-}
-
-// ---- Lo que comparten reactivos y productos ("compuestos") ----
-
-// Primera celda de cada fila: nombre, SMILES e info de PubChem.
-// list="sugerencias-pubchem" conecta el campo con el <datalist> de index.html
-const HTML_CELDA_COMPUESTO = `
-  <input class="c-nombre" placeholder="Nombre (en inglés)" list="sugerencias-pubchem" autocomplete="off">
-  <input class="c-smiles" placeholder="SMILES" autocomplete="off" spellcheck="false">
-  <div class="c-info texto-suave"></div>
-`;
-
-// Pone en la fila los datos guardados de un compuesto.
-function rellenarCompuesto(fila, compuesto) {
-  fila.querySelector('.c-nombre').value = compuesto.nombre ?? '';
-  fila.querySelector('.c-smiles').value = compuesto.smiles ?? '';
-  fila.querySelector('.c-pm').value = compuesto.pm ?? '';
-  // El nº de PubChem y la fórmula se guardan "pegados" a la fila (fila.dataset),
-  // porque no hay un campo visible donde escribirlos.
-  for (const clave of ['cid', 'formula']) {
-    if (compuesto[clave]) fila.dataset[clave] = compuesto[clave];
+// Todo lo que hay ahora mismo en el formulario, como objeto.
+function leerFormulario() {
+  const datos = {};
+  for (const campo of CAMPOS) {
+    datos[campo] = formulario.elements[campo].value;
   }
-  pintarInfoCompuesto(fila);
-}
-
-// Lee de la fila los datos comunes de un compuesto.
-function leerCompuesto(fila) {
-  return {
-    nombre: fila.querySelector('.c-nombre').value,
-    smiles: fila.querySelector('.c-smiles').value.trim(),
-    pm: fila.querySelector('.c-pm').value,
-    cid: fila.dataset.cid ?? '',
-    formula: fila.dataset.formula ?? '',
-  };
-}
-
-// Debajo del nombre muestra la fórmula (con enlace a PubChem si viene de ahí).
-// Si se pasa un "mensaje" (p. ej. "Buscando…"), muestra ese texto en su lugar.
-function pintarInfoCompuesto(fila, mensaje) {
-  const info = fila.querySelector('.c-info');
-  info.innerHTML = '';
-  if (mensaje) {
-    info.textContent = mensaje;
-    return;
-  }
-  const { cid, formula } = fila.dataset;
-  if (cid) {
-    const enlace = crear('a', '', `${formula} · PubChem ↗`);
-    enlace.href = pubchemEnlace(cid);
-    enlace.target = '_blank'; // abrir en otra pestaña
-    enlace.rel = 'noopener';
-    info.append(enlace);
-  } else if (formula) {
-    info.textContent = `${formula} (calculada del SMILES)`;
-  }
-}
-
-// Pregunta a PubChem por el compuesto de esa fila y rellena PM, fórmula y SMILES.
-async function buscarEnPubchem(fila) {
-  const campoNombre = fila.querySelector('.c-nombre');
-  const nombre = campoNombre.value.trim();
-
-  // Si el SMILES lo escribiste tú (no viene de PubChem), el nombre es solo
-  // una etiqueta: no buscamos, para no sustituir tu estructura por otra.
-  // (Para buscar en PubChem, borra antes el SMILES.)
-  const smilesEscritoAMano = !fila.dataset.cid && fila.querySelector('.c-smiles').value.trim();
-  if (smilesEscritoAMano) return;
-
-  // El nombre ha cambiado: el enlace a PubChem anterior ya no vale
-  delete fila.dataset.cid;
-  if (!nombre) {
-    pintarInfoCompuesto(fila);
-    return;
-  }
-
-  pintarInfoCompuesto(fila, 'Buscando en PubChem…');
-  try {
-    const compuesto = await pubchemPropiedades(nombre);
-    // Si mientras esperábamos el nombre ha vuelto a cambiar, ignoramos esta respuesta
-    if (campoNombre.value.trim() !== nombre) return;
-
-    if (!compuesto) {
-      pintarInfoCompuesto(fila, 'No está en PubChem: pega el SMILES o escribe el PM.');
-      return;
-    }
-    fila.dataset.cid = compuesto.cid;
-    fila.dataset.formula = compuesto.formula;
-    fila.querySelector('.c-smiles').value = compuesto.smiles;
-    fila.querySelector('.c-pm').value = compuesto.pm;
-    pintarInfoCompuesto(fila);
-    recalcular();
-    pintarEsquema();
-    hayCambiosSinGuardar = true;
-  } catch (error) {
-    pintarInfoCompuesto(fila, 'Sin conexión con PubChem: escribe el PM a mano.');
-  }
-}
-
-// Al escribir o pegar un SMILES a mano: calcular fórmula y PM.
-function actualizarDesdeSmiles(fila) {
-  const smiles = fila.querySelector('.c-smiles').value.trim();
-  delete fila.dataset.cid; // ya no es (necesariamente) el compuesto de PubChem
-  delete fila.dataset.formula;
-
-  if (smiles) {
-    const molecula = dibujarMolecula(smiles);
-    if (!molecula) {
-      pintarInfoCompuesto(fila, 'SMILES no válido: revísalo.');
-      return;
-    }
-    fila.dataset.formula = molecula.formula;
-    const pm = pesoMolecular(molecula.formula);
-    if (Number.isFinite(pm)) {
-      fila.querySelector('.c-pm').value = pm;
-    }
-  }
-  pintarInfoCompuesto(fila);
-  recalcular();
-  pintarEsquema();
-}
-
-// Lee la tabla y devuelve una lista de reactivos (ignora filas vacías).
-function leerReactivos() {
-  return [...cuerpoReactivos.rows]
-    .map(fila => ({
-      ...leerCompuesto(fila), // "..." copia aquí todos los datos comunes
-      equiv: fila.querySelector('.r-equiv').value,
-    }))
-    .filter(r => r.nombre || r.smiles || r.pm || r.equiv);
-}
-
-// Lee la tabla y devuelve una lista de productos (ignora filas vacías).
-function leerProductos() {
-  return [...cuerpoProductos.rows]
-    .map(fila => ({
-      ...leerCompuesto(fila),
-      masa: fila.querySelector('.p-masa').value,
-    }))
-    .filter(p => p.nombre || p.smiles || p.pm || p.masa);
-}
-
-// Añade una fila <tr> a la tabla de disolventes.
-function anadirFilaDisolvente(disolvente = {}) {
-  const fila = document.createElement('tr');
-  fila.innerHTML = `
-    <td><input class="d-nombre" placeholder="Disolvente" list="lista-disolventes"></td>
-    <td><input class="d-volumen" type="number" step="any" min="0" inputmode="decimal"></td>
-    <td><button type="button" class="btn-quitar" title="Quitar fila">✕</button></td>
-  `;
-  fila.querySelector('.d-nombre').value = disolvente.nombre ?? '';
-  fila.querySelector('.d-volumen').value = disolvente.volumen ?? '';
-  cuerpoDisolventes.append(fila);
-}
-
-// Lee la tabla y devuelve una lista de disolventes (ignora filas vacías).
-function leerDisolventes() {
-  return [...cuerpoDisolventes.rows]
-    .map(fila => ({
-      nombre: fila.querySelector('.d-nombre').value,
-      volumen: fila.querySelector('.d-volumen').value,
-    }))
-    .filter(d => d.nombre || d.volumen);
-}
-
-// Recalcula mmol, masas y rendimiento. Se llama cada vez que escribes algo.
-function recalcular() {
-  const escala = parseFloat(formulario.elements.escala.value); // mmol del limitante
-
-  for (const fila of cuerpoReactivos.rows) {
-    const pm = parseFloat(fila.querySelector('.c-pm').value);
-    const equiv = parseFloat(fila.querySelector('.r-equiv').value);
-    const mmol = escala * equiv;
-    const masa = mmol * pm; // mmol × g/mol = mg
-    fila.querySelector('.r-mmol').textContent = formatear(mmol);
-    fila.querySelector('.r-masa').textContent = formatear(masa);
-  }
-
-  // Concentración = mmol del limitante / mL totales de disolvente = mol/L (M)
-  let volumenTotal = 0;
-  for (const disolvente of leerDisolventes()) {
-    volumenTotal += parseFloat(disolvente.volumen) || 0; // "|| 0": vacío cuenta como 0
-  }
-  const concentracion = escala / volumenTotal;
-  textoConcentracion.textContent = Number.isFinite(concentracion) && concentracion > 0
-    ? concentracion.toFixed(3) + ' M'
-    : '—';
-
-  // Rendimiento de cada producto, suponiendo 1 mol de producto por mol de limitante.
-  for (const fila of cuerpoProductos.rows) {
-    const pm = parseFloat(fila.querySelector('.c-pm').value);
-    const masa = parseFloat(fila.querySelector('.p-masa').value);
-    const rendimiento = (masa / pm) / escala * 100; // mg / (g/mol) = mmol
-    fila.querySelector('.p-rendimiento').textContent = Number.isFinite(rendimiento)
-      ? rendimiento.toFixed(1) + ' %'
-      : '—';
-  }
+  datos.componentes = leerComponentes();
+  return datos;
 }
 
 // Esquema de reacción del editor, con lo que haya ahora mismo en el formulario.
 // (La función que lo construye está en estructuras.js.)
 function pintarEsquema() {
-  const hayAlgo = construirEsquema(esquema, {
-    reactivos: leerReactivos(),
-    productos: leerProductos(),
-    disolventes: leerDisolventes(),
-    temperatura: formulario.elements.temperatura.value,
-    tiempo: formulario.elements.tiempo.value,
-    unidadTiempo: formulario.elements.unidadTiempo.value,
-  });
+  const hayAlgo = construirEsquema(esquema, leerFormulario());
   document.getElementById('sin-esquema').hidden = hayAlgo;
 }
 
@@ -548,14 +323,7 @@ function programarEsquema() {
 // Copia lo que hay en el formulario al experimento actual y lo guarda.
 // Es "async" porque guardar archivos en IndexedDB lleva un momento.
 async function guardarActual() {
-  for (const campo of CAMPOS) {
-    actual[campo] = formulario.elements[campo].value;
-  }
-  actual.reactivos = leerReactivos();
-  actual.disolventes = leerDisolventes();
-  actual.productos = leerProductos();
-  delete actual.pmProducto;   // formato antiguo (un solo producto), ya pasado a "productos"
-  delete actual.masaProducto;
+  Object.assign(actual, leerFormulario()); // copia todos los datos del formulario
   actual.modificado = new Date().toISOString(); // fecha y hora de la última edición
 
   // Primero los archivos. Si fallan (p. ej. sin espacio), se lanza un
@@ -569,6 +337,7 @@ async function guardarActual() {
   archivosPendientes.clear();
   archivosABorrar = [];
 
+  registrarCierre();
   ponerEnLista(actual);
   guardarExperimentos();
   hayCambiosSinGuardar = false;
@@ -576,7 +345,114 @@ async function guardarActual() {
 
 
 // -------------------------------------------------------------
-// 8. PESTAÑAS, PAPERS Y FOTOS
+// 8. REACCIONES CERRADAS (solo lectura)
+//   Al guardar una reacción como "Terminado" queda cerrada: no se puede
+//   modificar sin desbloquearla, y cada cierre/desbloqueo queda anotado
+//   en su historial, como en un cuaderno de papel firmado.
+// -------------------------------------------------------------
+
+// Anota en el historial si la reacción se cierra o se reabre al guardar.
+function registrarCierre() {
+  const ahora = new Date().toISOString();
+  actual.historial = actual.historial ?? [];
+  if (actual.estado === 'Terminado') {
+    actual.cerrado = ahora;
+    actual.historial.push({ fecha: ahora, accion: 'Cerrada' });
+  } else if (actual.cerrado) {
+    delete actual.cerrado;
+    actual.historial.push({ fecha: ahora, accion: `Reabierta (estado: ${actual.estado})` });
+  }
+}
+
+// Activa o desactiva la edición y muestra el aviso de reacción cerrada.
+function aplicarModoLectura() {
+  // Un <fieldset disabled> desactiva todos los campos y botones que contiene
+  for (const grupo of formulario.querySelectorAll('.panel fieldset')) {
+    grupo.disabled = modoLectura;
+  }
+  botonGuardar.hidden = modoLectura;
+  // "Borrar" solo si se puede editar y la reacción ya estaba guardada
+  botonBorrar.hidden = modoLectura || !experimentos.some(e => e.id === actual.id);
+
+  const aviso = document.getElementById('aviso-cerrado');
+  aviso.hidden = !actual.cerrado;
+  if (!actual.cerrado) return;
+
+  document.getElementById('texto-cerrado').textContent = modoLectura
+    ? `Reacción cerrada el ${fechaHoraLegible(actual.cerrado)}: solo lectura.`
+    : 'Reacción desbloqueada. Al guardarla como «Terminado» se volverá a cerrar.';
+  document.getElementById('btn-desbloquear').hidden = !modoLectura;
+
+  const historial = document.getElementById('historial-cerrado');
+  historial.innerHTML = '';
+  for (const entrada of actual.historial ?? []) {
+    historial.append(crear('li', '', `${fechaHoraLegible(entrada.fecha)} · ${entrada.accion}`));
+  }
+}
+
+document.getElementById('btn-desbloquear').addEventListener('click', () => {
+  if (!confirm('Esta reacción está cerrada. ¿Desbloquearla para editarla?\nQuedará anotado en su historial.')) {
+    return;
+  }
+  modoLectura = false;
+  actual.historial = actual.historial ?? [];
+  actual.historial.push({ fecha: new Date().toISOString(), accion: 'Desbloqueada para editar' });
+  hayCambiosSinGuardar = true;
+  aplicarModoLectura();
+});
+
+
+// -------------------------------------------------------------
+// 9. DUPLICAR (repetir una reacción o cambiarle la escala)
+// -------------------------------------------------------------
+
+function duplicarActual() {
+  if (hayCambiosSinGuardar &&
+      !confirm('Esta reacción tiene cambios sin guardar, que se perderán. ¿Duplicarla igualmente?')) {
+    return;
+  }
+  const datos = leerFormulario();
+
+  // Preguntar la escala de la copia (si la reacción tiene escala)
+  const escalaActual = parseFloat(datos.escala);
+  let factor = 1;
+  if (escalaActual > 0) {
+    const respuesta = prompt(
+      `Escala de la copia (mmol del limitante).\nDéjala en ${escalaActual} para repetir la reacción tal cual:`,
+      escalaActual,
+    );
+    if (respuesta === null) return; // pulsó "Cancelar"
+    const escalaNueva = parseFloat(respuesta.replace(',', '.'));
+    if (!(escalaNueva > 0)) {
+      alert('Escala no válida.');
+      return;
+    }
+    factor = escalaNueva / escalaActual;
+    datos.escala = String(escalaNueva);
+  }
+
+  const cuaderno = buscarCuaderno(datos.cuadernoId) ?? cuadernoActual();
+  const nota = factor === 1 ? '' : ` a escala ×${texto(factor, 3)}`;
+  abrirEditor({
+    ...datos, // "..." copia aquí todos los datos de la reacción
+    id: nuevoId(),
+    cuadernoId: cuaderno.id,
+    codigo: siguienteCodigo(cuaderno),
+    fecha: hoy(),
+    estado: 'Planificado',
+    componentes: escalarComponentes(datos.componentes, factor), // (componentes.js)
+    observaciones: `Duplicada de ${actual.codigo}${nota}.`,
+    adjuntos: [],
+    creado: new Date().toISOString(),
+  });
+  hayCambiosSinGuardar = true; // la copia aún no está guardada
+}
+
+document.getElementById('btn-duplicar').addEventListener('click', duplicarActual);
+
+
+// -------------------------------------------------------------
+// 10. PESTAÑAS, PAPERS Y FOTOS
 // -------------------------------------------------------------
 
 // Muestra un panel (pestaña) y oculta los demás.
@@ -720,7 +596,7 @@ async function pintarAdjuntos() {
 
 
 // -------------------------------------------------------------
-// 9. EVENTOS: qué pasa al pulsar botones o escribir
+// 11. EVENTOS: qué pasa al pulsar botones o escribir
 // -------------------------------------------------------------
 
 document.getElementById('btn-nuevo').addEventListener('click', () => {
@@ -730,31 +606,14 @@ document.getElementById('btn-nuevo').addEventListener('click', () => {
     codigo: siguienteCodigo(cuadernoActual()),
     fecha: hoy(),
     estado: 'Planificado',
-    reactivos: [],
-    disolventes: [],
-    productos: [],
+    componentes: [],
     adjuntos: [],
     creado: new Date().toISOString(),
   });
 });
 
-document.getElementById('btn-anadir-reactivo').addEventListener('click', () => {
-  anadirFilaReactivo();
-  hayCambiosSinGuardar = true;
-});
-
-document.getElementById('btn-anadir-disolvente').addEventListener('click', () => {
-  anadirFilaDisolvente();
-  hayCambiosSinGuardar = true;
-});
-
-document.getElementById('btn-anadir-producto').addEventListener('click', () => {
-  anadirFilaProducto();
-  hayCambiosSinGuardar = true;
-});
-
 // Un solo "escuchador" para los clics dentro del formulario:
-// botones ✕ (tablas y adjuntos) y pestañas.
+// botones ✕ (tabla y adjuntos) y pestañas.
 formulario.addEventListener('click', (evento) => {
   const objetivo = evento.target;
 
@@ -762,7 +621,7 @@ formulario.addEventListener('click', (evento) => {
     quitarAdjunto(objetivo.dataset.id);
   } else if (objetivo.classList.contains('btn-quitar')) {
     objetivo.closest('tr').remove();
-    recalcular();
+    recalcularComponentes();
     pintarEsquema();
     hayCambiosSinGuardar = true;
   }
@@ -795,44 +654,7 @@ botonGuardar.addEventListener('click', () => {
   }
 });
 
-// Mientras escribes el nombre de un reactivo o producto → pedir sugerencias a PubChem.
-let temporizadorSugerencias;
-formulario.addEventListener('input', (evento) => {
-  if (!evento.target.classList.contains('c-nombre')) return;
-  const texto = evento.target.value.trim();
-  clearTimeout(temporizadorSugerencias);
-  if (texto.length < 3) return;
-
-  // Esperamos 300 ms sin teclear antes de preguntar, para no saturar PubChem.
-  temporizadorSugerencias = setTimeout(async () => {
-    try {
-      const nombres = await pubchemSugerencias(texto);
-      listaSugerencias.innerHTML = '';
-      for (const nombre of nombres) {
-        const opcion = document.createElement('option');
-        opcion.value = nombre;
-        listaSugerencias.append(opcion);
-      }
-    } catch (error) {
-      // Sin conexión: simplemente no hay sugerencias.
-    }
-  }, 300);
-});
-
-// Al terminar de escribir (salir del campo o elegir una sugerencia):
-//  - en un nombre → buscar sus propiedades en PubChem
-//  - en un SMILES → calcular fórmula y PM
-formulario.addEventListener('change', (evento) => {
-  const fila = evento.target.closest('tr');
-  if (evento.target.classList.contains('c-nombre')) {
-    buscarEnPubchem(fila);
-  } else if (evento.target.classList.contains('c-smiles')) {
-    actualizarDesdeSmiles(fila);
-  }
-});
-
 // Pulsar Enter en un campo no guarda el formulario: solo termina de escribir.
-// (Antes, Enter guardaba y te sacaba a la lista sin querer.)
 formulario.addEventListener('keydown', (evento) => {
   if (evento.key === 'Enter' && evento.target.tagName === 'INPUT') {
     evento.preventDefault();
@@ -842,13 +664,18 @@ formulario.addEventListener('keydown', (evento) => {
 
 // Cualquier cosa que se escriba en el formulario → recalcular y redibujar el esquema.
 formulario.addEventListener('input', () => {
-  recalcular();
+  recalcularComponentes();
   programarEsquema();
   hayCambiosSinGuardar = true;
 });
 
 formulario.addEventListener('submit', async (evento) => {
   evento.preventDefault(); // evita que el navegador recargue la página
+  if (formulario.elements.estado.value === 'Terminado' &&
+      !confirm('Al guardarla como «Terminado», la reacción quedará CERRADA (solo lectura).\n' +
+               'Podrás desbloquearla, pero quedará anotado. ¿Continuar?')) {
+    return;
+  }
   botonGuardar.disabled = true; // evita guardar dos veces con un doble clic
   try {
     await guardarActual();
@@ -881,49 +708,9 @@ botonBorrar.addEventListener('click', () => {
   mostrarVista(vistaAnterior);
 });
 
-// --- Copia de seguridad: descargar cuadernos y experimentos en un archivo ---
-document.getElementById('btn-exportar').addEventListener('click', () => {
-  const copia = { formato: 'reactrack', version: 2, cuadernos, experimentos };
-  const texto = JSON.stringify(copia, null, 2);
-  const archivo = new Blob([texto], { type: 'application/json' });
-  const enlace = document.createElement('a');
-  enlace.href = URL.createObjectURL(archivo);
-  enlace.download = `reactrack-copia-${hoy()}.json`;
-  enlace.click();
-  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000); // liberar memoria
-});
-
-// --- Restaurar una copia (se combina con lo que ya hay) ---
-document.getElementById('input-importar').addEventListener('change', async (evento) => {
-  const archivo = evento.target.files[0];
-  if (!archivo) return;
-  try {
-    const datos = JSON.parse(await archivo.text());
-    // Copias antiguas: solo una lista de experimentos (sin cuadernos).
-    // Copias nuevas: { cuadernos: [...], experimentos: [...] }
-    const importados = Array.isArray(datos) ? datos : datos.experimentos;
-    if (!Array.isArray(importados)) throw new Error('Formato no válido');
-
-    for (const cuaderno of datos.cuadernos ?? []) {
-      if (!buscarCuaderno(cuaderno.id)) cuadernos.push(cuaderno);
-    }
-    guardarCuadernos();
-    for (const exp of importados) {
-      ponerEnLista(exp);
-    }
-    prepararCuadernos(); // los que no traen cuaderno van al actual (y se guarda)
-    guardarExperimentos();
-    pintarCuadernos();
-    alert(`Importadas ${importados.length} reacciones.`);
-  } catch (error) {
-    alert('No se pudo leer el archivo. ¿Es una copia exportada desde ReacTrack?');
-  }
-  evento.target.value = ''; // permite volver a importar el mismo archivo
-});
-
 
 // -------------------------------------------------------------
-// 10. ARRANQUE
+// 12. ARRANQUE
 // -------------------------------------------------------------
-prepararCuadernos();
+prepararDatos();
 mostrarVista('vista-cuaderno');

@@ -72,14 +72,15 @@
       <!-- Copias de seguridad: los datos viven solo en este navegador -->
       <h3>Copia de seguridad</h3>
       <div class="fila-acciones">
-        <button type="button" id="btn-exportar">Exportar copia (.json)</button>
+        <button type="button" id="btn-exportar">Exportar copia completa</button>
         <label class="boton">
           Importar copia
           <input type="file" id="input-importar" accept=".json,application/json" hidden>
         </label>
       </div>
       <p class="texto-suave">
-        La copia incluye todos los cuadernos y reacciones, pero todavía no los papers ni las fotos.
+        Un solo archivo .json con todos los cuadernos, reacciones, papers y fotos.
+        Guárdalo en la nube (Drive, OneDrive…) o úsalo para pasar tus datos a otro dispositivo.
       </p>
     </section>
 
@@ -108,6 +109,15 @@
     <section id="vista-editor" hidden>
       <form id="formulario">
         <button type="button" id="btn-volver">← Volver</button>
+
+        <!-- Aviso de reacción cerrada (solo lectura). app.js lo muestra u oculta. -->
+        <div class="aviso-cerrado" id="aviso-cerrado" hidden>
+          <div>
+            <strong id="texto-cerrado"></strong>
+            <ul class="texto-suave" id="historial-cerrado"></ul>
+          </div>
+          <button type="button" id="btn-desbloquear">Desbloquear para editar</button>
+        </div>
 
         <!-- Pestañas: cada botón muestra el panel cuyo id está en data-panel -->
         <nav class="pestanas">
@@ -161,53 +171,54 @@
         </fieldset>
 
         <fieldset>
-          <legend>Reactivos</legend>
-          <label>Escala (mmol del reactivo limitante)
+          <legend>Reactivos y disolventes</legend>
+          <label class="campo-escala">Escala (mmol del reactivo limitante)
             <input name="escala" type="number" step="any" min="0" inputmode="decimal">
           </label>
 
           <!-- En el móvil la tabla se puede desplazar en horizontal -->
           <div class="tabla-scroll">
-            <table>
+            <table class="tabla-componentes">
               <thead>
                 <tr>
-                  <th>Reactivo</th>
-                  <th>PM (g/mol)</th>
-                  <th>Equiv.</th>
+                  <th>Compuesto</th>
+                  <th>PM<br><small>g/mol</small></th>
+                  <th>Masa<br><small>mg</small></th>
                   <th>mmol</th>
-                  <th>Masa (mg)</th>
+                  <th>Eq.</th>
+                  <th>Vol.<br><small>mL</small></th>
+                  <th>Densidad<br><small>g/mL</small></th>
+                  <th>Rol</th>
                   <th></th>
                 </tr>
               </thead>
-              <!-- app.js añade aquí una fila <tr> por reactivo -->
-              <tbody id="cuerpo-reactivos"></tbody>
+              <!-- componentes.js añade aquí una fila <tr> por compuesto -->
+              <tbody id="cuerpo-componentes"></tbody>
             </table>
           </div>
-          <button type="button" id="btn-anadir-reactivo">+ Añadir reactivo</button>
-          <p class="texto-suave">
-            Escribe el nombre en inglés (p. ej. «benzaldehyde»): la app busca en PubChem
-            el peso molecular, la fórmula y el SMILES. Si no lo encuentra, pega tú el SMILES.
-          </p>
+          <button type="button" id="btn-anadir-componente">+ Añadir compuesto</button>
+          <!-- componentes.js pone aquí los pictogramas de peligro de toda la reacción -->
+          <p class="resumen-peligros" id="resumen-peligros" hidden></p>
+          <details class="ayuda">
+            <summary>¿Cómo funciona la tabla?</summary>
+            <ul>
+              <li>Escribe el nombre (en inglés, abreviatura como «THF» o un disolvente común
+                en español): la app busca en PubChem el PM, el SMILES y los peligros.
+                Si no lo encuentra, pega tú el SMILES y calcula la fórmula y el PM.</li>
+              <li>Escribe <strong>uno</strong> de estos datos: masa, mmol, eq o mL.
+                La app calcula los demás a partir del último que escribas.</li>
+              <li>Si pesas el reactivo de 1 eq (el limitante), la escala se actualiza sola.</li>
+              <li>Los mL necesitan la densidad (los disolventes comunes la traen ya puesta).</li>
+              <li>Productos: escribe la masa obtenida y verás el rendimiento
+                (supone 1 mol de producto por mol de limitante).</li>
+              <li>El rol decide el esquema: reactivos a la izquierda, catalizadores sobre la
+                flecha, disolventes debajo y productos a la derecha.</li>
+            </ul>
+          </details>
         </fieldset>
 
         <fieldset>
-          <legend>Disolventes y condiciones</legend>
-          <div class="tabla-scroll">
-            <table class="tabla-disolventes">
-              <thead>
-                <tr>
-                  <th>Disolvente</th>
-                  <th>Volumen (mL)</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <!-- app.js añade aquí una fila <tr> por disolvente -->
-              <tbody id="cuerpo-disolventes"></tbody>
-            </table>
-          </div>
-          <button type="button" id="btn-anadir-disolvente">+ Añadir disolvente</button>
-          <p>Concentración (del limitante): <strong id="concentracion">—</strong></p>
-
+          <legend>Condiciones</legend>
           <div class="rejilla">
             <label>Temperatura
               <input name="temperatura" list="lista-temperaturas" placeholder="p. ej. 0 °C → t.a.">
@@ -222,6 +233,14 @@
                 </select>
               </span>
             </label>
+            <label>Atmósfera
+              <select name="atmosfera">
+                <option>Aire</option>
+                <option>N₂</option>
+                <option>Ar</option>
+              </select>
+            </label>
+            <p>Concentración (del limitante): <strong id="concentracion">—</strong></p>
           </div>
         </fieldset>
 
@@ -232,34 +251,30 @@
         </fieldset>
 
         <fieldset>
-          <legend>Observaciones</legend>
-          <textarea name="observaciones" rows="4"
-            placeholder="TLC (eluyente, Rf), cambios de color, incidencias…"></textarea>
+          <legend>Purificación</legend>
+          <label>Método
+            <select name="purificacion">
+              <option value="">—</option>
+              <option>Ninguna (producto crudo)</option>
+              <option>Recristalización</option>
+              <option>Cromatografía en columna</option>
+              <option>Cromatografía preparativa (TLC/HPLC)</option>
+              <option>Destilación</option>
+              <option>Extracción</option>
+              <option>Filtración / lavado</option>
+              <option>Precipitación</option>
+              <option>Sublimación</option>
+              <option>Otro</option>
+            </select>
+          </label>
+          <textarea name="purificacionDetalles" rows="3"
+            placeholder="Disolvente de recristalización, eluyente y Rf, fracciones, punto de ebullición…"></textarea>
         </fieldset>
 
         <fieldset>
-          <legend>Productos</legend>
-          <div class="tabla-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Producto</th>
-                  <th>PM (g/mol)</th>
-                  <th>Masa (mg)</th>
-                  <th>Rend.</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <!-- app.js añade aquí una fila <tr> por producto -->
-              <tbody id="cuerpo-productos"></tbody>
-            </table>
-          </div>
-          <button type="button" id="btn-anadir-producto">+ Añadir producto</button>
-          <p class="texto-suave">
-            Si el producto es nuevo, pega su SMILES (p. ej. copiado de ChemDraw):
-            la app calcula la fórmula y el PM. El rendimiento supone 1 mol de producto
-            por mol de reactivo limitante.
-          </p>
+          <legend>Observaciones</legend>
+          <textarea name="observaciones" rows="4"
+            placeholder="TLC, cambios de color, incidencias, caracterización…"></textarea>
         </fieldset>
 
         </div><!-- fin de la pestaña 1 (panel-datos) -->
@@ -296,6 +311,7 @@
         <!-- Fuera de las pestañas: se ven siempre -->
         <div class="fila-acciones">
           <button type="submit" class="boton-principal" id="btn-guardar">Guardar</button>
+          <button type="button" id="btn-duplicar">Duplicar</button>
           <button type="button" id="btn-borrar" class="boton-peligro">Borrar experimento</button>
         </div>
       </form>
@@ -329,29 +345,8 @@
   <!-- Un <datalist> ofrece opciones al escribir en un campo con list="..."
        pero deja escribir cualquier otra cosa. -->
 
-  <!-- Nombres de PubChem: app.js la rellena mientras escribes -->
+  <!-- Nombres de PubChem: componentes.js la rellena mientras escribes -->
   <datalist id="sugerencias-pubchem"></datalist>
-
-  <!-- Disolventes habituales: añade o quita los que quieras -->
-  <datalist id="lista-disolventes">
-    <option value="Diclorometano (DCM)">
-    <option value="Tetrahidrofurano (THF)">
-    <option value="Éter dietílico (Et₂O)">
-    <option value="Tolueno">
-    <option value="Metanol (MeOH)">
-    <option value="Etanol (EtOH)">
-    <option value="Acetonitrilo (MeCN)">
-    <option value="N,N-Dimetilformamida (DMF)">
-    <option value="Dimetilsulfóxido (DMSO)">
-    <option value="Acetona">
-    <option value="Acetato de etilo (AcOEt)">
-    <option value="Hexano">
-    <option value="Cloroformo (CHCl₃)">
-    <option value="1,4-Dioxano">
-    <option value="Piridina">
-    <option value="Ácido acético (AcOH)">
-    <option value="Agua">
-  </datalist>
 
   <!-- Temperaturas habituales -->
   <datalist id="lista-temperaturas">
@@ -367,8 +362,10 @@
   <script src="pubchem.js"></script>
   <script src="archivos.js"></script>
   <script src="estructuras.js"></script>
+  <script src="componentes.js"></script>
   <script src="cuadernos.js"></script>
   <script src="busqueda.js"></script>
+  <script src="copias.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
