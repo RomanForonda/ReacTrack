@@ -290,31 +290,18 @@
 
         <fieldset>
           <legend data-i18n="components.title">Reagents and solvents</legend>
-          <label class="scale-field"><span data-i18n="components.scale">Scale (mmol of limiting reagent)</span>
-            <input name="scale" type="number" step="any" min="0" inputmode="decimal">
-          </label>
-
           <!-- On the phone the table can be scrolled sideways -->
           <div class="table-scroll">
             <table class="components-table">
-              <thead>
-                <tr>
-                  <th data-i18n="components.compound">Compound</th>
-                  <th data-i18n-html="components.mw">MW<br><small>g/mol</small></th>
-                  <th data-i18n-html="components.mass">Mass<br><small>mg</small></th>
-                  <th>mmol</th>
-                  <th data-i18n="components.equiv">Eq.</th>
-                  <th data-i18n-html="components.volume">Vol.<br><small>mL</small></th>
-                  <th data-i18n-html="components.density">Density<br><small>g/mL</small></th>
-                  <th data-i18n-html="components.concentration">Conc.<br><small>M</small></th>
-                  <th data-i18n="components.role">Role</th>
-                  <th></th>
-                </tr>
-              </thead>
+              <!-- No header row: each cell has its own small title (components.js) -->
               <!-- components.js adds one <tr> row per compound here -->
               <tbody id="components-body"></tbody>
             </table>
           </div>
+          <!-- Scale = mmol of the limiting reagent. It is not typed: components.js
+               calculates it from the limiting reagent and keeps it here, hidden.
+               (Not right after the <legend>: the element after it must be visible.) -->
+          <input name="scale" type="hidden">
           <button type="button" id="btn-add-component" data-i18n="components.add">+ Add compound</button>
           <!-- components.js puts the hazard pictograms of the whole reaction here -->
           <p class="hazard-summary" id="hazard-summary" hidden></p>

@@ -111,9 +111,11 @@ function useProductInNewReaction() {
     date: today(),
     status: 'planned',
     scale: product.mmol || '',
+    // The product becomes the limiting reagent, with the mmol that were obtained
     components: [{
       role: 'reactant', name: product.name, smiles: product.smiles, cid: product.cid,
-      formula: product.formula, mw: product.mw, equiv: '1', source: 'equiv', ghs: product.ghs,
+      formula: product.formula, mw: product.mw, equiv: '1', mmol: product.mmol || '',
+      source: product.mmol ? 'mmol' : 'equiv', limiting: true, ghs: product.ghs,
     }],
     notes: t('route.fromProduct', { code: exp.code }),
     attachments: [],

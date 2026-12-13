@@ -788,13 +788,62 @@ td input {
 }
 
 /* --- Reagents and solvents table --- */
-.scale-field {
-  max-width: 22rem;
-  margin-bottom: 0.75rem;
-}
-
 .components-table {
   min-width: 860px; /* on the phone it scrolls sideways */
+}
+
+/* Small title on top of every cell: "MW g/mol", "Mass mg", "mmol"… */
+.cell-label {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.cell-label br {
+  display: none; /* "MW<br>g/mol" → on one line */
+}
+
+.cell-label small {
+  margin-left: 0.2em;
+  font-weight: 400;
+}
+
+/* "limiting" round button under the eq (only reactants can be limiting) */
+.c-limiting-label {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.components-table tr[data-role="reactant"] .c-limiting-label {
+  display: flex;
+}
+
+.c-limiting {
+  width: auto;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+/* The limiting reagent: its eq (always 1) in blue and not editable */
+.components-table tr.is-limiting .c-equiv {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 700;
+  border-color: transparent;
+}
+
+.components-table tr.is-limiting .c-limiting-label {
+  color: var(--color-primary);
+  font-weight: 700;
 }
 
 /* Narrow numeric columns: more room for the name.

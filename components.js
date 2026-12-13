@@ -6,10 +6,16 @@
 //
 //  Columns: compound (name + SMILES) · MW · mass · mmol · eq · mL · density · M · role
 //
+//  LIMITING REAGENT: one reactant is marked as "limiting" (round button).
+//  It is always 1 eq, and its mmol are the SCALE of the reaction. You type
+//  its mass, mmol or mL; the scale comes out of that (it is not typed).
+//
 //  Calculations (scale = mmol of the limiting reagent):
 //    mmol = eq × scale     mass (mg) = mmol × MW     mL = mass / 1000 / density
 //  Reagents in solution (e.g. n-BuLi 2.5 M): with a concentration "M" the
 //  volume is calculated from it instead:  mL = mmol / M   (1 M = 1 mmol/mL)
+//  Solvents with a concentration "M": it is the FINAL concentration of the
+//  reaction, so  mL of solvent = scale / M − mL already added in solutions.
 //  You can type in mass, mmol, eq or mL: the app calculates the rest from
 //  the last one you typed (it stores it as the row's "source").
 //  Products: type the mass obtained → mmol → yield. The yield takes into
@@ -62,8 +68,10 @@ const ROLE_OPTIONS = ROLES
 
 // innerHTML is safe here because we wrote this HTML ourselves;
 // the user's values are put in afterwards with .value
+// Each cell has its small title on top ("cell-label"), in every row.
 const COMPONENT_ROW_HTML = `
   <td>
+    <span class="cell-label" data-i18n="components.compound">Compound</span>
     <input class="c-name" data-i18n-placeholder="components.namePlaceholder" list="pubchem-suggestions" autocomplete="off">
     <span class="smiles-row">
       <input class="c-smiles" placeholder="SMILES" autocomplete="off" spellcheck="false">
@@ -78,15 +86,27 @@ const COMPONENT_ROW_HTML = `
     </div>
     <div class="c-extra"><span class="c-ghs"></span><span class="c-yield"></span></div>
   </td>
-  <td><input class="c-mw" type="number" step="any" min="0" inputmode="decimal"></td>
-  <td><input class="c-mass" type="number" step="any" min="0" inputmode="decimal"></td>
-  <td><input class="c-mmol" type="number" step="any" min="0" inputmode="decimal"></td>
-  <td><input class="c-equiv" type="number" step="any" min="0" inputmode="decimal"></td>
-  <td><input class="c-volume" type="number" step="any" min="0" inputmode="decimal"></td>
-  <td><input class="c-density" type="number" step="any" min="0" inputmode="decimal"></td>
-  <td><input class="c-concentration" type="number" step="any" min="0" inputmode="decimal"></td>
-  <td><select class="c-role">${ROLE_OPTIONS}</select></td>
-  <td><button type="button" class="btn-remove" data-i18n-title="components.removeRow">✕</button></td>
+  <td><span class="cell-label" data-i18n-html="components.mw"></span>
+    <input class="c-mw" type="number" step="any" min="0" inputmode="decimal"></td>
+  <td><span class="cell-label" data-i18n-html="components.mass"></span>
+    <input class="c-mass" type="number" step="any" min="0" inputmode="decimal"></td>
+  <td><span class="cell-label">mmol</span>
+    <input class="c-mmol" type="number" step="any" min="0" inputmode="decimal"></td>
+  <td><span class="cell-label" data-i18n="components.equiv"></span>
+    <input class="c-equiv" type="number" step="any" min="0" inputmode="decimal">
+    <!-- Only one reactant can be the limiting one: all the buttons share name="limiting" -->
+    <label class="c-limiting-label"><input type="radio" name="limiting" class="c-limiting">
+      <span data-i18n="components.limiting">limiting</span></label></td>
+  <td><span class="cell-label" data-i18n-html="components.volume"></span>
+    <input class="c-volume" type="number" step="any" min="0" inputmode="decimal"></td>
+  <td><span class="cell-label" data-i18n-html="components.density"></span>
+    <input class="c-density" type="number" step="any" min="0" inputmode="decimal"></td>
+  <td><span class="cell-label" data-i18n-html="components.concentration"></span>
+    <input class="c-concentration" type="number" step="any" min="0" inputmode="decimal"></td>
+  <td><span class="cell-label" data-i18n="components.role"></span>
+    <select class="c-role">${ROLE_OPTIONS}</select></td>
+  <td><span class="cell-label">&nbsp;</span>
+    <button type="button" class="btn-remove" data-i18n-title="components.removeRow">✕</button></td>
 `;
 
 // The numeric fields of a row: data name → class of its <input>
@@ -112,6 +132,7 @@ function addComponentRow(component = {}) {
   row.querySelector('.c-role').value = component.role ?? 'reactant';
   row.dataset.role = row.querySelector('.c-role').value; // styles.css colours the row by role
   row.dataset.source = component.source ?? defaultSource(component);
+  row.querySelector('.c-limiting').checked = Boolean(component.limiting);
 
   // Data without a visible field is "attached" to the row (row.dataset)
   if (component.cid) row.dataset.cid = component.cid;
@@ -147,6 +168,7 @@ function readComponent(row) {
   for (const [field, selector] of Object.entries(NUMBER_FIELDS)) {
     component[field] = row.querySelector(selector).value;
   }
+  if (row.querySelector('.c-limiting').checked) component.limiting = true;
   if (row.dataset.ghs) component.ghs = JSON.parse(row.dataset.ghs);
   return component;
 }
@@ -175,7 +197,9 @@ function calculateComponent(c, scale) {
   const mw = parseFloat(c.mw);
   const density = parseFloat(c.density);
   const concentration = parseFloat(c.concentration); // mol/L = mmol/mL
-  const isSolution = concentration > 0;
+  // A reagent with a concentration is a solution (e.g. n-BuLi 2.5 M).
+  // (In a solvent the concentration means something else: see recalculateComponents.)
+  const isSolution = concentration > 0 && c.role !== 'solvent';
   let mass = parseFloat(c.mass);
   let mmol = parseFloat(c.mmol);
   let equiv = parseFloat(c.equiv);
@@ -256,14 +280,69 @@ function theoreticalMass(component, scale) {
   return scale * (parseFloat(component.stoich) || 1) * parseFloat(component.mw);
 }
 
+// -------------------------------------------------------------
+// LIMITING REAGENT
+// -------------------------------------------------------------
+
+// Makes sure exactly one reactant is marked as limiting, and marks its row.
+// If none is marked (new reaction, or one saved by an older version), it picks:
+//   1) the reactant with 1 eq, 2) the one whose mmol are the old scale,
+//   3) the first reactant.
+function ensureLimiting() {
+  const reactantRows = [...componentsBody.rows].filter(row => row.dataset.role === 'reactant');
+  for (const row of componentsBody.rows) {
+    if (row.dataset.role !== 'reactant') row.querySelector('.c-limiting').checked = false;
+  }
+  let limitingRow = reactantRows.find(row => row.querySelector('.c-limiting').checked);
+  if (!limitingRow && reactantRows.length) {
+    const oldScale = parseFloat(form.elements.scale.value);
+    limitingRow =
+      reactantRows.find(row => parseFloat(row.querySelector('.c-equiv').value) === 1) ??
+      reactantRows.find(row => Math.abs(parseFloat(row.querySelector('.c-mmol').value) - oldScale) < 1e-6) ??
+      reactantRows[0];
+    limitingRow.querySelector('.c-limiting').checked = true;
+  }
+  for (const row of componentsBody.rows) {
+    const isLimiting = row === limitingRow;
+    row.classList.toggle('is-limiting', isLimiting);
+    row.querySelector('.c-equiv').readOnly = isLimiting; // always 1 eq
+  }
+  return limitingRow ?? null;
+}
+
+// The scale (mmol of the limiting reagent) comes from what is typed in its row:
+// mass, mmol or mL. Returns NaN if it cannot be known yet.
+function scaleFromLimiting(limitingRow) {
+  if (!limitingRow) return NaN;
+  if (limitingRow.dataset.source === 'equiv') {
+    limitingRow.dataset.source = 'mmol'; // the limiting one is defined by its amount, not by its eq
+  }
+  const calculated = calculateComponent(readComponent(limitingRow), NaN);
+  return parseFloat(calculated.mmol);
+}
+
+// Writes a calculated component into its row (except the value typed by hand)
+function writeRow(row, calculated) {
+  for (const [field, selector] of Object.entries(NUMBER_FIELDS)) {
+    if (field !== calculated.source) row.querySelector(selector).value = calculated[field];
+  }
+}
+
 // Recalculates the whole table and the totals. Called on every change.
 function recalculateComponents() {
-  const scale = parseFloat(form.elements.scale.value);
+  const limitingRow = ensureLimiting();
+  const scale = scaleFromLimiting(limitingRow);
+  // The scale is not typed any more, but it is still saved with the reaction
+  // (duplicating, the synthetic route and the reports use it)
+  form.elements.scale.value = formatNumber(scale, 4);
 
+  const finalConcentrationRows = []; // solvents with "M" = final concentration
   for (const row of componentsBody.rows) {
     const calculated = calculateComponent(readComponent(row), scale);
-    for (const [field, selector] of Object.entries(NUMBER_FIELDS)) {
-      if (field !== calculated.source) row.querySelector(selector).value = calculated[field];
+    if (row === limitingRow) calculated.equiv = '1';
+    writeRow(row, calculated);
+    if (calculated.role === 'solvent' && parseFloat(calculated.concentration) > 0) {
+      finalConcentrationRows.push(row);
     }
     // Below the name of each product: yield and theoretical mass
     const texts = [];
@@ -274,6 +353,24 @@ function recalculateComponents() {
       if (Number.isFinite(theory)) texts.push(t('components.theory', { value: formatNumber(theory, 1) }));
     }
     row.querySelector('.c-yield').textContent = texts.join(' · ');
+  }
+
+  // Solvents with a concentration (e.g. THF 0.5 M): that is the FINAL
+  // concentration of the reaction. Total mL = scale / M; the solvent is
+  // what is missing after the reagents added as solutions and the other
+  // solvents typed in mL.   Example: 2 mmol at 0.5 M = 4 mL in total;
+  // with 0.88 mL of n-BuLi in hexane → 3.12 mL of THF.
+  const volumeOfRow = (row) => parseFloat(row.querySelector('.c-volume').value) || 0;
+  let volumeAlreadyAdded = [...componentsBody.rows]
+    .filter(row => !finalConcentrationRows.includes(row))
+    .filter(row => row.dataset.role === 'solvent' || parseFloat(row.querySelector('.c-concentration').value) > 0)
+    .reduce((sum, row) => sum + volumeOfRow(row), 0);
+  for (const row of finalConcentrationRows) {
+    const total = scale / parseFloat(row.querySelector('.c-concentration').value);
+    const volume = Math.max(0, total - volumeAlreadyAdded);
+    const solvent = { ...readComponent(row), volume: formatNumber(volume, 3), source: 'volume' };
+    writeRow(row, { ...calculateComponent(solvent, scale), source: '' }); // also mass and mmol of solvent
+    volumeAlreadyAdded += volume;
   }
 
   // Concentration = mmol of limiting reagent / total mL = mol/L (M).
@@ -477,22 +574,17 @@ document.getElementById('btn-add-component').addEventListener('click', () => {
 });
 
 // When typing in mass, mmol, eq or mL, that value becomes the row's "source".
+// (recalculateComponents() is called afterwards by the general listener in app.js)
 componentsBody.addEventListener('input', (event) => {
   const row = event.target.closest('tr');
   const source = SOURCE_BY_CLASS[event.target.classList[0]];
   if (!source) return;
   row.dataset.source = source;
 
-  // Shortcut: if you weigh the 1 eq reactant (the limiting one), its amount
-  // becomes the scale of the reaction and everything else is recalculated.
-  const component = readComponent(row);
-  if (component.role === 'reactant' && parseFloat(component.equiv) === 1 && source !== 'equiv') {
-    const calculated = calculateComponent({ ...component, source }, NaN);
-    if (Number.isFinite(parseFloat(calculated.mmol))) {
-      form.elements.scale.value = calculated.mmol;
-    }
+  // Typing the mL of a solvent by hand: your volume wins over the final concentration
+  if (source === 'volume' && row.dataset.role === 'solvent') {
+    row.querySelector('.c-concentration').value = '';
   }
-  // (recalculateComponents() is called afterwards by the general listener in app.js)
 });
 
 componentsBody.addEventListener('change', (event) => {

@@ -138,6 +138,7 @@ const TEXTS = {
     'components.title': 'Reagents and solvents',
     'components.scale': 'Scale (mmol of limiting reagent)',
     'components.compound': 'Compound',
+    'components.limiting': 'limiting',
     'components.mw': 'MW<br><small>g/mol</small>',
     'components.mass': 'Mass<br><small>mg</small>',
     'components.equiv': 'Eq.',
@@ -161,10 +162,14 @@ const TEXTS = {
       'If it is not found, paste the SMILES yourself and the formula and MW are calculated.</li>' +
       '<li>Type <strong>one</strong> of these values: mass, mmol, eq or mL. ' +
       'The app calculates the others from the last one you typed.</li>' +
-      '<li>If you weigh the 1 eq reagent (the limiting one), the scale updates by itself.</li>' +
+      '<li>Mark the <strong>limiting</strong> reagent (round button under its eq): it is always ' +
+      '1 eq. Type its mass, mmol or mL and that is the scale of the reaction; the other ' +
+      'reagents are calculated from their eq.</li>' +
       '<li>mL need the density (common solvents already have it).</li>' +
       '<li>Reagents in solution (e.g. n-BuLi 2.5 M in hexane): type the concentration (M) ' +
       'and the mL are calculated from the mmol, and the other way round.</li>' +
+      '<li>Solvents: type the mL, or the <strong>final concentration</strong> of the reaction ' +
+      '(e.g. 0.5 M) and the mL are calculated, discounting what the solutions already add.</li>' +
       '<li>No SMILES? Tap ✎ to draw the structure with your finger.</li>' +
       '<li>Products: type the mass obtained to see the yield. If the product is not pure ' +
       '(e.g. 95 % by NMR) type the purity; if 1 mol of limiting reagent gives 2 mol of ' +
@@ -469,6 +474,7 @@ const TEXTS = {
     'components.title': 'Reactivos y disolventes',
     'components.scale': 'Escala (mmol del reactivo limitante)',
     'components.compound': 'Compuesto',
+    'components.limiting': 'limitante',
     'components.mw': 'PM<br><small>g/mol</small>',
     'components.mass': 'Masa<br><small>mg</small>',
     'components.equiv': 'Eq.',
@@ -492,10 +498,14 @@ const TEXTS = {
       'Si no lo encuentra, pega tú el SMILES y calcula la fórmula y el PM.</li>' +
       '<li>Escribe <strong>uno</strong> de estos datos: masa, mmol, eq o mL. ' +
       'La app calcula los demás a partir del último que escribas.</li>' +
-      '<li>Si pesas el reactivo de 1 eq (el limitante), la escala se actualiza sola.</li>' +
+      '<li>Marca el reactivo <strong>limitante</strong> (botón redondo bajo su eq): siempre es ' +
+      '1 eq. Escribe su masa, mmol o mL y esa es la escala de la reacción; los demás ' +
+      'reactivos se calculan a partir de sus eq.</li>' +
       '<li>Los mL necesitan la densidad (los disolventes comunes la traen ya puesta).</li>' +
       '<li>Reactivos en disolución (p. ej. n-BuLi 2.5 M en hexano): escribe la concentración (M) ' +
       'y los mL se calculan a partir de los mmol, y al revés.</li>' +
+      '<li>Disolventes: escribe los mL, o la <strong>concentración final</strong> de la reacción ' +
+      '(p. ej. 0.5 M) y se calculan los mL, descontando lo que ya aportan las disoluciones.</li>' +
       '<li>¿Sin SMILES? Toca ✎ para dibujar la estructura con el dedo.</li>' +
       '<li>Productos: escribe la masa obtenida y verás el rendimiento. Si el producto no es puro ' +
       '(p. ej. 95 % por RMN), escribe la pureza; si 1 mol de limitante da 2 mol de producto ' +
