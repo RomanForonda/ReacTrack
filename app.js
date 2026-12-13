@@ -23,6 +23,7 @@ const PREFIJO_CODIGO = 'EXP';
 // y se guardará y cargará automáticamente.
 const CAMPOS = [
   'codigo', 'fecha', 'titulo', 'estado', 'escala',
+  'temperatura', 'tiempo', 'unidadTiempo',
   'procedimiento', 'observaciones', 'pmProducto', 'masaProducto',
 ];
 
@@ -71,7 +72,10 @@ const mensajeVacio = document.getElementById('mensaje-vacio');
 const buscador = document.getElementById('buscador');
 const formulario = document.getElementById('formulario');
 const cuerpoReactivos = document.getElementById('cuerpo-reactivos');
+const cuerpoDisolventes = document.getElementById('cuerpo-disolventes');
+const listaSugerencias = document.getElementById('sugerencias-pubchem');
 const textoRendimiento = document.getElementById('rendimiento');
+const textoConcentracion = document.getElementById('concentracion');
 const botonBorrar = document.getElementById('btn-borrar');
 
 
@@ -165,7 +169,12 @@ function abrirEditor(experimento) {
 
   // Rellenar los campos sencillos
   for (const campo of CAMPOS) {
-    formulario.elements[campo].value = experimento[campo] ?? '';
+    const elemento = formulario.elements[campo];
+    elemento.value = experimento[campo] ?? '';
+    // Un <select> sin valor guardado (experimentos antiguos) → primera opción
+    if (elemento.tagName === 'SELECT' && elemento.selectedIndex === -1) {
+      elemento.selectedIndex = 0;
+    }
   }
 
   // Rellenar la tabla de reactivos
@@ -176,6 +185,16 @@ function abrirEditor(experimento) {
   }
   if (reactivos.length === 0) {
     anadirFilaReactivo(); // una fila vacía para empezar
+  }
+
+  // Rellenar la tabla de disolventes
+  cuerpoDisolventes.innerHTML = '';
+  const disolventes = experimento.disolventes ?? [];
+  for (const disolvente of disolventes) {
+    anadirFilaDisolvente(disolvente);
+  }
+  if (disolventes.length === 0) {
+    anadirFilaDisolvente();
   }
 
   // "Borrar" solo tiene sentido si el experimento ya estaba guardado
@@ -193,8 +212,12 @@ function anadirFilaReactivo(reactivo = {}) {
   const fila = document.createElement('tr');
   // innerHTML es seguro aquí porque este HTML lo escribimos nosotros;
   // los valores del usuario se ponen después con .value
+  // list="sugerencias-pubchem" conecta el campo con el <datalist> de index.html
   fila.innerHTML = `
-    <td><input class="r-nombre" placeholder="Nombre"></td>
+    <td>
+      <input class="r-nombre" placeholder="Nombre (en inglés)" list="sugerencias-pubchem" autocomplete="off">
+      <div class="r-info texto-suave"></div>
+    </td>
     <td><input class="r-pm" type="number" step="any" min="0" inputmode="decimal"></td>
     <td><input class="r-equiv" type="number" step="any" min="0" inputmode="decimal"></td>
     <td class="r-mmol calculado">—</td>
@@ -204,7 +227,70 @@ function anadirFilaReactivo(reactivo = {}) {
   fila.querySelector('.r-nombre').value = reactivo.nombre ?? '';
   fila.querySelector('.r-pm').value = reactivo.pm ?? '';
   fila.querySelector('.r-equiv').value = reactivo.equiv ?? '';
+
+  // Los datos de PubChem se guardan "pegados" a la fila (fila.dataset),
+  // porque no hay un campo visible donde escribirlos.
+  for (const clave of ['cid', 'formula', 'smiles']) {
+    if (reactivo[clave]) fila.dataset[clave] = reactivo[clave];
+  }
+  pintarInfoReactivo(fila);
+
   cuerpoReactivos.append(fila);
+}
+
+// Debajo del nombre muestra la fórmula, un enlace a PubChem y el SMILES.
+// Si se pasa un "mensaje" (p. ej. "Buscando…"), muestra ese texto en su lugar.
+function pintarInfoReactivo(fila, mensaje) {
+  const info = fila.querySelector('.r-info');
+  info.innerHTML = '';
+  if (mensaje) {
+    info.textContent = mensaje;
+    return;
+  }
+  const { cid, formula, smiles } = fila.dataset;
+  if (!cid) return;
+
+  const enlace = crear('a', '', `${formula} · PubChem ↗`);
+  enlace.href = pubchemEnlace(cid);
+  enlace.target = '_blank'; // abrir en otra pestaña
+  enlace.rel = 'noopener';
+  info.append(enlace, crear('div', 'smiles', smiles));
+}
+
+// Pregunta a PubChem por el reactivo de esa fila y rellena PM, fórmula y SMILES.
+async function buscarEnPubchem(fila) {
+  const campoNombre = fila.querySelector('.r-nombre');
+  const nombre = campoNombre.value.trim();
+
+  // El nombre ha cambiado: los datos antiguos ya no valen
+  delete fila.dataset.cid;
+  delete fila.dataset.formula;
+  delete fila.dataset.smiles;
+  if (!nombre) {
+    pintarInfoReactivo(fila);
+    return;
+  }
+
+  pintarInfoReactivo(fila, 'Buscando en PubChem…');
+  try {
+    const compuesto = await pubchemPropiedades(nombre);
+    // Si mientras esperábamos el nombre ha vuelto a cambiar, ignoramos esta respuesta
+    if (campoNombre.value.trim() !== nombre) return;
+
+    if (!compuesto) {
+      pintarInfoReactivo(fila, 'No encontrado en PubChem: escribe el PM a mano.');
+      return;
+    }
+    fila.dataset.cid = compuesto.cid;
+    fila.dataset.formula = compuesto.formula;
+    fila.dataset.smiles = compuesto.smiles;
+    fila.querySelector('.r-pm').value = compuesto.pm;
+    pintarInfoReactivo(fila);
+    recalcular();
+    hayCambiosSinGuardar = true;
+  } catch (error) {
+    pintarInfoReactivo(fila, 'Sin conexión con PubChem: escribe el PM a mano.');
+  }
 }
 
 // Lee la tabla y devuelve una lista de reactivos (ignora filas vacías).
@@ -214,8 +300,34 @@ function leerReactivos() {
       nombre: fila.querySelector('.r-nombre').value,
       pm: fila.querySelector('.r-pm').value,
       equiv: fila.querySelector('.r-equiv').value,
+      cid: fila.dataset.cid ?? '',
+      formula: fila.dataset.formula ?? '',
+      smiles: fila.dataset.smiles ?? '',
     }))
     .filter(r => r.nombre || r.pm || r.equiv);
+}
+
+// Añade una fila <tr> a la tabla de disolventes.
+function anadirFilaDisolvente(disolvente = {}) {
+  const fila = document.createElement('tr');
+  fila.innerHTML = `
+    <td><input class="d-nombre" placeholder="Disolvente" list="lista-disolventes"></td>
+    <td><input class="d-volumen" type="number" step="any" min="0" inputmode="decimal"></td>
+    <td><button type="button" class="btn-quitar" title="Quitar fila">✕</button></td>
+  `;
+  fila.querySelector('.d-nombre').value = disolvente.nombre ?? '';
+  fila.querySelector('.d-volumen').value = disolvente.volumen ?? '';
+  cuerpoDisolventes.append(fila);
+}
+
+// Lee la tabla y devuelve una lista de disolventes (ignora filas vacías).
+function leerDisolventes() {
+  return [...cuerpoDisolventes.rows]
+    .map(fila => ({
+      nombre: fila.querySelector('.d-nombre').value,
+      volumen: fila.querySelector('.d-volumen').value,
+    }))
+    .filter(d => d.nombre || d.volumen);
 }
 
 // Recalcula mmol, masas y rendimiento. Se llama cada vez que escribes algo.
@@ -230,6 +342,16 @@ function recalcular() {
     fila.querySelector('.r-mmol').textContent = formatear(mmol);
     fila.querySelector('.r-masa').textContent = formatear(masa);
   }
+
+  // Concentración = mmol del limitante / mL totales de disolvente = mol/L (M)
+  let volumenTotal = 0;
+  for (const disolvente of leerDisolventes()) {
+    volumenTotal += parseFloat(disolvente.volumen) || 0; // "|| 0": vacío cuenta como 0
+  }
+  const concentracion = escala / volumenTotal;
+  textoConcentracion.textContent = Number.isFinite(concentracion) && concentracion > 0
+    ? concentracion.toFixed(3) + ' M'
+    : '—';
 
   // Rendimiento suponiendo estequiometría 1:1 entre limitante y producto.
   const pmProducto = parseFloat(formulario.elements.pmProducto.value);
@@ -246,6 +368,7 @@ function guardarActual() {
     actual[campo] = formulario.elements[campo].value;
   }
   actual.reactivos = leerReactivos();
+  actual.disolventes = leerDisolventes();
   actual.modificado = new Date().toISOString(); // fecha y hora de la última edición
 
   ponerEnLista(actual);
@@ -265,6 +388,7 @@ document.getElementById('btn-nuevo').addEventListener('click', () => {
     fecha: hoy(),
     estado: 'Planificado',
     reactivos: [],
+    disolventes: [],
     creado: new Date().toISOString(),
   });
 });
@@ -276,12 +400,58 @@ document.getElementById('btn-anadir-reactivo').addEventListener('click', () => {
   hayCambiosSinGuardar = true;
 });
 
-// Un solo "escuchador" para todos los botones ✕ de la tabla.
-cuerpoReactivos.addEventListener('click', (evento) => {
+document.getElementById('btn-anadir-disolvente').addEventListener('click', () => {
+  anadirFilaDisolvente();
+  hayCambiosSinGuardar = true;
+});
+
+// Un solo "escuchador" para todos los botones ✕ de ambas tablas.
+formulario.addEventListener('click', (evento) => {
   if (evento.target.classList.contains('btn-quitar')) {
     evento.target.closest('tr').remove();
     recalcular();
     hayCambiosSinGuardar = true;
+  }
+});
+
+// Mientras escribes el nombre de un reactivo → pedir sugerencias a PubChem.
+let temporizadorSugerencias;
+cuerpoReactivos.addEventListener('input', (evento) => {
+  if (!evento.target.classList.contains('r-nombre')) return;
+  const texto = evento.target.value.trim();
+  clearTimeout(temporizadorSugerencias);
+  if (texto.length < 3) return;
+
+  // Esperamos 300 ms sin teclear antes de preguntar, para no saturar PubChem.
+  temporizadorSugerencias = setTimeout(async () => {
+    try {
+      const nombres = await pubchemSugerencias(texto);
+      listaSugerencias.innerHTML = '';
+      for (const nombre of nombres) {
+        const opcion = document.createElement('option');
+        opcion.value = nombre;
+        listaSugerencias.append(opcion);
+      }
+    } catch (error) {
+      // Sin conexión: simplemente no hay sugerencias.
+    }
+  }, 300);
+});
+
+// Al terminar de escribir el nombre (salir del campo o elegir una sugerencia)
+// → buscar sus propiedades en PubChem.
+cuerpoReactivos.addEventListener('change', (evento) => {
+  if (evento.target.classList.contains('r-nombre')) {
+    buscarEnPubchem(evento.target.closest('tr'));
+  }
+});
+
+// Pulsar Enter en un campo no guarda el formulario: solo termina de escribir.
+// (Antes, Enter guardaba y te sacaba a la lista sin querer.)
+formulario.addEventListener('keydown', (evento) => {
+  if (evento.key === 'Enter' && evento.target.tagName === 'INPUT') {
+    evento.preventDefault();
+    evento.target.blur(); // al salir del campo se dispara "change"
   }
 });
 

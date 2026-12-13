@@ -123,6 +123,7 @@ fieldset {
   padding: 1rem;
   margin: 0 0 1rem;
   box-shadow: var(--sombra);
+  min-width: 0; /* sin esto, una tabla ancha estira la tarjeta y se sale de la pantalla del móvil */
 }
 
 legend {
@@ -224,6 +225,11 @@ th {
 
 td {
   padding: 0.25rem;
+  vertical-align: top; /* alinea los campos arriba aunque haya info de PubChem debajo del nombre */
+}
+
+td.calculado {
+  padding-top: 0.75rem; /* centra el número con la altura de los campos */
 }
 
 td input {
@@ -245,6 +251,40 @@ td input {
   min-height: 36px;
   padding: 0.3rem 0.6rem;
   color: var(--color-peligro);
+}
+
+/* Datos de PubChem debajo del nombre del reactivo */
+.r-info {
+  font-size: 0.75rem;
+  margin-top: 0.2rem;
+}
+
+.r-info a {
+  color: var(--color-principal);
+}
+
+.smiles {
+  font-family: ui-monospace, Consolas, monospace;
+  word-break: break-all; /* los SMILES largos se parten en varias líneas */
+}
+
+/* La tabla de disolventes tiene pocas columnas: no necesita ser ancha */
+.tabla-disolventes {
+  min-width: 0;
+}
+
+.d-volumen {
+  width: 6.5rem; /* columna de volumen estrecha → más sitio para el nombre */
+}
+
+/* Campo numérico + selector de unidad, uno al lado del otro (tiempo + h/min) */
+.campo-con-unidad {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.campo-con-unidad select {
+  width: auto;
 }
 
 /* --- Pantallas grandes (tablet / ordenador) --- */

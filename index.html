@@ -98,6 +98,45 @@
             </table>
           </div>
           <button type="button" id="btn-anadir-reactivo">+ Añadir reactivo</button>
+          <p class="texto-suave">
+            Escribe el nombre en inglés (p. ej. «benzaldehyde»): la app busca en PubChem
+            el peso molecular, la fórmula y el SMILES.
+          </p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Disolventes y condiciones</legend>
+          <div class="tabla-scroll">
+            <table class="tabla-disolventes">
+              <thead>
+                <tr>
+                  <th>Disolvente</th>
+                  <th>Volumen (mL)</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <!-- app.js añade aquí una fila <tr> por disolvente -->
+              <tbody id="cuerpo-disolventes"></tbody>
+            </table>
+          </div>
+          <button type="button" id="btn-anadir-disolvente">+ Añadir disolvente</button>
+          <p>Concentración (del limitante): <strong id="concentracion">—</strong></p>
+
+          <div class="rejilla">
+            <label>Temperatura
+              <input name="temperatura" list="lista-temperaturas" placeholder="p. ej. 0 °C → t.a.">
+            </label>
+            <label>Tiempo de reacción
+              <span class="campo-con-unidad">
+                <input name="tiempo" type="number" step="any" min="0" inputmode="decimal">
+                <select name="unidadTiempo">
+                  <option>h</option>
+                  <option>min</option>
+                  <option>días</option>
+                </select>
+              </span>
+            </label>
+          </div>
         </fieldset>
 
         <fieldset>
@@ -134,6 +173,45 @@
 
   </main>
 
+  <!-- ===================== LISTAS DE SUGERENCIAS ===================== -->
+  <!-- Un <datalist> ofrece opciones al escribir en un campo con list="..."
+       pero deja escribir cualquier otra cosa. -->
+
+  <!-- Nombres de PubChem: app.js la rellena mientras escribes -->
+  <datalist id="sugerencias-pubchem"></datalist>
+
+  <!-- Disolventes habituales: añade o quita los que quieras -->
+  <datalist id="lista-disolventes">
+    <option value="Diclorometano (DCM)">
+    <option value="Tetrahidrofurano (THF)">
+    <option value="Éter dietílico (Et₂O)">
+    <option value="Tolueno">
+    <option value="Metanol (MeOH)">
+    <option value="Etanol (EtOH)">
+    <option value="Acetonitrilo (MeCN)">
+    <option value="N,N-Dimetilformamida (DMF)">
+    <option value="Dimetilsulfóxido (DMSO)">
+    <option value="Acetona">
+    <option value="Acetato de etilo (AcOEt)">
+    <option value="Hexano">
+    <option value="Cloroformo (CHCl₃)">
+    <option value="1,4-Dioxano">
+    <option value="Piridina">
+    <option value="Ácido acético (AcOH)">
+    <option value="Agua">
+  </datalist>
+
+  <!-- Temperaturas habituales -->
+  <datalist id="lista-temperaturas">
+    <option value="t.a.">
+    <option value="0 °C">
+    <option value="0 °C → t.a.">
+    <option value="−78 °C">
+    <option value="Reflujo">
+  </datalist>
+
+  <!-- El orden importa: app.js usa funciones de pubchem.js -->
+  <script src="pubchem.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
