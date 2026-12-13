@@ -12,11 +12,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ReacTrack · Cuaderno de laboratorio</title>
   <link rel="stylesheet" href="styles.css">
+  <!-- Icono de la pestaña del navegador -->
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
 </head>
 <body>
 
   <header class="barra-superior">
-    <h1>⚗️ ReacTrack</h1>
+    <img src="logo.svg" alt="" class="logo">
+    <h1>ReacTrack</h1>
   </header>
 
   <main>
@@ -42,6 +45,9 @@
           <input type="file" id="input-importar" accept=".json,application/json" hidden>
         </label>
       </div>
+      <p class="texto-suave">
+        La copia incluye los datos de los experimentos, pero todavía no los papers ni las fotos.
+      </p>
     </section>
 
     <!-- ===================== VISTA 2: EDITOR DE UN EXPERIMENTO ===================== -->
@@ -49,6 +55,20 @@
     <section id="vista-editor" hidden>
       <form id="formulario">
         <button type="button" id="btn-volver">← Volver</button>
+
+        <!-- Pestañas: cada botón muestra el panel cuyo id está en data-panel -->
+        <nav class="pestanas">
+          <button type="button" class="pestana" data-panel="panel-datos">Experimento</button>
+          <button type="button" class="pestana" data-panel="panel-papers">
+            Papers <span class="contador" id="contador-papers"></span>
+          </button>
+          <button type="button" class="pestana" data-panel="panel-fotos">
+            Fotos <span class="contador" id="contador-fotos"></span>
+          </button>
+        </nav>
+
+        <!-- ========== PESTAÑA 1: datos del experimento ========== -->
+        <div class="panel" id="panel-datos">
 
         <fieldset>
           <legend>Datos generales</legend>
@@ -164,8 +184,40 @@
           <p>Rendimiento: <strong id="rendimiento">—</strong></p>
         </fieldset>
 
+        </div><!-- fin de la pestaña 1 (panel-datos) -->
+
+        <!-- ========== PESTAÑA 2: papers (PDF) ========== -->
+        <div class="panel" id="panel-papers" hidden>
+          <fieldset>
+            <legend>Papers y documentos (PDF)</legend>
+            <!-- app.js rellena esta lista -->
+            <ul class="lista-adjuntos" id="lista-papers"></ul>
+            <p class="texto-suave" id="sin-papers">Aún no hay papers en este experimento.</p>
+            <label class="boton">
+              + Añadir PDF
+              <input type="file" id="input-papers" accept="application/pdf,.pdf" multiple hidden>
+            </label>
+          </fieldset>
+        </div>
+
+        <!-- ========== PESTAÑA 3: fotos ========== -->
+        <div class="panel" id="panel-fotos" hidden>
+          <fieldset>
+            <legend>Fotos (TLC, montaje, producto…)</legend>
+            <!-- app.js rellena esta galería -->
+            <div class="galeria" id="galeria-fotos"></div>
+            <p class="texto-suave" id="sin-fotos">Aún no hay fotos en este experimento.</p>
+            <!-- En el móvil, este botón permite elegir entre la cámara y la galería -->
+            <label class="boton">
+              + Añadir fotos
+              <input type="file" id="input-fotos" accept="image/*" multiple hidden>
+            </label>
+          </fieldset>
+        </div>
+
+        <!-- Fuera de las pestañas: se ven siempre -->
         <div class="fila-acciones">
-          <button type="submit" class="boton-principal">Guardar</button>
+          <button type="submit" class="boton-principal" id="btn-guardar">Guardar</button>
           <button type="button" id="btn-borrar" class="boton-peligro">Borrar experimento</button>
         </div>
       </form>
@@ -210,8 +262,9 @@
     <option value="Reflujo">
   </datalist>
 
-  <!-- El orden importa: app.js usa funciones de pubchem.js -->
+  <!-- El orden importa: app.js usa funciones de pubchem.js y archivos.js -->
   <script src="pubchem.js"></script>
+  <script src="archivos.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

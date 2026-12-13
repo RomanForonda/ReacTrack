@@ -1,11 +1,12 @@
 // =============================================================
 //  ReacTrack · app.js
-//  COMPORTAMIENTO de la aplicación (versión 0.1).
+//  COMPORTAMIENTO de la aplicación (versión 0.3).
 //
 //  Idea general:
 //   - Cada experimento es un objeto de JavaScript: { id, codigo, fecha, ... }.
 //   - Todos los experimentos están en la lista "experimentos".
 //   - Esa lista se guarda en el navegador (localStorage) como texto JSON.
+//   - Los papers y fotos van aparte, en IndexedDB (ver archivos.js).
 //   - Hay dos "vistas" en index.html: la lista y el editor.
 //     Solo se ve una a la vez (la otra lleva el atributo "hidden").
 // =============================================================
@@ -77,6 +78,9 @@ const listaSugerencias = document.getElementById('sugerencias-pubchem');
 const textoRendimiento = document.getElementById('rendimiento');
 const textoConcentracion = document.getElementById('concentracion');
 const botonBorrar = document.getElementById('btn-borrar');
+const botonGuardar = document.getElementById('btn-guardar');
+const listaPapers = document.getElementById('lista-papers');
+const galeriaFotos = document.getElementById('galeria-fotos');
 
 
 // -------------------------------------------------------------
@@ -109,6 +113,12 @@ function nuevoId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
 
+// Tamaño de archivo legible: 350 KB, 2.4 MB...
+function formatearTamano(bytes) {
+  if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
 // Propone el siguiente código: EXP-001, EXP-002, ...
 function siguienteCodigo() {
   const numero = String(experimentos.length + 1).padStart(3, '0');
@@ -121,6 +131,7 @@ function siguienteCodigo() {
 // -------------------------------------------------------------
 
 function mostrarLista() {
+  liberarUrlsTemporales();
   vistaEditor.hidden = true;
   vistaLista.hidden = false;
   pintarLista();
@@ -144,11 +155,19 @@ function pintarLista() {
     const cabecera = crear('div', 'tarjeta-cabecera');
     cabecera.append(crear('strong', '', exp.codigo), etiquetaEstado);
 
+    // Línea inferior: fecha y, si hay, número de papers y fotos
+    const adjuntos = exp.adjuntos ?? [];
+    const numPapers = adjuntos.filter(a => a.categoria === 'paper').length;
+    const numFotos = adjuntos.filter(a => a.categoria === 'foto').length;
+    const detalles = [exp.fecha];
+    if (numPapers) detalles.push(`${numPapers} ${numPapers === 1 ? 'paper' : 'papers'}`);
+    if (numFotos) detalles.push(`${numFotos} ${numFotos === 1 ? 'foto' : 'fotos'}`);
+
     const tarjeta = crear('li', 'tarjeta');
     tarjeta.append(
       cabecera,
       crear('div', '', exp.titulo || '(sin título)'),
-      crear('div', 'texto-suave', exp.fecha),
+      crear('div', 'texto-suave', detalles.join(' · ')),
     );
     // structuredClone hace una copia: lo que se edite no toca el original hasta "Guardar".
     tarjeta.addEventListener('click', () => abrirEditor(structuredClone(exp)));
@@ -197,9 +216,16 @@ function abrirEditor(experimento) {
     anadirFilaDisolvente();
   }
 
+  // Papers y fotos
+  experimento.adjuntos = experimento.adjuntos ?? [];
+  archivosPendientes.clear();
+  archivosABorrar = [];
+  pintarAdjuntos();
+
   // "Borrar" solo tiene sentido si el experimento ya estaba guardado
   botonBorrar.hidden = !experimentos.some(e => e.id === experimento.id);
 
+  mostrarPestana('panel-datos');
   recalcular();
   hayCambiosSinGuardar = false;
   vistaLista.hidden = true;
@@ -363,13 +389,25 @@ function recalcular() {
 }
 
 // Copia lo que hay en el formulario al experimento actual y lo guarda.
-function guardarActual() {
+// Es "async" porque guardar archivos en IndexedDB lleva un momento.
+async function guardarActual() {
   for (const campo of CAMPOS) {
     actual[campo] = formulario.elements[campo].value;
   }
   actual.reactivos = leerReactivos();
   actual.disolventes = leerDisolventes();
   actual.modificado = new Date().toISOString(); // fecha y hora de la última edición
+
+  // Primero los archivos. Si fallan (p. ej. sin espacio), se lanza un
+  // error y el experimento no se guarda a medias.
+  for (const [id, archivo] of archivosPendientes) {
+    await guardarArchivo(id, archivo);
+  }
+  for (const id of archivosABorrar) {
+    await borrarArchivo(id);
+  }
+  archivosPendientes.clear();
+  archivosABorrar = [];
 
   ponerEnLista(actual);
   guardarExperimentos();
@@ -378,7 +416,151 @@ function guardarActual() {
 
 
 // -------------------------------------------------------------
-// 7. EVENTOS: qué pasa al pulsar botones o escribir
+// 7. PESTAÑAS, PAPERS Y FOTOS
+// -------------------------------------------------------------
+
+// Muestra un panel (pestaña) y oculta los demás.
+function mostrarPestana(idPanel) {
+  for (const panel of formulario.querySelectorAll('.panel')) {
+    panel.hidden = panel.id !== idPanel;
+  }
+  for (const pestana of formulario.querySelectorAll('.pestana')) {
+    pestana.classList.toggle('activa', pestana.dataset.panel === idPanel);
+  }
+}
+
+// Los archivos añadidos no se guardan hasta pulsar "Guardar".
+// Mientras tanto se quedan aquí, en memoria:
+const archivosPendientes = new Map(); // id → archivo nuevo, aún sin guardar
+let archivosABorrar = [];             // ids de archivos quitados, se borran al guardar
+
+// Para mostrar un archivo guardado, el navegador crea una dirección
+// temporal "blob:...". Las apuntamos para liberarlas cuando ya no hagan falta.
+let urlsTemporales = [];
+let turnoPintado = 0;
+
+function liberarUrlsTemporales() {
+  turnoPintado++; // cancela un pintado que estuviera a medias
+  for (const url of urlsTemporales) URL.revokeObjectURL(url);
+  urlsTemporales = [];
+}
+
+// Añade a "actual" los archivos elegidos (categoria: 'paper' o 'foto').
+function anadirAdjuntos(archivos, categoria) {
+  for (const archivo of archivos) {
+    const id = nuevoId();
+    actual.adjuntos.push({
+      id,
+      nombre: archivo.name,
+      tipo: archivo.type,
+      tamano: archivo.size,
+      categoria,
+      fecha: hoy(),
+    });
+    archivosPendientes.set(id, archivo);
+  }
+  hayCambiosSinGuardar = true;
+  pintarAdjuntos();
+}
+
+function quitarAdjunto(id) {
+  const adjunto = actual.adjuntos.find(a => a.id === id);
+  if (!confirm(`¿Quitar «${adjunto.nombre}» de este experimento?`)) return;
+
+  actual.adjuntos = actual.adjuntos.filter(a => a.id !== id);
+  if (archivosPendientes.has(id)) {
+    archivosPendientes.delete(id); // nunca llegó a guardarse
+  } else {
+    archivosABorrar.push(id);      // se borrará de verdad al pulsar "Guardar"
+  }
+  hayCambiosSinGuardar = true;
+  pintarAdjuntos();
+}
+
+// Botón ✕ para quitar un adjunto.
+function crearBotonQuitarAdjunto(id) {
+  const boton = crear('button', 'btn-quitar quitar-adjunto', '✕');
+  boton.type = 'button';
+  boton.title = 'Quitar';
+  boton.dataset.id = id;
+  return boton;
+}
+
+// Dibuja la lista de papers y la galería de fotos.
+async function pintarAdjuntos() {
+  liberarUrlsTemporales();
+  const turno = turnoPintado;
+
+  // 1) Conseguir una dirección para cada archivo (de memoria o de IndexedDB)
+  const urls = new Map();
+  for (const adjunto of actual.adjuntos) {
+    try {
+      const archivo = archivosPendientes.get(adjunto.id) ?? await leerArchivo(adjunto.id);
+      if (archivo) urls.set(adjunto.id, URL.createObjectURL(archivo));
+    } catch (error) {
+      // Si no se puede leer, se muestra sin enlace.
+    }
+  }
+  // Si mientras tanto se pidió otro pintado (o se cerró el editor), este ya no vale
+  if (turno !== turnoPintado) {
+    for (const url of urls.values()) URL.revokeObjectURL(url);
+    return;
+  }
+  urlsTemporales = [...urls.values()];
+
+  const papers = actual.adjuntos.filter(a => a.categoria === 'paper');
+  const fotos = actual.adjuntos.filter(a => a.categoria === 'foto');
+
+  // 2) Papers: una fila por PDF. Al pulsar el nombre se abre en otra pestaña.
+  listaPapers.innerHTML = '';
+  for (const paper of papers) {
+    const nombre = crear('a', 'adjunto-nombre', paper.nombre);
+    if (urls.has(paper.id)) {
+      nombre.href = urls.get(paper.id);
+      nombre.target = '_blank';
+    } else {
+      nombre.textContent += ' (no está en este dispositivo)';
+    }
+    const fila = crear('li', 'adjunto');
+    fila.append(
+      nombre,
+      crear('span', 'texto-suave', formatearTamano(paper.tamano)),
+      crearBotonQuitarAdjunto(paper.id),
+    );
+    listaPapers.append(fila);
+  }
+
+  // 3) Fotos: una miniatura por foto. Al pulsarla se abre a tamaño completo.
+  galeriaFotos.innerHTML = '';
+  for (const foto of fotos) {
+    const figura = crear('figure', 'foto');
+    if (urls.has(foto.id)) {
+      const enlace = crear('a');
+      enlace.href = urls.get(foto.id);
+      enlace.target = '_blank';
+      const imagen = crear('img');
+      imagen.src = urls.get(foto.id);
+      imagen.alt = foto.nombre;
+      imagen.loading = 'lazy';
+      enlace.append(imagen);
+      figura.append(enlace);
+    } else {
+      figura.append(crear('div', 'foto-ausente', 'No está en este dispositivo'));
+    }
+    figura.append(crear('figcaption', 'texto-suave', foto.nombre), crearBotonQuitarAdjunto(foto.id));
+    galeriaFotos.append(figura);
+  }
+
+  // 4) Contadores de las pestañas y mensajes de "aún no hay..."
+  document.getElementById('contador-papers').textContent = papers.length || '';
+  document.getElementById('contador-fotos').textContent = fotos.length || '';
+  document.getElementById('sin-papers').hidden = papers.length > 0;
+  document.getElementById('sin-fotos').hidden = fotos.length > 0;
+}
+
+
+// -------------------------------------------------------------
+// 8. EVENTOS: qué pasa al pulsar botones o escribir
 // -------------------------------------------------------------
 
 document.getElementById('btn-nuevo').addEventListener('click', () => {
@@ -389,6 +571,7 @@ document.getElementById('btn-nuevo').addEventListener('click', () => {
     estado: 'Planificado',
     reactivos: [],
     disolventes: [],
+    adjuntos: [],
     creado: new Date().toISOString(),
   });
 });
@@ -405,12 +588,42 @@ document.getElementById('btn-anadir-disolvente').addEventListener('click', () =>
   hayCambiosSinGuardar = true;
 });
 
-// Un solo "escuchador" para todos los botones ✕ de ambas tablas.
+// Un solo "escuchador" para los clics dentro del formulario:
+// botones ✕ (tablas y adjuntos) y pestañas.
 formulario.addEventListener('click', (evento) => {
-  if (evento.target.classList.contains('btn-quitar')) {
-    evento.target.closest('tr').remove();
+  const objetivo = evento.target;
+
+  if (objetivo.classList.contains('quitar-adjunto')) {
+    quitarAdjunto(objetivo.dataset.id);
+  } else if (objetivo.classList.contains('btn-quitar')) {
+    objetivo.closest('tr').remove();
     recalcular();
     hayCambiosSinGuardar = true;
+  }
+
+  // closest: por si se pulsa sobre el número (el <span>) dentro de la pestaña
+  const pestana = objetivo.closest('.pestana');
+  if (pestana) {
+    mostrarPestana(pestana.dataset.panel);
+  }
+});
+
+// Elegir archivos → añadirlos al experimento
+document.getElementById('input-papers').addEventListener('change', (evento) => {
+  anadirAdjuntos(evento.target.files, 'paper');
+  evento.target.value = ''; // permite volver a elegir el mismo archivo
+});
+
+document.getElementById('input-fotos').addEventListener('change', (evento) => {
+  anadirAdjuntos(evento.target.files, 'foto');
+  evento.target.value = '';
+});
+
+// Si al pulsar "Guardar" falta algún dato obligatorio (el código),
+// vuelve a la pestaña "Experimento" para que se vea el aviso.
+botonGuardar.addEventListener('click', () => {
+  if (!formulario.checkValidity()) {
+    mostrarPestana('panel-datos');
   }
 });
 
@@ -461,10 +674,17 @@ formulario.addEventListener('input', () => {
   hayCambiosSinGuardar = true;
 });
 
-formulario.addEventListener('submit', (evento) => {
+formulario.addEventListener('submit', async (evento) => {
   evento.preventDefault(); // evita que el navegador recargue la página
-  guardarActual();
-  mostrarLista();
+  botonGuardar.disabled = true; // evita guardar dos veces con un doble clic
+  try {
+    await guardarActual();
+    mostrarLista();
+  } catch (error) {
+    alert('No se pudieron guardar los archivos (¿falta espacio en el dispositivo?).\n' + error.message);
+  } finally {
+    botonGuardar.disabled = false;
+  }
 });
 
 document.getElementById('btn-volver').addEventListener('click', () => {
@@ -477,6 +697,11 @@ document.getElementById('btn-volver').addEventListener('click', () => {
 botonBorrar.addEventListener('click', () => {
   if (!confirm(`¿Borrar el experimento ${actual.codigo}? No se puede deshacer.`)) {
     return;
+  }
+  // Borrar también sus papers y fotos (los que estaban guardados)
+  const guardado = experimentos.find(e => e.id === actual.id);
+  for (const adjunto of guardado.adjuntos ?? []) {
+    borrarArchivo(adjunto.id).catch(() => {}); // si alguno falla, no pasa nada grave
   }
   experimentos = experimentos.filter(e => e.id !== actual.id);
   guardarExperimentos();
@@ -515,6 +740,6 @@ document.getElementById('input-importar').addEventListener('change', async (even
 
 
 // -------------------------------------------------------------
-// 8. ARRANQUE
+// 9. ARRANQUE
 // -------------------------------------------------------------
 mostrarLista();

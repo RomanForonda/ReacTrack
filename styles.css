@@ -44,6 +44,14 @@ body {
   position: sticky; /* se queda arriba al hacer scroll */
   top: 0;
   z-index: 10;
+  display: flex; /* logo y título en la misma línea */
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.logo {
+  height: 2rem;
+  width: auto;
 }
 
 .barra-superior h1 {
@@ -285,6 +293,110 @@ td input {
 
 .campo-con-unidad select {
   width: auto;
+}
+
+/* --- Pestañas del editor (Experimento / Papers / Fotos) --- */
+.pestanas {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 2px solid var(--color-borde);
+}
+
+.pestana {
+  flex: 1; /* las tres pestañas ocupan el mismo ancho */
+  border: none;
+  border-radius: var(--radio) var(--radio) 0 0;
+  background: transparent;
+  color: var(--color-suave);
+  margin-bottom: -2px; /* se monta sobre la línea de abajo */
+  border-bottom: 2px solid transparent;
+}
+
+.pestana.activa {
+  color: var(--color-principal);
+  border-bottom-color: var(--color-principal);
+  font-weight: 600;
+  background: var(--color-tarjeta);
+}
+
+/* Numerito con la cantidad de papers/fotos (vacío = no se ve) */
+.contador:not(:empty) {
+  margin-left: 0.3rem;
+  font-size: 0.75rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--color-principal);
+  color: white;
+}
+
+/* --- Lista de papers --- */
+.lista-adjuntos {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.adjunto {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.adjunto-nombre {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere; /* los nombres largos de PDF se parten */
+  color: var(--color-principal);
+}
+
+/* --- Galería de fotos --- */
+.galeria {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); /* tantas columnas como quepan */
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.foto {
+  position: relative; /* para colocar el botón ✕ encima de la foto */
+  margin: 0;
+}
+
+.foto img,
+.foto-ausente {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1; /* miniaturas cuadradas */
+  object-fit: cover; /* recorta sin deformar */
+  border-radius: 8px;
+  background: var(--color-fondo);
+}
+
+.foto-ausente {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--color-suave);
+}
+
+.foto figcaption {
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis; /* nombre demasiado largo → "…" */
+  white-space: nowrap;
+}
+
+.foto .quitar-adjunto {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  background: rgba(255, 255, 255, 0.9);
 }
 
 /* --- Pantallas grandes (tablet / ordenador) --- */
