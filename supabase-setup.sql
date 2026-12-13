@@ -36,6 +36,13 @@ create trigger items_touch before insert or update on public.items
   for each row execute function public.items_touch();
 
 -- 2. SECURITY: each user only reads and writes their own rows -------
+-- Permissions on the table: only signed-in users ("authenticated") may use it,
+-- visitors without an account ("anon") may not. New Supabase projects do not
+-- give these permissions automatically, so we give them here.
+grant select, insert, update, delete on public.items to authenticated;
+revoke all on public.items from anon;
+
+-- And the row rules: of the table, each user only sees their own rows.
 alter table public.items enable row level security;
 
 drop policy if exists "items: own rows" on public.items;

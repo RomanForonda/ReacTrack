@@ -19,6 +19,6 @@
 // =============================================================
 
 const SYNC_CONFIG = {
-  url: '',
-  anonKey: '',
+  url: 'https://ugbbdtnytynhrqqxwwvl.supabase.co',
+  anonKey: 'sb_publishable_tV1_UxxRMQk3RUSD-TwrWQ_nNZgX9Fs',
 };
