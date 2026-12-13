@@ -797,12 +797,21 @@ td input {
   min-width: 860px; /* on the phone it scrolls sideways */
 }
 
-/* Narrow numeric columns: more room for the name */
+/* Narrow numeric columns: more room for the name.
+   At least 4.4rem; wider if the screen has room. */
 .components-table td input[type="number"] {
-  width: 4.6rem;
-  padding: 0.4rem 0.35rem;
+  width: 100%;
+  min-width: 4.4rem;
+  padding: 0.4rem 0.4rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield; /* no ▲▼ arrows (Firefox): they hid the decimals */
+}
+
+.components-table td input[type="number"]::-webkit-inner-spin-button,
+.components-table td input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none; /* no ▲▼ arrows (Chrome, Safari, Edge) */
+  margin: 0;
 }
 
 .components-table .c-name,
@@ -1561,6 +1570,12 @@ dialog {
   }
 
   main {
-    padding: 0.5rem 2rem 3rem;
+    padding: 0.5rem 1.25rem 3rem;
+  }
+
+  /* The reaction editor is wider, so the whole compounds table fits.
+     (":has" = "the <main> that contains the editor, when it is visible") */
+  main:has(> #view-editor:not([hidden])) {
+    max-width: 1120px;
   }
 }
