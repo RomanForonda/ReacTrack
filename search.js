@@ -3,7 +3,8 @@
 //  Quick search of reactions in ALL notebooks.
 //
 //  Searches in: code, title, notebook, components (name, SMILES and
-//  formula), conditions, procedure, purification and notes.
+//  formula), conditions, procedure, purification, notes and characterization
+//  (data, spectrum file names, techniques and their notes).
 //  Ignoring capitals and accents: "benzaldehido" finds "benzaldehído".
 //  With several words, the reaction must contain all of them: "Pd THF".
 // =============================================================
@@ -34,7 +35,11 @@ function searchableText(exp) {
     ...(exp.components ?? []).flatMap(c => [c.name, c.smiles, c.formula, shortName(c)]),
     exp.temperature, exp.atmosphere, exp.procedure,
     exp.purification ? t('purification.' + exp.purification) : '',
-    exp.purificationDetails, exp.notes,
+    exp.purificationDetails, exp.notes, exp.characterizationData,
+    // Spectra: file name, technique ("1H NMR") and note ("CDCl3, 400 MHz")
+    ...(exp.attachments ?? [])
+      .filter(a => a.category === 'characterization')
+      .flatMap(a => [a.name, t('technique.' + a.technique), a.note]),
   ].join(' '));
 }
 

@@ -293,8 +293,10 @@ h3 {
   border-radius: 0;
   background: transparent;
   font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center; /* long labels ("All notebooks") can take two lines */
   color: var(--color-muted);
-  padding: 0.4rem 0;
+  padding: 0.4rem 0.2rem;
 }
 
 .main-menu svg {
@@ -766,6 +768,75 @@ fieldset:disabled #btn-add-component {
   background: rgba(255, 255, 255, 0.9);
 }
 
+/* --- Characterization tab --- */
+.spectrum-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+/* Each spectrum: technique + ✕ on top, file name, note below */
+.spectrum {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.spectrum-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.spectrum-technique {
+  width: auto;
+  font-weight: 600;
+}
+
+.spectrum-top .btn-remove {
+  margin-left: auto; /* ✕ on the right */
+}
+
+.spectrum-file {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0.4rem 0;
+}
+
+.spectrum-note {
+  font-size: 0.9rem;
+  padding: 0.35rem 0.6rem;
+}
+
+/* Button greyed out while a folder is being packed */
+.btn.busy {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* In a closed reaction, the "+ Add …" buttons are hidden too */
+fieldset:disabled label.btn {
+  display: none;
+}
+
+/* Small label above a title ("Current notebook") */
+.eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-primary);
+}
+
+/* Four tabs must fit on a phone: smaller text, less padding */
+@media (max-width: 699px) {
+  .tab {
+    padding: 0.5rem 0.2rem;
+    font-size: 0.85rem;
+  }
+}
+
 /* --- Big screens (tablet / computer) --- */
 @media (min-width: 700px) {
   .grid {
@@ -785,7 +856,8 @@ fieldset:disabled #btn-add-component {
   }
 
   .main-menu button {
-    flex: 0 0 150px;
+    flex: 0 0 auto; /* as wide as its text */
+    padding: 0.4rem 1.25rem;
     flex-direction: row; /* icon next to the text */
     gap: 0.4rem;
     font-size: 0.95rem;

@@ -40,11 +40,11 @@
   <nav class="main-menu" id="main-menu">
     <button type="button" data-view="view-notebook">
       <svg viewBox="0 0 24 24"><path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3z M5 18a3 3 0 0 1 3-3h11 M9 7h6"/></svg>
-      <span data-i18n="menu.notebook">Notebook</span>
+      <span data-i18n="menu.notebook">Current notebook</span>
     </button>
     <button type="button" data-view="view-notebooks">
       <svg viewBox="0 0 24 24"><path d="M4 4h4v16H4z M10 4h4v16h-4z M16.5 4.5l3.8 1.2-4.6 14.9-3.8-1.2z"/></svg>
-      <span data-i18n="menu.notebooks">Notebooks</span>
+      <span data-i18n="menu.notebooks">All notebooks</span>
     </button>
     <button type="button" data-view="view-search">
       <svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z M15.5 15.5L20 20"/></svg>
@@ -58,6 +58,8 @@
     <section id="view-notebook">
       <div class="view-header">
         <div>
+          <!-- Small label above the name, so it is clear which notebook this is -->
+          <p class="eyebrow" data-i18n="notebook.eyebrow">Current notebook</p>
           <h2 id="current-notebook-name"></h2>
           <p class="muted" id="current-notebook-description"></p>
         </div>
@@ -133,6 +135,9 @@
         <nav class="tabs">
           <button type="button" class="tab" data-panel="panel-data">
             <span data-i18n="tabs.experiment">Experiment</span>
+          </button>
+          <button type="button" class="tab" data-panel="panel-characterization">
+            <span data-i18n="tabs.characterization">Characterization</span> <span class="counter" id="counter-characterization"></span>
           </button>
           <button type="button" class="tab" data-panel="panel-papers">
             <span data-i18n="tabs.papers">Papers</span> <span class="counter" id="counter-papers"></span>
@@ -278,7 +283,39 @@
 
         </div><!-- end of tab 1 (panel-data) -->
 
-        <!-- ========== TAB 2: papers (PDF) ========== -->
+        <!-- ========== TAB 2: characterization (spectra) ========== -->
+        <div class="panel" id="panel-characterization" hidden>
+          <fieldset>
+            <legend data-i18n="characterization.filesTitle">Spectra and analysis files</legend>
+            <!-- characterization.js fills this list -->
+            <ul class="spectrum-list" id="characterization-list"></ul>
+            <p class="muted" id="no-characterization" data-i18n="characterization.empty">No spectra in this experiment yet.</p>
+            <div class="actions-row">
+              <label class="btn">
+                <span data-i18n="characterization.addFiles">+ Add files</span>
+                <input type="file" id="input-characterization" multiple hidden>
+              </label>
+              <!-- webkitdirectory: lets you choose a whole folder (raw NMR data) -->
+              <label class="btn">
+                <span data-i18n="characterization.addFolder">+ Add folder</span>
+                <input type="file" id="input-characterization-folder" webkitdirectory hidden>
+              </label>
+            </div>
+            <details class="help">
+              <summary data-i18n="characterization.helpTitle">Which files can I add?</summary>
+              <ul data-i18n-html="characterization.help"></ul>
+            </details>
+          </fieldset>
+
+          <fieldset>
+            <legend data-i18n="characterization.dataTitle">Characterization data</legend>
+            <!-- name must match the FIELDS list in app.js -->
+            <textarea name="characterizationData" rows="8"
+              data-i18n-placeholder="characterization.dataPlaceholder"></textarea>
+          </fieldset>
+        </div>
+
+        <!-- ========== TAB 3: papers (PDF) ========== -->
         <div class="panel" id="panel-papers" hidden>
           <fieldset>
             <legend data-i18n="papers.title">Papers and documents (PDF)</legend>
@@ -292,7 +329,7 @@
           </fieldset>
         </div>
 
-        <!-- ========== TAB 3: photos ========== -->
+        <!-- ========== TAB 4: photos ========== -->
         <div class="panel" id="panel-photos" hidden>
           <fieldset>
             <legend data-i18n="photos.title">Photos (TLC, setup, product…)</legend>
@@ -364,6 +401,7 @@
   <script src="structures.js"></script>
   <script src="components.js"></script>
   <script src="storage.js"></script>
+  <script src="characterization.js"></script>
   <script src="notebooks.js"></script>
   <script src="search.js"></script>
   <script src="backup.js"></script>

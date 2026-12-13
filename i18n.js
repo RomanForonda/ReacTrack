@@ -26,15 +26,16 @@ const LOCALES = { en: 'en-GB', es: 'es-ES' };
 const TEXTS = {
   // -----------------------------------------------------------
   en: {
-    'menu.notebook': 'Notebook',
-    'menu.notebooks': 'Notebooks',
+    'menu.notebook': 'Current notebook',
+    'menu.notebooks': 'All notebooks',
     'menu.search': 'Search',
 
     'notebook.newReaction': '+ New reaction',
     'notebook.empty': 'This notebook has no reactions yet. Tap “+ New reaction” to create the first one.',
     'notebook.defaultName': 'My notebook',
+    'notebook.eyebrow': 'Current notebook',
 
-    'notebooks.title': 'Notebooks',
+    'notebooks.title': 'All notebooks',
     'notebooks.new': '+ New notebook',
     'notebooks.current': 'Current',
     'notebooks.reactions_one': '{count} reaction',
@@ -83,6 +84,8 @@ const TEXTS = {
     'card.papers': '{count} papers',
     'card.photos_one': '{count} photo',
     'card.photos': '{count} photos',
+    'card.spectra_one': '{count} spectrum',
+    'card.spectra': '{count} spectra',
     'card.closed': 'Closed',
 
     'editor.back': '← Back',
@@ -98,6 +101,7 @@ const TEXTS = {
     'tabs.experiment': 'Experiment',
     'tabs.papers': 'Papers',
     'tabs.photos': 'Photos',
+    'tabs.characterization': 'Characterization',
 
     'closed.unlock': 'Unlock to edit',
     'closed.readOnly': 'Reaction closed on {date}: read only.',
@@ -202,6 +206,38 @@ const TEXTS = {
     'photos.title': 'Photos (TLC, setup, product…)',
     'photos.empty': 'No photos in this experiment yet.',
     'photos.add': '+ Add photos',
+
+    'characterization.filesTitle': 'Spectra and analysis files',
+    'characterization.empty': 'No spectra in this experiment yet.',
+    'characterization.addFiles': '+ Add files',
+    'characterization.addFolder': '+ Add folder',
+    'characterization.notePlaceholder': 'Note (e.g. CDCl₃, 400 MHz, crude)',
+    'characterization.folderError': 'The folder could not be added: {error}',
+    'characterization.dataTitle': 'Characterization data',
+    'characterization.dataPlaceholder': 'e.g. ¹H NMR (400 MHz, CDCl₃) δ 7.82 (d, J = 8.0 Hz, 2H)…\n' +
+      '¹³C NMR (101 MHz, CDCl₃) δ …\nHRMS (ESI) m/z [M+H]⁺ calcd for …, found …\nmp, Rf, IR…',
+    'characterization.helpTitle': 'Which files can I add?',
+    'characterization.help':
+      '<li><strong>Any file</strong>: MestReNova (.mnova), JCAMP (.jdx), ChemDraw (.cdx), ' +
+      'PDF or images of spectra, LC-MS or HPLC exports…</li>' +
+      '<li><strong>Raw NMR data</strong> (TopSpin, VnmrJ) is a folder: use “+ Add folder” ' +
+      '(on a computer). It is stored as a .zip and the nucleus is detected automatically. ' +
+      'MestReNova can usually open the .zip directly; for TopSpin, unzip it first.</li>' +
+      '<li>The technique is guessed from the file name (e.g. “H1_crude.mnova”); you can change it.</li>' +
+      '<li>Tapping a file downloads it with its original name, to open it with its program.</li>',
+    'technique.nmr1h': '¹H NMR',
+    'technique.nmr13c': '¹³C NMR',
+    'technique.nmr19f': '¹⁹F NMR',
+    'technique.nmr31p': '³¹P NMR',
+    'technique.nmr2d': '2D NMR',
+    'technique.nmrOther': 'NMR (other)',
+    'technique.ir': 'IR',
+    'technique.ms': 'MS (HRMS, LC-MS, GC-MS)',
+    'technique.chromatography': 'HPLC / GC',
+    'technique.uvvis': 'UV-Vis',
+    'technique.xray': 'X-ray',
+    'technique.structure': 'Structure (ChemDraw, mol)',
+    'technique.other': 'Other',
     'attachments.remove': 'Remove',
     'attachments.confirmRemove': 'Remove “{name}” from this experiment?',
     'attachments.notOnDevice': ' (not on this device)',
@@ -222,15 +258,16 @@ const TEXTS = {
 
   // -----------------------------------------------------------
   es: {
-    'menu.notebook': 'Cuaderno',
-    'menu.notebooks': 'Cuadernos',
+    'menu.notebook': 'Cuaderno actual',
+    'menu.notebooks': 'Todos los cuadernos',
     'menu.search': 'Buscar',
 
     'notebook.newReaction': '+ Nueva reacción',
     'notebook.empty': 'Este cuaderno aún no tiene reacciones. Pulsa «+ Nueva reacción» para crear la primera.',
     'notebook.defaultName': 'Mi cuaderno',
+    'notebook.eyebrow': 'Cuaderno actual',
 
-    'notebooks.title': 'Cuadernos',
+    'notebooks.title': 'Todos los cuadernos',
     'notebooks.new': '+ Nuevo cuaderno',
     'notebooks.current': 'Actual',
     'notebooks.reactions_one': '{count} reacción',
@@ -279,6 +316,8 @@ const TEXTS = {
     'card.papers': '{count} papers',
     'card.photos_one': '{count} foto',
     'card.photos': '{count} fotos',
+    'card.spectra_one': '{count} espectro',
+    'card.spectra': '{count} espectros',
     'card.closed': 'Cerrada',
 
     'editor.back': '← Volver',
@@ -294,6 +333,7 @@ const TEXTS = {
     'tabs.experiment': 'Experimento',
     'tabs.papers': 'Papers',
     'tabs.photos': 'Fotos',
+    'tabs.characterization': 'Caracterización',
 
     'closed.unlock': 'Desbloquear para editar',
     'closed.readOnly': 'Reacción cerrada el {date}: solo lectura.',
@@ -398,6 +438,38 @@ const TEXTS = {
     'photos.title': 'Fotos (TLC, montaje, producto…)',
     'photos.empty': 'Aún no hay fotos en este experimento.',
     'photos.add': '+ Añadir fotos',
+
+    'characterization.filesTitle': 'Espectros y archivos de análisis',
+    'characterization.empty': 'Aún no hay espectros en este experimento.',
+    'characterization.addFiles': '+ Añadir archivos',
+    'characterization.addFolder': '+ Añadir carpeta',
+    'characterization.notePlaceholder': 'Nota (p. ej. CDCl₃, 400 MHz, crudo)',
+    'characterization.folderError': 'No se pudo añadir la carpeta: {error}',
+    'characterization.dataTitle': 'Datos de caracterización',
+    'characterization.dataPlaceholder': 'p. ej. ¹H NMR (400 MHz, CDCl₃) δ 7.82 (d, J = 8.0 Hz, 2H)…\n' +
+      '¹³C NMR (101 MHz, CDCl₃) δ …\nHRMS (ESI) m/z [M+H]⁺ calcd for …, found …\np.f., Rf, IR…',
+    'characterization.helpTitle': '¿Qué archivos puedo añadir?',
+    'characterization.help':
+      '<li><strong>Cualquier archivo</strong>: MestReNova (.mnova), JCAMP (.jdx), ChemDraw (.cdx), ' +
+      'PDF o imágenes de espectros, exportaciones de LC-MS o HPLC…</li>' +
+      '<li><strong>Los datos brutos de RMN</strong> (TopSpin, VnmrJ) son una carpeta: usa «+ Añadir carpeta» ' +
+      '(en el ordenador). Se guarda como .zip y el núcleo se detecta solo. ' +
+      'MestReNova suele abrir el .zip directamente; para TopSpin, descomprímelo antes.</li>' +
+      '<li>La técnica se adivina por el nombre del archivo (p. ej. «H1_crudo.mnova»); puedes cambiarla.</li>' +
+      '<li>Al pulsar un archivo se descarga con su nombre original, para abrirlo con su programa.</li>',
+    'technique.nmr1h': 'RMN ¹H',
+    'technique.nmr13c': 'RMN ¹³C',
+    'technique.nmr19f': 'RMN ¹⁹F',
+    'technique.nmr31p': 'RMN ³¹P',
+    'technique.nmr2d': 'RMN 2D',
+    'technique.nmrOther': 'RMN (otra)',
+    'technique.ir': 'IR',
+    'technique.ms': 'EM (HRMS, LC-MS, GC-MS)',
+    'technique.chromatography': 'HPLC / GC',
+    'technique.uvvis': 'UV-Vis',
+    'technique.xray': 'Rayos X',
+    'technique.structure': 'Estructura (ChemDraw, mol)',
+    'technique.other': 'Otro',
     'attachments.remove': 'Quitar',
     'attachments.confirmRemove': '¿Quitar «{name}» de este experimento?',
     'attachments.notOnDevice': ' (no está en este dispositivo)',

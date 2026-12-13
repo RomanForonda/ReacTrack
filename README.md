@@ -25,6 +25,9 @@ Double-click `index.html`: it opens in your browser. Nothing needs to be install
 - **PubChem**: name suggestions, and MW, formula, SMILES and **GHS hazard
   pictograms** filled in automatically. Paste a SMILES yourself and the formula
   and MW are calculated.
+- **Characterization**: spectra and analysis files (NMR, IR, MS, HPLC, ChemDraw…) with
+  their technique and a note; raw NMR folders (TopSpin, VnmrJ) are packed into a `.zip`
+  and their nucleus is detected. Plus a text field for the characterization data.
 - **Papers (PDF) and photos** attached to each reaction.
 - **Duplicate** a reaction to repeat it or change its scale.
 - **Closed reactions**: saving one as “Done” makes it read only, with a history
@@ -44,6 +47,8 @@ Double-click `index.html`: it opens in your browser. Nothing needs to be install
 - **v0.7** – Code translated to English; app in **English or Spanish**.
   Data saved by earlier versions is converted automatically the first time
   (the old copy is kept untouched in the browser), and old backups can still be imported.
+- **v0.8** – Characterization tab (spectra and data); clearer main menu
+  (Current notebook / All notebooks / Search).
 
 ## How the code is organized
 
@@ -54,6 +59,7 @@ Double-click `index.html`: it opens in your browser. Nothing needs to be install
 | `i18n.js`        | The **translations**: every visible text in English and Spanish | JavaScript |
 | `app.js`         | The **behaviour**: views, saving, duplicating, closing       | JavaScript |
 | `components.js`  | The **compounds table**: calculations, roles, safety         | JavaScript |
+| `characterization.js` | The **Characterization tab**: techniques, packing folders into .zip | JavaScript |
 | `storage.js`     | **Where data is saved**, and conversion of data from old versions | JavaScript |
 | `notebooks.js`   | The **notebooks** (projects) and their edit window           | JavaScript |
 | `search.js`      | The **search** across all notebooks                          | JavaScript |

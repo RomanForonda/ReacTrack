@@ -12,7 +12,8 @@
 //  Other files:
 //   - i18n.js       → translations (English / Spanish)
 //   - components.js → table of reagents, solvents and products
-//   - storage.js    → where data is saved + conversion of old data
+//   - characterization.js → spectra and analysis files (NMR, IR, MS…)
+//   - storage.js   → where data is saved + conversion of old data
 //   - notebooks.js  → notebooks (projects)
 //   - search.js     → search across all notebooks
 //   - backup.js     → full backup
@@ -36,6 +37,7 @@ const FIELDS = [
   'code', 'date', 'title', 'status', 'notebookId', 'scale',
   'temperature', 'time', 'timeUnit', 'atmosphere',
   'procedure', 'purification', 'purificationDetails', 'notes',
+  'characterizationData',
 ];
 
 
@@ -220,6 +222,8 @@ function createExperimentCard(exp, showNotebook = false) {
   const attachments = exp.attachments ?? [];
   const paperCount = attachments.filter(a => a.category === 'paper').length;
   const photoCount = attachments.filter(a => a.category === 'photo').length;
+  const spectrumCount = attachments.filter(a => a.category === 'characterization').length;
+  if (spectrumCount) details.push(t('card.spectra', { count: spectrumCount }));
   if (paperCount) details.push(t('card.papers', { count: paperCount }));
   if (photoCount) details.push(t('card.photos', { count: photoCount }));
 
@@ -474,8 +478,9 @@ function releaseTempUrls() {
   tempUrls = [];
 }
 
-// Adds the chosen files to "current" (category: 'paper' or 'photo').
-function addAttachments(files, category) {
+// Adds the chosen files to "current" (category: 'paper', 'photo' or 'characterization').
+// "detailsFor" (optional) returns extra data for each file, e.g. { technique: 'nmr1h' }.
+function addAttachments(files, category, detailsFor = () => ({})) {
   for (const file of files) {
     const id = newId();
     current.attachments.push({
@@ -485,6 +490,7 @@ function addAttachments(files, category) {
       size: file.size,
       category,
       date: today(),
+      ...detailsFor(file),
     });
     pendingFiles.set(id, file);
   }
@@ -539,6 +545,10 @@ async function paintAttachments() {
 
   const papers = current.attachments.filter(a => a.category === 'paper');
   const photos = current.attachments.filter(a => a.category === 'photo');
+  const spectra = current.attachments.filter(a => a.category === 'characterization');
+
+  // 1b) Characterization: drawn by characterization.js
+  paintCharacterization(spectra, urls);
 
   // 2) Papers: one row per PDF. Tapping the name opens it in another tab.
   paperList.innerHTML = '';
@@ -581,6 +591,8 @@ async function paintAttachments() {
   }
 
   // 4) Tab counters and "no ... yet" messages
+  document.getElementById('counter-characterization').textContent = spectra.length || '';
+  document.getElementById('no-characterization').hidden = spectra.length > 0;
   document.getElementById('counter-papers').textContent = papers.length || '';
   document.getElementById('counter-photos').textContent = photos.length || '';
   document.getElementById('no-papers').hidden = papers.length > 0;
