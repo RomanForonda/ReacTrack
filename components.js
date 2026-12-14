@@ -73,7 +73,7 @@ const COMPONENT_ROW_HTML = `
     <span class="cell-label" data-i18n="components.compound">Compound</span>
     <input class="c-name" data-i18n-placeholder="components.namePlaceholder" list="pubchem-suggestions" autocomplete="off">
     <span class="smiles-row">
-      <input class="c-smiles" placeholder="SMILES" autocomplete="off" spellcheck="false">
+      <input class="c-smiles" placeholder="SMILES" aria-label="SMILES" autocomplete="off" spellcheck="false">
       <button type="button" class="c-draw" data-i18n-title="components.draw">✎</button>
     </span>
     <div class="c-info muted"></div>
@@ -116,6 +116,13 @@ function addComponentRow(component = {}) {
   const row = document.createElement('tr');
   row.innerHTML = COMPONENT_ROW_HTML;
   translatePage(row); // texts of the new row in the current language (i18n.js)
+  // Each field gets the name of its column (the small text above it), so a
+  // screen reader says "Mass (mg)" and not just "edit text"
+  for (const cell of row.querySelectorAll('td')) {
+    const label = cell.querySelector('.cell-label')?.textContent.trim();
+    const field = cell.querySelector('input:not([type="radio"]), select');
+    if (label && field) field.setAttribute('aria-label', label);
+  }
   row.querySelector('.c-name').value = component.name ?? '';
   row.querySelector('.c-smiles').value = component.smiles ?? '';
   for (const [field, selector] of Object.entries(NUMBER_FIELDS)) {
@@ -179,8 +186,16 @@ function readComponents() {
 
 // Number → text with at most "decimals" decimals ("" if it cannot be calculated).
 // Example: formatNumber(318.3600001, 2) → "318.36"
+// Small amounts keep at least 3 significant figures, so a catalyst does not
+// show "0": formatNumber(0.0005, 3) → "0.0005" (and not "0.001" or "0").
 function formatNumber(value, decimals) {
-  return Number.isFinite(value) ? String(Number(value.toFixed(decimals))) : '';
+  if (!Number.isFinite(value)) return '';
+  const fixed = Number(value.toFixed(decimals));
+  if (value !== 0 && Math.abs(value) < 1 && Math.abs(value) >= 1e-6) {
+    const significant = Number(value.toPrecision(3));
+    if (Math.abs(significant - value) < Math.abs(fixed - value)) return String(significant);
+  }
+  return String(fixed);
 }
 
 // Calculates mass, mmol, eq and mL of a component from its "source".
@@ -491,10 +506,15 @@ async function lookUpInPubchem(row) {
   }
 
   paintCompoundInfo(row, t('components.searching'));
+  // Written down so "Save" waits for it (the MW and SMILES are not lost
+  // when the name is typed and "Save" is tapped straight away): see app.js
+  const lookup = pubchemProperties(name);
+  pendingLookups.add(lookup);
   try {
-    const compound = await pubchemProperties(name);
-    // If the name changed again while we were waiting, ignore this answer
-    if (nameField.value.trim() !== name) return;
+    const compound = await lookup;
+    // If the name changed again while we were waiting, ignore this answer.
+    // Also if the row is gone or the editor was left (another reaction is open).
+    if (nameField.value.trim() !== name || !row.isConnected || activeView !== 'view-editor') return;
 
     if (!compound) {
       paintCompoundInfo(row, t('components.notFound'));
@@ -514,8 +534,13 @@ async function lookUpInPubchem(row) {
     loadSafety(row);
   } catch (error) {
     paintCompoundInfo(row, t('components.offline'));
+  } finally {
+    pendingLookups.delete(lookup);
   }
 }
+
+// PubChem searches still running (see above)
+const pendingLookups = new Set();
 
 // When a SMILES is typed or pasted by hand: calculate formula and MW.
 function updateFromSmiles(row) {

@@ -92,12 +92,8 @@ function createDiscoverCard(row) {
     for (const tag of tags) tagLine.append(create('span', 'tag', '# ' + tag));
     card.append(tagLine);
   }
-  card.addEventListener('click', () => openPublicReaction(row));
-  requestAnimationFrame(() => { // like the cards of app.js: drawn once visible
-    const drawn = buildScheme(miniScheme, exp, MINI_SCALE);
-    miniScheme.hidden = !drawn;
-    if (drawn) fitScheme(miniScheme);
-  });
+  onCardActivate(card, () => openPublicReaction(row)); // (app.js)
+  drawMiniSchemeLater(miniScheme, exp); // when it is about to be seen (structures.js)
   return card;
 }
 

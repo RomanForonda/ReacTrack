@@ -86,12 +86,21 @@ async function importBackup(file) {
     if (!findNotebook(notebook.id)) notebooks.push(notebook);
   }
   saveNotebooks();
-  for (const exp of imported) {
-    putInList(upgradeExperiment(exp));
+  // A reaction that is already here is only replaced if the backup is MORE
+  // RECENT: an old backup must not overwrite the work done since then
+  // (and, with an account, that old version would also go to the cloud).
+  let skipped = 0;
+  for (const exp of imported.map(upgradeExperiment)) {
+    const here = experiments.find(e => e.id === exp.id);
+    if (here && (here.modified || '') >= (exp.modified || '')) {
+      skipped++;
+      continue;
+    }
+    putInList(exp);
   }
   prepareNotebooks(); // gives a notebook to the reactions that have none
   saveExperiments();
-  return { reactions: imported.length, files: files.length };
+  return { reactions: imported.length - skipped, skipped, files: files.length };
 }
 
 document.getElementById('btn-export').addEventListener('click', exportBackup);
@@ -102,7 +111,7 @@ document.getElementById('input-import').addEventListener('change', async (event)
   try {
     const result = await importBackup(file);
     paintNotebooks();
-    alert(t('backup.imported', result));
+    alert(t('backup.imported', result) + (result.skipped ? '\n' + t('backup.skipped', result) : ''));
   } catch (error) {
     alert(t('backup.importError', { error: error.message }));
   }

@@ -13,7 +13,7 @@
 
 const TIMERS_KEY = 'reactrack-timers';
 const timerBar = document.getElementById('timer-bar');
-let timers = JSON.parse(localStorage.getItem(TIMERS_KEY) ?? '[]');
+let timers = loadList(TIMERS_KEY); // (storage.js: also survives damaged data)
 
 function saveTimers() {
   localStorage.setItem(TIMERS_KEY, JSON.stringify(timers));
@@ -28,6 +28,7 @@ function askNotificationPermission() {
 
 // Starts a timer for the reaction open in the editor
 function startTimer(minutes, label) {
+  unlockSound(); // this is a tap: the alarm will be allowed to sound (iPhone)
   askNotificationPermission();
   timers.push({
     id: newId(),
@@ -82,10 +83,28 @@ function paintTimers() {
   }
 }
 
+// ONE sound "engine" for the whole app. The iPhone only lets a page make sound
+// if the engine was started by a TAP of the person: unlockSound() is called
+// when a timer is started (a tap), and the alarm reuses it later.
+let audio = null;
+function unlockSound() {
+  try {
+    audio ??= new AudioContext();
+    audio.resume();
+  } catch (error) {
+    // No sound available: never mind
+  }
+}
+
+// After reloading the page, timers may still be running: the first tap
+// anywhere also unlocks the sound
+document.addEventListener('pointerdown', unlockSound, { once: true });
+
 // Short beeps made by the browser itself (no sound file needed)
 function beep() {
   try {
-    const audio = new AudioContext();
+    audio ??= new AudioContext(); // (if it was not unlocked, it may stay silent)
+    audio.resume();
     for (let i = 0; i < 3; i++) {
       const tone = audio.createOscillator();
       tone.frequency.value = 880; // Hz

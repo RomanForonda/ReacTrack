@@ -18,13 +18,44 @@ const EXPERIMENTS_KEY = 'reactrack-experiments';
 const NOTEBOOKS_KEY = 'reactrack-notebooks';
 const CURRENT_NOTEBOOK_KEY = 'reactrack-current-notebook';
 
-function loadList(key) {
+// Reads a saved value. If the text is damaged (it cannot be read as JSON),
+// the app still opens: the damaged text is kept apart, under
+// "<key>-damaged", so it is not lost, and the default value is used.
+function readSaved(key, fallback) {
   const text = localStorage.getItem(key);
-  return text ? JSON.parse(text) : [];
+  if (!text) return fallback;
+  try {
+    const value = JSON.parse(text);
+    return value ?? fallback; // the text "null" → default value
+  } catch (error) {
+    console.error('Damaged data in', key, error);
+    try { localStorage.setItem(key + '-damaged', text); } catch (ignored) { /* no space */ }
+    return fallback;
+  }
+}
+
+// Saves a value. If the browser is full, the person is told (once) and the
+// error goes on, so whoever called knows that it was NOT saved.
+let storageFullWarned = false;
+function writeSaved(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    if (error.name === 'QuotaExceededError' && !storageFullWarned) {
+      storageFullWarned = true;
+      alert(t('storage.full'));
+    }
+    throw error;
+  }
+}
+
+function loadList(key) {
+  const list = readSaved(key, []);
+  return Array.isArray(list) ? list : [];
 }
 
 function saveList(key, list) {
-  localStorage.setItem(key, JSON.stringify(list));
+  writeSaved(key, list);
 }
 
 

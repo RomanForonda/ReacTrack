@@ -113,7 +113,7 @@ async function fetchSharing() {
 
   // Single reactions shared with me, and how many reproducibility reports each reaction has
   const sharedWithMe = await fetchSharedWithMe();
-  const reportCounts = await fetchReportCounts();
+  const reportCounts = await fetchReportCounts(people);
   await fetchMyProfile(); // my public name, for Discover (discover.js)
 
   const changed = JSON.stringify([before, syncState.people, syncState.invitations, syncState.openComments,
@@ -152,10 +152,14 @@ async function fetchSharedWithMe() {
   return list;
 }
 
-// Reports of the reactions I can see, counted: { reaction id: { reproduced, partial, failed } }
-async function fetchReportCounts() {
+// Reports of the reactions on this device, counted: { reaction id: { reproduced, partial, failed } }
+// Only those whose author is me or someone of my notebooks: the reports of all
+// the public reactions of Discover are NOT downloaded (they could be thousands).
+async function fetchReportCounts(people) {
   if (syncState.reportsReady === false) return {};
-  const rows = await fetchAllRows(() => syncClient.from('reports').select('experiment_id, outcome').order('created_at'));
+  const authors = [...new Set([syncUser.id, ...Object.keys(people)])];
+  const rows = await fetchAllRows(() => syncClient.from('reports').select('experiment_id, outcome')
+    .in('author_id', authors).order('created_at'));
   const counts = {};
   for (const row of rows) {
     const count = (counts[row.experiment_id] ??= { reproduced: 0, partial: 0, failed: 0 });
@@ -184,7 +188,14 @@ async function forgetNotebooks(notebookIds) {
   for (const id of notebookIds) {
     const notebook = findNotebook(id);
     if (notebook && isMine(notebook)) continue;
-    if (notebook?.leavePolicy === 'copy') await copyMyReactions(notebook);
+    if (notebook?.leavePolicy === 'copy') {
+      await copyMyReactions(notebook);
+    } else if (notebook) {
+      // Even if they stay in the group: my reactions that NEVER reached the
+      // cloud (written offline) only exist here. They are not destroyed:
+      // they go to a private copy of the notebook.
+      await copyMyReactions(notebook, exp => syncState.synced[syncKey('experiment', exp.id)] !== exp.modified);
+    }
     for (const exp of notebookExperiments(id)) forgetItem('experiment', exp);
     if (notebook) forgetItem('notebook', notebook);
     changed = true;
@@ -194,9 +205,10 @@ async function forgetNotebooks(notebookIds) {
 
 // Copies MY reactions of a shared notebook into a new notebook of mine
 // "Name (copy)", with new identifiers and their files. (The originals stay
-// in the group notebook.)
-async function copyMyReactions(notebook) {
-  const mine = notebookExperiments(notebook.id).filter(exp => exp.ownerId === syncUser?.id);
+// in the group notebook.) which = optional filter (only some of them).
+async function copyMyReactions(notebook, which = () => true) {
+  const mine = notebookExperiments(notebook.id)
+    .filter(exp => (!exp.ownerId || exp.ownerId === syncUser?.id) && which(exp));
   if (mine.length === 0) return;
   const now = new Date().toISOString();
   const copy = {
@@ -876,6 +888,12 @@ async function paintReports() {
     reportList.append(item);
   }
 
+  // One report per person and reaction (so nobody can inflate a rating by
+  // sending many): if I already sent one, the form is hidden.
+  const alreadySent = data.some(report => report.user_id === syncUser.id);
+  document.getElementById('report-form').hidden = mine || alreadySent;
+  if (alreadySent && !mine) reportsStatus.textContent = t('reports.alreadySent');
+
   // Summary of the cards up to date
   if (data.length) syncState.reportCounts[exp.id] = counts;
   else delete syncState.reportCounts[exp.id];
@@ -906,7 +924,8 @@ async function addReport() {
   });
   button.disabled = false;
   if (error) {
-    reportsStatus.textContent = error.message;
+    // 23505 = "duplicate": the cloud only accepts one report per person and reaction
+    reportsStatus.textContent = error.code === '23505' ? t('reports.alreadySent') : error.message;
     return;
   }
   // Empty the form

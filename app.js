@@ -71,6 +71,7 @@ function putInList(experiment) {
 let experiments = loadList(EXPERIMENTS_KEY); // all the experiments
 let current = null;                          // the one open in the editor
 let hasUnsavedChanges = false;
+let editorBase = null; // "modified" of the saved reaction when the editor was opened
 let readOnly = false;                        // true = closed reaction, cannot be edited
 
 
@@ -143,9 +144,14 @@ let previousView = 'view-notebook'; // where "← Back" returns to from the edit
 function showView(viewId) {
   if (activeView === 'view-editor' && viewId !== 'view-editor') {
     releaseTempUrls(); // leaving the editor: free photos and PDFs held in memory
+    // Leaving the editor (saved, or the person chose to leave): nothing pending
+    hasUnsavedChanges = false;
+    clearDraft();
+    editorClosedInHistory();
   }
   if (viewId === 'view-editor' && activeView !== 'view-editor') {
     previousView = activeView;
+    editorOpenedInHistory();
   }
   activeView = viewId;
 
@@ -261,6 +267,20 @@ function paintTagSuggestions() {
   }
 }
 
+// A card that opens something: with a click/tap, and also with the keyboard
+// (Tab reaches it, Enter or Space opens it), for people who do not use a
+// mouse or use a screen reader. The buttons inside the card still work alone.
+function onCardActivate(card, action) {
+  card.tabIndex = 0;
+  card.classList.add('card-clickable');
+  card.addEventListener('click', action);
+  card.addEventListener('keydown', (event) => {
+    if (event.target !== card || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault(); // Space would scroll the page
+    card.click(); // a real click: the checks of whoever listens (e.g. route.js) also run
+  });
+}
+
 // Card of an experiment (used here and in the search).
 function createExperimentCard(exp, showNotebook = false) {
   const statusBadge = create('span', 'status-badge', t('status.' + exp.status));
@@ -315,16 +335,10 @@ function createExperimentCard(exp, showNotebook = false) {
     card.append(tagLine);
   }
   // structuredClone makes a copy: edits do not touch the original until "Save".
-  card.addEventListener('click', () => openEditor(structuredClone(exp)));
+  onCardActivate(card, () => openEditor(structuredClone(exp))); // click, or Enter with the keyboard
 
-  // The scheme is drawn right after the card enters the page
-  // (requestAnimationFrame = "as soon as the browser is about to paint"),
-  // because drawings can only be trimmed to size once they are visible.
-  requestAnimationFrame(() => {
-    const drawn = buildScheme(miniScheme, exp, MINI_SCALE);
-    miniScheme.hidden = !drawn;
-    if (drawn) fitScheme(miniScheme);
-  });
+  // The scheme is drawn when the card is about to be seen (structures.js)
+  drawMiniSchemeLater(miniScheme, exp);
   return card;
 }
 
@@ -335,6 +349,9 @@ function createExperimentCard(exp, showNotebook = false) {
 
 function openEditor(experiment) {
   current = experiment;
+  clearDraft(); // the draft of the reaction open before (if any) is no longer wanted
+  // To notice on saving if it changed meanwhile (synchronisation): see saveCurrent
+  editorBase = experiments.find(e => e.id === experiment.id)?.modified ?? null;
   // Read only: closed, or someone else's reaction in a shared notebook (sharing.js)
   readOnly = Boolean(experiment.closed) || !canEdit(experiment);
 
@@ -415,14 +432,36 @@ async function saveCurrent() {
   Object.assign(current, readForm()); // copies all the form data
   current.modified = new Date().toISOString(); // date and time of the last edit
 
+  // Did the saved reaction change WHILE it was open here? (a synchronisation
+  // brought the version of another device or of a colleague). Then mine
+  // must not overwrite it: it is saved as a new reaction "(conflict)".
+  const saved = experiments.find(e => e.id === current.id);
+  // (saved === current: it is the same object, already saved from this editor)
+  const changedMeanwhile = saved && saved !== current && editorBase && saved.modified !== editorBase;
+  if (changedMeanwhile) {
+    // files that the other version still uses are not deleted
+    filesToDelete = filesToDelete.filter(id => !(saved.attachments ?? []).some(a => a.id === id));
+  }
+
   // Files first. If they fail (e.g. out of space), an error is thrown
   // and the experiment is not saved half-way.
   for (const [id, file] of pendingFiles) {
     await saveFile(id, file);
   }
+  if (changedMeanwhile) {
+    for (const id of filesToDelete) await deleteFile(id);
+    pendingFiles.clear();
+    filesToDelete = [];
+    keepConflictCopy(current, saved); // (sync.js)
+    conflictsFound = 0;               // (told right here, not after the synchronisation)
+    saveExperiments();
+    hasUnsavedChanges = false;
+    alert(t('editor.changedMeanwhile'));
+    return;
+  }
   for (const id of filesToDelete) {
     await deleteFile(id);
-    recordFileDeletion(id); // also from the cloud (sync.js)
+    recordFileDeletion(id, current.ownerId); // also from the cloud (sync.js)
   }
   pendingFiles.clear();
   filesToDelete = [];
@@ -430,7 +469,9 @@ async function saveCurrent() {
   recordClosing();
   putInList(current);
   saveExperiments();
+  editorBase = current.modified; // (if it is saved again without closing the editor)
   hasUnsavedChanges = false;
+  clearDraft();
 }
 
 
@@ -811,6 +852,7 @@ form.addEventListener('input', () => {
   recalculateComponents();
   scheduleScheme();
   hasUnsavedChanges = true;
+  scheduleDraft(); // a copy in case the app is closed without saving (section 15)
 });
 
 form.addEventListener('submit', async (event) => {
@@ -818,8 +860,23 @@ form.addEventListener('submit', async (event) => {
   if (form.elements.status.value === 'done' && !confirm(t('editor.confirmDone'))) {
     return;
   }
+  // The code already used by another reaction of the same notebook? (e.g. the
+  // notebook was changed in the form, or a colleague created one meanwhile)
+  const code = form.elements.code.value.trim();
+  const notebookId = form.elements.notebookId.value;
+  const taken = experiments.some(e => e.id !== current.id && e.notebookId === notebookId && e.code === code);
+  const notebook = findNotebook(notebookId);
+  if (taken && notebook) {
+    const next = nextCode(notebook);
+    if (confirm(t('editor.codeTaken', { code, next }))) form.elements.code.value = next;
+  }
   saveButton.disabled = true; // avoids saving twice with a double click
   try {
+    // A PubChem search still running (name typed just now)? Wait for it, at
+    // most 8 seconds, so its MW and SMILES are saved too (components.js)
+    if (pendingLookups.size) {
+      await Promise.race([Promise.allSettled([...pendingLookups]), new Promise(r => setTimeout(r, 8000))]);
+    }
     await saveCurrent();
     showView(previousView);
   } catch (error) {
@@ -844,7 +901,7 @@ deleteButton.addEventListener('click', () => {
   const saved = experiments.find(e => e.id === current.id);
   for (const attachment of saved.attachments ?? []) {
     deleteFile(attachment.id).catch(() => {}); // if one fails, nothing serious happens
-    recordFileDeletion(attachment.id);
+    recordFileDeletion(attachment.id, saved.ownerId);
   }
   recordDeletion('experiment', current.id, saved); // so it is also deleted on the other devices
   experiments = experiments.filter(e => e.id !== current.id);
@@ -910,9 +967,95 @@ window.addEventListener('hashchange', openFromAddress);
 
 
 // -------------------------------------------------------------
-// 15. START-UP
+// 15. DO NOT LOSE WHAT IS TYPED
+//   - Closing or reloading the tab with changes not saved: the browser asks.
+//   - The "back" button of the phone (or of the browser) in the editor:
+//     the same question as the "← Back" button of the app.
+//   - A DRAFT is kept while typing. If the app is closed anyway (on the
+//     iPhone the browser does not ask), next time it offers to recover it.
+// -------------------------------------------------------------
+
+const DRAFT_KEY = 'reactrack-draft';
+let draftTimer;
+
+// Called while typing in the editor: saves the draft after 1 second quiet
+function scheduleDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraftNow, 1000);
+}
+
+function saveDraftNow() {
+  clearTimeout(draftTimer);
+  if (activeView !== 'view-editor' || !current || readOnly) return;
+  // Files not saved yet are not in the draft (only the saved ones)
+  const saved = experiments.find(e => e.id === current.id);
+  const exp = { ...current, ...readForm(), attachments: saved?.attachments ?? [] };
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ exp, when: new Date().toISOString() }));
+  } catch (error) {
+    // no space: there is simply no draft
+  }
+}
+
+function clearDraft() {
+  clearTimeout(draftTimer);
+  localStorage.removeItem(DRAFT_KEY);
+}
+
+// At start-up: is there a draft left from last time?
+function offerDraft() {
+  const draft = readSaved(DRAFT_KEY, null); // (storage.js)
+  if (!draft?.exp) return;
+  const what = draft.exp.code || draft.exp.title || t('card.untitled');
+  if (!confirm(t('draft.recover', { what, date: formatDateTime(draft.when) }))) {
+    clearDraft();
+    return;
+  }
+  openEditor(draft.exp);
+  hasUnsavedChanges = true; // it still has to be saved with "Save"
+  saveDraftNow();
+}
+
+// Closing / reloading the tab with changes not saved
+window.addEventListener('beforeunload', (event) => {
+  if (activeView === 'view-editor' && hasUnsavedChanges) {
+    saveDraftNow();
+    event.preventDefault();
+    event.returnValue = ''; // (older browsers need this to ask)
+  }
+});
+
+// "Back" of the phone: opening the editor adds a step to the browser history,
+// so "back" closes the editor (asking first) instead of closing the app.
+let ignoreNextPop = false;
+function editorOpenedInHistory() {
+  if (!history.state?.editor) history.pushState({ editor: true }, '');
+}
+function editorClosedInHistory() {
+  if (history.state?.editor) {
+    ignoreNextPop = true; // the "back" we do ourselves must not be handled below
+    history.back();
+  }
+}
+window.addEventListener('popstate', () => {
+  if (ignoreNextPop) {
+    ignoreNextPop = false;
+    return;
+  }
+  if (activeView !== 'view-editor') return;
+  if (hasUnsavedChanges && !confirm(t('editor.confirmLeave'))) {
+    history.pushState({ editor: true }, ''); // stays in the editor
+    return;
+  }
+  showView(previousView);
+});
+
+
+// -------------------------------------------------------------
+// 16. START-UP
 // -------------------------------------------------------------
 prepareNotebooks(); // (notebooks.js)
 showView('view-notebook');
 startSync(); // account and synchronisation, if config.js is filled in (sync.js)
 openFromAddress();
+offerDraft();

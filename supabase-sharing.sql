@@ -102,6 +102,19 @@ create table if not exists public.reports (
 );
 
 create index if not exists reports_experiment on public.reports (experiment_id, created_at);
+-- For the report counts of the cards (sharing.js asks by author)
+create index if not exists reports_author on public.reports (author_id);
+
+-- ONE report per person and reaction (v0.14): so nobody can inflate the
+-- rating of a researcher by sending many. If there were repeated ones
+-- (older versions), only the most recent one of each person is kept.
+delete from public.reports r
+  using public.reports newer
+  where newer.experiment_id = r.experiment_id and newer.author_id = r.author_id
+    and newer.user_id = r.user_id
+    and (newer.created_at, newer.id) > (r.created_at, r.id);
+create unique index if not exists reports_one_per_person
+  on public.reports (experiment_id, author_id, user_id);
 
 
 -- 5. HELPER FUNCTIONS -------------------------------------------------

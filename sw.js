@@ -4,11 +4,14 @@
 //  a copy of the app files so ReacTrack opens WITHOUT internet
 //  (in the lab, in the cold room…).
 //
-//  How it answers each request for a file of the app:
-//   1. gives the saved copy at once (fast, works offline), and
-//   2. meanwhile downloads the new version and saves it for next time.
-//  So after an update, the new version appears the SECOND time the app
-//  is opened.
+//  How it answers each request for a file of the app (v0.14):
+//   1. WITH internet: asks the server for the newest version (waiting at
+//      most 3 seconds) and saves it. So a change uploaded to GitHub reaches
+//      the phones the next time the app is opened, all files together.
+//   2. WITHOUT internet (or a very slow one): gives the saved copy.
+//  (Before v0.14 it gave the saved copy first and updated it in the
+//  background: the new version only appeared the second time, and a cut
+//  connection could mix files of two versions.)
 //
 //  Requests to other websites (PubChem, Supabase) are not touched.
 //
@@ -16,7 +19,7 @@
 //  and change VERSION (e.g. 'v0.9.1'), so the phones take the new list.
 // =============================================================
 
-const VERSION = 'v0.13';
+const VERSION = 'v0.14';
 const CACHE = `reactrack-${VERSION}`;
 
 // Files saved when the app is installed. The big libraries (structure
@@ -32,9 +35,11 @@ const CORE_FILES = [
   'discover.js', 'sidebar.js', 'app.js',
 ];
 
-// Installing: save the core files
+// Installing: save the core files. cache: 'reload' = straight from the
+// server, not from the browser's own short-term memory (could be older).
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE_FILES)));
+  event.waitUntil(caches.open(CACHE).then(cache =>
+    cache.addAll(CORE_FILES.map(file => new Request(file, { cache: 'reload' })))));
   self.skipWaiting(); // the new version takes over without waiting
 });
 
@@ -47,6 +52,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+const NETWORK_WAIT = 3000; // ms: slower than this → the saved copy
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
@@ -57,16 +64,19 @@ self.addEventListener('fetch', (event) => {
     const cache = await caches.open(CACHE);
     // index.html opened with "?…" or "#…" is the same page
     const saved = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
-    const download = fetch(request)
+    // cache: 'no-cache' = ask the server if it changed (if not, it answers
+    // "the same" without sending the file again: cheap)
+    // (a page request, "navigate", cannot be copied with options: its address is used)
+    const target = request.mode === 'navigate' ? request.url : request;
+    const download = fetch(target, { cache: 'no-cache' })
       .then(response => {
         if (response.ok) cache.put(request, response.clone());
         return response;
-      })
-      .catch(() => saved); // no internet: the saved copy (or nothing)
-    if (saved) {
-      event.waitUntil(download); // update in the background
-      return saved;
-    }
-    return (await download) ?? Response.error();
+      });
+    if (!saved) return download.catch(() => Response.error());
+    // With a saved copy: the newest one if it arrives in time, otherwise the copy
+    const timeout = new Promise(resolve => setTimeout(() => resolve(saved), NETWORK_WAIT));
+    event.waitUntil(download.catch(() => {})); // if it arrives late, it is saved for next time
+    return Promise.race([download.catch(() => saved), timeout]);
   })());
 });

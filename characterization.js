@@ -213,6 +213,7 @@ function paintCharacterization(attachments, urls) {
     technique.innerHTML = TECHNIQUE_OPTIONS;
     translatePage(technique);
     technique.value = attachment.technique ?? 'other';
+    technique.setAttribute('aria-label', t('characterization.technique')); // for screen readers
 
     // File name: downloads it (or opens it, if the browser can show it)
     const link = create('a', 'attachment-name', attachment.name);
@@ -231,6 +232,7 @@ function paintCharacterization(attachments, urls) {
     const note = create('input', 'spectrum-note');
     note.value = attachment.note ?? '';
     note.placeholder = t('characterization.notePlaceholder');
+    note.setAttribute('aria-label', note.placeholder);
 
     const top = create('div', 'spectrum-top');
     top.append(technique, createRemoveAttachmentButton(attachment.id));

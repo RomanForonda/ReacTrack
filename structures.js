@@ -141,6 +141,37 @@ function fitScheme(container) {
   }
 }
 
+// Small scheme of a card, drawn only when the card is about to appear on the
+// screen (IntersectionObserver). A notebook with 300 reactions no longer
+// draws 900 molecules at once (seconds with the phone frozen): only those
+// that are seen, and the rest while scrolling.
+const pendingMiniSchemes = new WeakMap(); // box → reaction to draw
+const miniSchemeObserver = 'IntersectionObserver' in window
+  ? new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      miniSchemeObserver.unobserve(entry.target);
+      drawMiniScheme(entry.target, pendingMiniSchemes.get(entry.target));
+    }
+  }, { rootMargin: '400px 0px' }) // a bit before it enters the screen
+  : null;
+
+function drawMiniSchemeLater(container, exp) {
+  if (!miniSchemeObserver) { // very old browser: as before
+    requestAnimationFrame(() => drawMiniScheme(container, exp));
+    return;
+  }
+  pendingMiniSchemes.set(container, exp);
+  miniSchemeObserver.observe(container);
+}
+
+function drawMiniScheme(container, exp) {
+  if (!container.isConnected || !exp) return; // the list was redrawn meanwhile
+  const drawn = buildScheme(container, exp, MINI_SCALE);
+  container.hidden = !drawn;
+  if (drawn) fitScheme(container);
+}
+
 // Adds several molecules to the container, with a "+" between them.
 function addMolecules(container, compounds) {
   compounds.forEach((compound, i) => {

@@ -23,6 +23,7 @@
 
 const SYNC_STATE_KEY = 'reactrack-sync';
 const SYNC_EVERY = 5 * 60 * 1000; // also every 5 minutes while the app is open
+const PULL_MARGIN = 5 * 60 * 1000; // the pull asks again for the last 5 minutes (see pullChanges)
 
 // The client is only created if config.js has been filled in
 const syncClient = (SYNC_CONFIG.url && SYNC_CONFIG.anonKey && window.supabase)
@@ -50,7 +51,9 @@ let syncError = '';
 //  sharedWithMe:  single reactions others shared with me: [{ share, exp }]
 //  reportCounts:  { reaction id: { reproduced, partial, failed } }
 function loadSyncState() {
-  const saved = JSON.parse(localStorage.getItem(SYNC_STATE_KEY) || '{}');
+  // readSaved (storage.js): if the saved text is damaged, start from zero
+  // instead of not opening (the next synchronisation fills it in again)
+  const saved = readSaved(SYNC_STATE_KEY, {});
   return {
     synced: {}, deletions: [], fileDeletions: [], uploaded: [], lastPull: null, lastSync: null,
     roles: {}, people: {}, members: {}, invitations: [], openComments: {}, refused: 0,
@@ -61,7 +64,7 @@ function loadSyncState() {
 let syncState = loadSyncState();
 
 function saveSyncState() {
-  localStorage.setItem(SYNC_STATE_KEY, JSON.stringify(syncState));
+  writeSaved(SYNC_STATE_KEY, syncState); // (storage.js) warns if the browser is full
 }
 
 // --- Hooks used by app.js and notebooks.js ---
@@ -77,17 +80,20 @@ function recordDeletion(kind, id, item = {}) {
   saveSyncState();
 }
 
-// A paper / photo / spectrum was removed
-function recordFileDeletion(id) {
-  syncState.fileDeletions.push(id);
+// A paper / photo / spectrum was removed.
+// ownerId = author of the reaction: the file is in his/her folder of the cloud.
+function recordFileDeletion(id, ownerId) {
+  syncState.fileDeletions.push({ id, ownerId });
   syncState.uploaded = syncState.uploaded.filter(u => u !== id);
   saveSyncState();
 }
 
 // Data saved: synchronise in a few seconds (several saves in a row → only once)
 let syncTimer;
+let syncAgain = false; // something was saved while a synchronisation was running
 function scheduleSync() {
   if (!syncUser) return;
+  if (syncRunning) syncAgain = true; // that one may have missed it: one more at the end
   clearTimeout(syncTimer);
   syncTimer = setTimeout(synchronise, 3000);
 }
@@ -127,7 +133,11 @@ function listOf(kind) {
 function synchronise() {
   if (!syncUser || !navigator.onLine) return Promise.resolve();
   if (!syncRunning) {
-    syncRunning = runSync().finally(() => { syncRunning = null; });
+    syncAgain = false;
+    syncRunning = runSync().finally(() => {
+      syncRunning = null;
+      if (syncAgain) scheduleSync(); // a save arrived half-way: send it too
+    });
   }
   return syncRunning;
 }
@@ -146,6 +156,11 @@ async function runSync() {
     setSyncButton('ok');
     // The roles or the comments may have changed: always redraw the lists
     if (changedHere || sharing.changed || syncState.refused) repaintAfterSync();
+    if (conflictsFound) { // copies "(conflict)" made in pullChanges: tell the person
+      const count = conflictsFound;
+      conflictsFound = 0;
+      setTimeout(() => alert(t('sync.conflicts', { count })), 0);
+    }
   } catch (error) {
     syncError = error.message || String(error);
     setSyncButton('error');
@@ -170,10 +185,16 @@ async function fetchAllRows(makeQuery) {
 // 1) PULL. Returns true if something changed on this device.
 // sharing = { joined, lost }: notebooks I have just joined / left (sharing.js)
 async function pullChanges(sharing) {
-  // What changed in the cloud since last time (in time order)
+  // What changed in the cloud since last time (in time order).
+  // With 5 minutes of margin: a big batch of another device that was still
+  // being written can appear with an earlier time. What we already have is
+  // skipped below (synced), so the margin costs very little.
+  const since = syncState.lastPull
+    ? new Date(new Date(syncState.lastPull).getTime() - PULL_MARGIN).toISOString()
+    : null;
   const rows = await fetchAllRows(() => {
     const query = syncClient.from('items').select('*').order('updated_at');
-    return syncState.lastPull ? query.gte('updated_at', syncState.lastPull) : query;
+    return since ? query.gte('updated_at', since) : query;
   });
   const lastChange = rows.at(-1)?.updated_at;
 
@@ -195,11 +216,34 @@ async function pullChanges(sharing) {
 
     const key = syncKey(row.kind, row.id);
     if (syncState.synced[key] === row.modified) continue; // we already have it
+
+    // I deleted it on this device and the cloud does not know it yet:
+    // my deletion wins, unless someone changed it AFTER I deleted it.
+    const pending = syncState.deletions.find(d => d.kind === row.kind && d.id === row.id);
+    if (pending) {
+      if (row.deleted || (row.modified || '') <= pending.date) continue;
+      syncState.deletions = syncState.deletions.filter(d => d !== pending); // it comes back
+    }
+
     const list = listOf(row.kind);
     const position = list.findIndex(item => item.id === row.id);
     const local = list[position];
-    // A more recent change on this device wins (it is pushed afterwards)
-    if (local && (local.modified || '') > (row.modified || '')) continue;
+    // Changed HERE since the last synchronisation? (not sent yet)
+    const changedHere = local && syncState.synced[key] !== undefined && local.modified !== syncState.synced[key];
+
+    if (changedHere) {
+      // Changed here AND in the cloud (another device, or the owner of the notebook).
+      // We do not trust the clocks of the devices to choose: nothing is lost.
+      if (row.deleted) continue; // deleted there, but changed here: it stays (pushed afterwards)
+      if (row.kind === 'experiment') keepConflictCopy(local, row.data);
+      // (a notebook only has name/prefix/description: the most recent one wins)
+      else if ((local.modified || '') > (row.modified || '')) continue;
+    } else if (!local || syncState.synced[key] === undefined) {
+      // First time this device sees it (e.g. it came from a backup):
+      // the most recent version wins
+      if (local && (local.modified || '') > (row.modified || '')) continue;
+    }
+    // Otherwise only the cloud changed: its version is taken, whatever its time
 
     if (row.deleted) {
       if (local) {
@@ -242,10 +286,45 @@ async function pullChanges(sharing) {
   return changed;
 }
 
+// A reaction changed here AND in the cloud since the last synchronisation:
+// the cloud version stays in its place, and MY version is kept as a new
+// reaction "(conflict)" next to it, so the person compares them and deletes
+// the one that is not needed. Nothing is lost, whatever the clocks say.
+let conflictsFound = 0;
+function keepConflictCopy(local, cloudData) {
+  const now = new Date().toISOString();
+  const copy = structuredClone(local);
+  delete copy.ownerId;    // the copy is mine
+  delete copy.ownerEmail;
+  delete copy.closed;     // so it can be edited
+  if (!canCreateIn(copy.notebookId)) {
+    copy.notebookId = (notebooks.find(n => canCreateIn(n.id)) ?? notebooks[0])?.id;
+  }
+  // Files: the ones the cloud version also has stay with it; the copy keeps
+  // only those added here (each file belongs to one reaction only).
+  const cloudFiles = new Set((cloudData?.attachments ?? []).map(a => a.id));
+  copy.attachments = (local.attachments ?? []).filter(a => !cloudFiles.has(a.id));
+  // and a file removed here but still used by the cloud version is NOT deleted
+  syncState.fileDeletions = syncState.fileDeletions.filter(d => !cloudFiles.has(d.id ?? d));
+  Object.assign(copy, {
+    id: newId(),
+    code: nextCode(findNotebook(copy.notebookId) ?? currentNotebook()),
+    title: `${local.title || ''} (${t('sync.conflictTag')})`,
+    notes: t('sync.conflictNote', { code: local.code }) + (local.notes ? '\n\n' + local.notes : ''),
+    created: now,
+    modified: now,
+  });
+  experiments.push(copy);
+  conflictsFound++;
+}
+
 // 2) PUSH: new or changed items, and deletions.
 // First the notebooks and then the reactions: the cloud checks that each
 // reaction goes into a notebook where its author may write.
 async function pushChanges() {
+  // The deletions sent now. A deletion made WHILE this is running stays in the
+  // list for the next time (before, it was thrown away without being sent).
+  const sent = [...syncState.deletions];
   for (const kind of ['notebook', 'experiment']) {
     const rows = [];
     for (const item of listOf(kind)) {
@@ -258,7 +337,10 @@ async function pushChanges() {
       if (item.ownerId === syncUser.id && !item.ownerEmail) item.ownerEmail = syncUser.email;
       rows.push({ user_id: item.ownerId, kind, id: item.id, data: item, deleted: false, modified: item.modified });
     }
-    for (const deletion of syncState.deletions.filter(d => d.kind === kind)) {
+    for (const deletion of sent.filter(d => d.kind === kind)) {
+      // It exists again on this device (e.g. restored from a backup): the item
+      // wins. (The same row twice in one request is refused by the cloud.)
+      if (listOf(kind).some(item => item.id === deletion.id)) continue;
       rows.push({
         user_id: deletion.ownerId || syncUser.id, kind, id: deletion.id,
         // the notebook stays written down, so the rest of the group hears about it
@@ -268,7 +350,7 @@ async function pushChanges() {
     }
     await upsertRows(rows);
   }
-  syncState.deletions = [];
+  syncState.deletions = syncState.deletions.filter(d => !sent.includes(d));
   saveList(NOTEBOOKS_KEY, notebooks); // in case "modified" or "ownerId" were added above
   saveList(EXPERIMENTS_KEY, experiments);
   saveSyncState();
@@ -321,9 +403,12 @@ async function restoreFromCloud(row) {
 // 3) FILES: upload the new ones, remove the deleted ones
 async function pushFiles() {
   if (syncState.fileDeletions.length) {
-    const { error } = await syncClient.storage.from('files').remove(syncState.fileDeletions.map(id => filePath(id)));
+    const sent = [...syncState.fileDeletions];
+    // (up to v0.13 only the id was written down: then it is in my folder)
+    const paths = sent.map(d => typeof d === 'string' ? filePath(d) : filePath(d.id, d.ownerId));
+    const { error } = await syncClient.storage.from('files').remove(paths);
     if (error) throw error;
-    syncState.fileDeletions = [];
+    syncState.fileDeletions = syncState.fileDeletions.filter(d => !sent.includes(d));
     saveSyncState();
   }
   for (const exp of experiments) {

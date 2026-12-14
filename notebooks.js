@@ -152,7 +152,7 @@ function paintNotebooks() {
     card.append(footer);
 
     // Tapping a notebook makes it the current one and opens it
-    card.addEventListener('click', () => {
+    onCardActivate(card, () => { // also with the keyboard (app.js)
       setCurrentNotebook(notebook.id);
       showView('view-notebook');
     });

@@ -1891,3 +1891,9 @@ dialog {
   width: 100%;
   margin-bottom: 0.5rem;
 }
+
+/* Card reached with the keyboard (Tab): a visible frame (v0.14) */
+.card-clickable:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}

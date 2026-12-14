@@ -81,6 +81,14 @@ Live version: https://romanforonda.github.io/ReacTrack/
   “Done” can be found by any researcher with an account, who can repeat them and
   send a reproducibility report. **Public profile** (name and institution, never
   the e-mail) and a **rating** of each researcher computed from those reports.
+- **v0.14** – Robustness: nothing typed or synchronised is lost. Draft recovered if
+  the app closes before saving; the phone's “back” asks first; a reaction changed
+  on two devices at once keeps both versions (“conflict” copy) instead of
+  trusting the device clocks; deletions made during a sync are no longer lost;
+  an old backup does not overwrite newer work; damaged saved data no longer stops
+  the app from opening. Faster lists (schemes drawn when seen), one
+  reproducibility report per person, updates arrive at the first opening,
+  keyboard access to the cards, alarms that sound on the iPhone.
 
 ## Cloud sync (one-time setup)
 
