@@ -135,7 +135,7 @@ const LOCK_SVG = `<svg class="lock-icon" viewBox="0 0 24 24">
 // 5. NAVIGATION BETWEEN VIEWS (main menu)
 // -------------------------------------------------------------
 
-const VIEWS = ['view-notebook', 'view-notebooks', 'view-search', 'view-editor'];
+const VIEWS = ['view-notebook', 'view-notebooks', 'view-search', 'view-discover', 'view-editor'];
 let activeView = 'view-notebook';
 let previousView = 'view-notebook'; // where "← Back" returns to from the editor
 
@@ -166,6 +166,7 @@ function paintView(viewId) {
   if (viewId === 'view-notebook') paintNotebook();
   if (viewId === 'view-notebooks') paintNotebooks();
   if (viewId === 'view-search') paintSearch();
+  if (viewId === 'view-discover') paintDiscover(); // (discover.js)
 }
 
 mainMenu.addEventListener('click', (event) => {
@@ -470,11 +471,14 @@ function applyReadOnly() {
   sharedBanner.hidden = editable;
   if (!editable) {
     const role = notebookRole(current.notebookId);
-    const key = role === 'reader' ? 'share.readOnlyReader'
+    const key = current.isPublic ? 'discover.readOnly' // opened from Discover
+      : role === 'reader' ? 'share.readOnlyReader'
       : role ? 'share.readOnly'
       : 'share.readOnlyExternal'; // a single reaction shared with me
     sharedBanner.textContent = t(key, { author: authorLabel(current) });
   }
+  // My reaction in a PUBLIC notebook: say that "Done" publishes it in Discover
+  document.getElementById('public-note').hidden = !editable || !isPublicNotebook(current.notebookId);
 
   const banner = document.getElementById('closed-banner');
   banner.hidden = !current.closed;

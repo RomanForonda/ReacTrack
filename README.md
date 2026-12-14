@@ -47,6 +47,8 @@ Live version: https://romanforonda.github.io/ReacTrack/
   reactions) and reader; **comments** on any reaction to point out mistakes.
 - **Share one reaction** (read only) with someone outside the group, and
   **reproducibility reports**: whoever repeats a reaction says if it worked.
+- **Discover**: public notebooks whose finished reactions other researchers can
+  find, repeat and rate (public profile, never the e-mail).
 
 ## Version history
 
@@ -73,7 +75,13 @@ Live version: https://romanforonda.github.io/ReacTrack/
   and **comments** that the author marks as resolved.
 - **v0.12** – The owner chooses what happens to the reactions of someone who
   leaves (stay in the group, or also a copy for that person). **Share one
-  reaction** read only by e-mail (
+  reaction** read only by e-mail (it appears under **Shared with me**), and
+  **reproducibility reports** (✔ / ~ / ✖, yield and notes; the author can answer).
+- **v0.13** – **Discover**: a notebook can be **public**; its reactions marked
+  “Done” can be found by any researcher with an account, who can repeat them and
+  send a reproducibility report. **Public profile** (name and institution, never
+  the e-mail) and a **rating** of each researcher computed from those reports.
+
 ## Cloud sync (one-time setup)
 
 Sync uses [Supabase](https://supabase.com) (free plan is enough to start).
@@ -130,6 +138,24 @@ How it works:
   the members of your Supabase team. For colleagues to create accounts, set up
   an e-mail provider (e.g. Brevo or Resend) in **Authentication → SMTP Settings**.
 
+### Discover (public notebooks)
+
+- When creating or editing a notebook, choose **Visibility: Private** (default)
+  or **Public**. The reactions of a public notebook with status **Done** appear
+  in **Discover** (menu, 🌐 icon) for **anyone with a ReacTrack account**.
+- What is shown: the whole reaction, spectra and photos. **Never** the papers
+  (PDF), the e-mails, nor the history of changes.
+- **Public profile** (⚙️ Settings): the name and institution others see. Without
+  it your public reactions appear as “Researcher without a public name”.
+- Others cannot edit a public reaction: they **Duplicate** it into a notebook of
+  their own, repeat it, and send a **reproducibility report**.
+- **Rating** of a researcher (tap their name in Discover): how many of their
+  public reactions were repeated by others and the % of success
+  (✔ counts 1, ~ counts ½, ✖ counts 0). There are no stars: only real repetitions.
+- Making a notebook private again removes its reactions from Discover at once
+  (the reports already sent are kept).
+- Needs the latest `supabase-sharing.sql` (run the whole file again).
+
 > Before storing unpublished results in the cloud, check your institution's
 > data policy (where the server is, who can access it).
 
@@ -153,6 +179,7 @@ How it works:
 | `report.js`      | **Print / PDF**, Supporting Information, **vial labels**      |
 | `sync.js`        | **Account and sync** between devices (Supabase)              |
 | `sharing.js`     | **Shared notebooks**: roles, invitations, comments           |
+| `discover.js`    | **Discover**: public reactions, researcher rating, public profile |
 | `config.js`      | Address and public key of your Supabase project              |
 | `theme.js`       | **Light / dark** mode                                        |
 | `sidebar.js`     | The **side bar**: menu, notebooks, recent reactions, account  |
@@ -207,4 +234,5 @@ If something fails, press **F12 → Console** in the browser: errors show up the
 - [x] Shared notebooks for a research group, with comments.
 - [x] Share a single reaction (read only) with someone outside the group.
 - [x] Reproducibility reports: others repeat a reaction and say if it worked.
+- [x] Discover: public notebooks, public profile and researcher rating.
 - [ ] **v1.0** – Inventory of chemicals; Play Store.

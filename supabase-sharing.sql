@@ -15,8 +15,9 @@
 --      "reaction_shares": ONE reaction shared (read only) with someone outside,
 --      "reports": reproducibility reports (someone repeated it: did it work?),
 --   5. new security rules for "items" and for the files.
---  (v0.12 added reaction_shares and reports: if you had run an older copy of
---   this file, just run the whole file again.)
+--   9. PUBLIC notebooks: "profiles" (public name), and the "Discover" search.
+--  (v0.12 added reaction_shares and reports, v0.13 public notebooks: if you
+--   had run an older copy of this file, just run the whole file again.)
 --
 --  Rule of the group: a reaction created in a shared notebook belongs to
 --  that notebook. If someone leaves (or is removed from) the notebook,
@@ -161,6 +162,29 @@ language sql stable security definer set search_path = public as $$
                    and (owner = auth.uid() or public.my_role(i.notebook_id) = 'owner'))
 $$;
 
+-- Is this reaction PUBLIC? = "Done", not deleted, in a notebook whose owner
+-- made it public (notebook data: "visibility": "public").
+create or replace function public.is_public_reaction(exp text, owner uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.items i
+    join public.items n on n.kind = 'notebook' and n.id = i.notebook_id
+                       and not n.deleted and n.data ->> 'visibility' = 'public'
+    where i.kind = 'experiment' and i.id = exp and i.user_id = owner
+      and not i.deleted and i.data ->> 'status' = 'done')
+$$;
+
+-- Is this file ("<folder>/<file id>") a spectrum or photo of a public reaction?
+-- (Papers, i.e. PDFs of articles, are never public: copyright.)
+create or replace function public.public_file(folder text, file text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.items i, jsonb_array_elements(i.data -> 'attachments') a
+    where i.kind = 'experiment' and i.user_id::text = folder
+      and a ->> 'id' = file and coalesce(a ->> 'category', '') <> 'paper'
+      and public.is_public_reaction(i.id, i.user_id))
+$$;
+
 -- Share a notebook: its owner becomes the first member (role "owner")
 create or replace function public.share_notebook(nb text) returns void
 language plpgsql security definer set search_path = public as $$
@@ -197,12 +221,14 @@ revoke execute on function
   public.my_role(text), public.is_shared(text), public.can_write(text),
   public.may_save(text, text, uuid, text),
   public.shared_with_me(text, uuid), public.can_share(text, uuid),
+  public.is_public_reaction(text, uuid), public.public_file(text, text),
   public.share_notebook(text), public.accept_invitation(text)
 from public, anon;
 grant execute on function
   public.my_role(text), public.is_shared(text), public.can_write(text),
   public.may_save(text, text, uuid, text),
   public.shared_with_me(text, uuid), public.can_share(text, uuid),
+  public.is_public_reaction(text, uuid), public.public_file(text, text),
   public.share_notebook(text), public.accept_invitation(text)
 to authenticated;
 
@@ -343,8 +369,13 @@ create policy "reaction shares: remove" on public.reaction_shares
 -- REPRODUCIBILITY REPORTS: whoever can see a reaction can read its reports
 -- and, if it is not his/her own reaction, add one (never anonymous: the
 -- account and e-mail are saved). The author of the reaction can answer.
-grant select, insert, delete on public.reports to authenticated;
+grant insert, delete on public.reports to authenticated;
 grant update (reply, replied_at) on public.reports to authenticated; -- only the answer
+-- Reading: every column EXCEPT the e-mail (reports of public reactions are
+-- seen by strangers: they see the public name of the profile instead).
+revoke select on public.reports from authenticated;
+grant select (id, experiment_id, author_id, user_id, outcome, yield_percent,
+              notes, reply, replied_at, created_at) on public.reports to authenticated;
 revoke all on public.reports from anon;
 alter table public.reports enable row level security;
 
@@ -352,21 +383,23 @@ alter table public.reports enable row level security;
 drop policy if exists "reports: read" on public.reports;
 create policy "reports: read" on public.reports
   for select to authenticated
-  using (exists (select 1 from public.items i
-                 where i.kind = 'experiment' and i.id = reports.experiment_id
-                   and i.user_id = reports.author_id));
+  using (public.is_public_reaction(experiment_id, author_id)
+         or exists (select 1 from public.items i
+                    where i.kind = 'experiment' and i.id = reports.experiment_id
+                      and i.user_id = reports.author_id));
 
+-- (The e-mail is filled in by the server itself: column default above.)
 drop policy if exists "reports: add" on public.reports;
 create policy "reports: add" on public.reports
   for insert to authenticated
   with check (
     user_id = auth.uid()
     and author_id <> auth.uid()           -- nobody reports on his/her own reaction
-    and email is not distinct from (auth.jwt() ->> 'email')
     and reply is null and replied_at is null
-    and exists (select 1 from public.items i
-                where i.kind = 'experiment' and i.id = reports.experiment_id
-                  and i.user_id = reports.author_id and not i.deleted));
+    and (public.is_public_reaction(experiment_id, author_id)
+         or exists (select 1 from public.items i
+                    where i.kind = 'experiment' and i.id = reports.experiment_id
+                      and i.user_id = reports.author_id and not i.deleted)));
 
 drop policy if exists "reports: answer" on public.reports;
 create policy "reports: answer" on public.reports
@@ -391,7 +424,9 @@ create policy "files: read" on storage.objects
     or exists (select 1 from public.items i
                where i.kind = 'experiment' and not i.deleted
                  and i.user_id::text = (storage.foldername(name))[1]
-                 and i.data -> 'attachments' @> jsonb_build_array(jsonb_build_object('id', storage.filename(name))))));
+                 and i.data -> 'attachments' @> jsonb_build_array(jsonb_build_object('id', storage.filename(name))))
+    -- spectra and photos of PUBLIC reactions (not the papers)
+    or public.public_file((storage.foldername(name))[1], storage.filename(name))));
 
 -- Upload: my folder, or (owner of the notebook) the folder of the author of a reaction of it
 drop policy if exists "files: upload own" on storage.objects;
@@ -419,3 +454,85 @@ create policy "files: update" on storage.objects
                  and i.data -> 'attachments' @> jsonb_build_array(jsonb_build_object('id', storage.filename(name))))));
 
 -- Delete: only in my own folder ("files: delete own" from supabase-setup.sql stays)
+
+
+-- 9. PUBLIC NOTEBOOKS AND "DISCOVER" ---------------------------------
+-- The owner of a notebook can make it public (in the app: edit the notebook).
+-- Then its reactions marked "Done" can be found in "Discover" by any
+-- researcher WITH AN ACCOUNT, with their spectra and photos (never the
+-- papers, never e-mails). They can repeat them and send reports.
+
+-- Public profile: the name (and institution) that strangers see instead of the e-mail
+create table if not exists public.profiles (
+  user_id      uuid        primary key default auth.uid() references auth.users on delete cascade,
+  display_name text        not null check (char_length(btrim(display_name)) between 2 and 80),
+  institution  text        check (char_length(institution) <= 120),
+  updated_at   timestamptz not null default now()
+);
+
+grant select, insert, update, delete on public.profiles to authenticated;
+revoke all on public.profiles from anon;
+alter table public.profiles enable row level security;
+
+drop policy if exists "profiles: read" on public.profiles;
+create policy "profiles: read" on public.profiles
+  for select to authenticated using (true);           -- public names: everybody with an account
+
+drop policy if exists "profiles: own" on public.profiles;
+create policy "profiles: own" on public.profiles
+  for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Search of public reactions. "search" looks in code, title, tags, procedure,
+-- compounds (name and SMILES) and the public name / institution of the author.
+-- "author" (optional) = only the reactions of that person.
+-- What comes out has NO e-mails and NO papers.
+create or replace function public.discover(search text default '', author uuid default null, max_rows int default 60)
+returns table (experiment_id text, owner_id uuid, data jsonb, author_name text, institution text,
+               reproduced int, partial int, failed int, updated_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select i.id, i.user_id,
+    jsonb_set(i.data - 'ownerEmail' - 'sharedBy' - 'history', '{attachments}',
+      coalesce(jsonb_path_query_array(i.data -> 'attachments', '$[*] ? (@.category != "paper")'), '[]'::jsonb)),
+    p.display_name, p.institution,
+    (select count(*) from public.reports r where r.experiment_id = i.id and r.author_id = i.user_id and r.outcome = 'reproduced')::int,
+    (select count(*) from public.reports r where r.experiment_id = i.id and r.author_id = i.user_id and r.outcome = 'partial')::int,
+    (select count(*) from public.reports r where r.experiment_id = i.id and r.author_id = i.user_id and r.outcome = 'failed')::int,
+    i.updated_at
+  from public.items i
+  join public.items n on n.kind = 'notebook' and n.id = i.notebook_id
+                     and not n.deleted and n.data ->> 'visibility' = 'public'
+  left join public.profiles p on p.user_id = i.user_id
+  where auth.uid() is not null                       -- only with an account
+    and i.kind = 'experiment' and not i.deleted and i.data ->> 'status' = 'done'
+    and (author is null or i.user_id = author)
+    and (coalesce(btrim(search), '') = '' or position(lower(btrim(search)) in lower(concat_ws(' ',
+          i.data ->> 'code', i.data ->> 'title', i.data ->> 'tags', i.data ->> 'procedure',
+          p.display_name, p.institution,
+          (select string_agg(concat_ws(' ', c ->> 'name', c ->> 'smiles'), ' ')
+           from jsonb_array_elements(coalesce(i.data -> 'components', '[]'::jsonb)) c)))) > 0)
+  order by i.updated_at desc
+  limit least(greatest(max_rows, 1), 200)
+$$;
+
+-- Rating of a researcher, calculated from the reports on his/her PUBLIC
+-- reactions (nobody can give stars: only real repetitions count).
+create or replace function public.user_stats(uid uuid) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'reactions', (select count(*) from public.items i
+                  where i.kind = 'experiment' and i.user_id = uid and not i.deleted
+                    and i.data ->> 'status' = 'done' and public.is_public_reaction(i.id, uid)),
+    'tested',     (select count(distinct r.experiment_id) from public.reports r
+                   where r.author_id = uid and public.is_public_reaction(r.experiment_id, uid)),
+    'reproduced', (select count(*) from public.reports r
+                   where r.author_id = uid and r.outcome = 'reproduced' and public.is_public_reaction(r.experiment_id, uid)),
+    'partial',    (select count(*) from public.reports r
+                   where r.author_id = uid and r.outcome = 'partial' and public.is_public_reaction(r.experiment_id, uid)),
+    'failed',     (select count(*) from public.reports r
+                   where r.author_id = uid and r.outcome = 'failed' and public.is_public_reaction(r.experiment_id, uid)))
+  where auth.uid() is not null
+$$;
+
+revoke execute on function public.discover(text, uuid, int), public.user_stats(uuid) from public, anon;
+grant execute on function public.discover(text, uuid, int), public.user_stats(uuid) to authenticated;

@@ -60,6 +60,11 @@
         <svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z M15.5 15.5L20 20"/></svg>
         <span data-i18n="menu.search">Search</span>
       </button>
+      <!-- Public reactions of other researchers (discover.js). Globe icon. -->
+      <button type="button" data-view="view-discover">
+        <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M3 12h18 M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9 M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg>
+        <span data-i18n="menu.discover">Discover</span>
+      </button>
     </nav>
 
     <!-- Notebooks and recent reactions (sidebar.js fills them) -->
@@ -130,6 +135,7 @@
           <p class="muted" id="current-notebook-description"></p>
           <!-- "👥 Shared · 3 people · your role: member" (sharing.js) -->
           <p class="sharing-line" id="current-notebook-sharing" hidden></p>
+          <p class="sharing-line" id="current-notebook-public" hidden data-i18n="discover.notebookLine"></p>
         </div>
         <div class="view-header-buttons">
           <!-- Opens the "Share" window (sharing.js) -->
@@ -228,6 +234,20 @@
       <ul class="card-list" id="search-results"></ul>
     </section>
 
+    <!-- ===================== VIEW: DISCOVER (discover.js) ===================== -->
+    <section id="view-discover" hidden>
+      <h2 data-i18n="discover.title">Discover</h2>
+      <p class="muted" data-i18n="discover.explanation"></p>
+      <div class="discover-search">
+        <input type="search" id="discover-search" data-i18n-placeholder="discover.placeholder">
+        <button type="button" class="btn-primary" id="btn-discover-search" data-i18n="discover.search">Search</button>
+      </div>
+      <!-- Rating of one researcher, when looking at his/her reactions -->
+      <div class="card discover-author" id="discover-author" hidden></div>
+      <p class="muted" id="discover-status"></p>
+      <ul class="card-list" id="discover-list"></ul>
+    </section>
+
     <!-- ===================== VIEW 4: EXPERIMENT EDITOR ===================== -->
     <!-- "hidden" hides it at first; app.js shows it when an experiment is opened -->
     <section id="view-editor" hidden>
@@ -245,6 +265,8 @@
 
         <!-- Someone else's reaction in a shared notebook (read only). app.js fills it. -->
         <div class="shared-banner" id="shared-banner" hidden></div>
+        <!-- My reaction in a public notebook (discover.js) -->
+        <p class="public-note" id="public-note" hidden data-i18n="discover.publicNote"></p>
 
         <!-- Tabs: each button shows the panel whose id is in data-panel -->
         <nav class="tabs">
@@ -529,6 +551,14 @@
       <label><span data-i18n="notebookDialog.description">Description (optional)</span>
         <textarea name="description" rows="3"></textarea>
       </label>
+      <!-- Private / public (discover.js) -->
+      <label><span data-i18n="notebookDialog.visibility">Visibility</span>
+        <select name="visibility">
+          <option value="private" data-i18n="notebookDialog.private">Private</option>
+          <option value="public" data-i18n="notebookDialog.publicOption">Public (in Discover)</option>
+        </select>
+      </label>
+      <p class="muted" data-i18n="notebookDialog.visibilityHelp"></p>
       <div class="actions-row">
         <button type="submit" class="btn-primary" data-i18n="editor.save">Save</button>
         <button type="button" id="btn-cancel-notebook" data-i18n="notebookDialog.cancel">Cancel</button>
@@ -616,6 +646,8 @@
     <h3 data-i18n="sync.title">Account and sync</h3>
     <!-- sync.js fills this box -->
     <div id="sync-panel"></div>
+    <!-- Public profile: the name strangers see in Discover (discover.js) -->
+    <div id="profile-panel" hidden></div>
 
     <div class="actions-row dialog-close">
       <button type="button" id="btn-close-settings" class="btn-primary" data-i18n="settings.close">Close</button>
@@ -690,6 +722,7 @@
   <script src="backup.js"></script>
   <script src="sync.js"></script>
   <script src="sharing.js"></script>
+  <script src="discover.js"></script>
   <script src="sidebar.js"></script>
   <script src="app.js"></script>
 </body>

@@ -60,7 +60,8 @@ function paintSidebar() {
     const active = notebook.id === currentNotebookId && activeView === 'view-notebook';
     // 👥 = shared notebook (sharing.js)
     const count = String(notebookExperiments(notebook.id).length);
-    const detail = notebookRole(notebook.id) ? '👥 ' + count : count;
+    let detail = notebookRole(notebook.id) ? '👥 ' + count : count;
+    if (notebook.visibility === 'public') detail = '🌐 ' + detail; // public (discover.js)
     sidebarNotebooks.append(sidebarItem(notebook.name, detail, active, () => {
       if (!canLeaveEditor()) return;
       setCurrentNotebook(notebook.id);
@@ -101,6 +102,7 @@ function paintTopTitle() {
     'view-notebook': currentNotebook()?.name,
     'view-notebooks': t('menu.notebooks'),
     'view-search': t('menu.search'),
+    'view-discover': t('menu.discover'),
     'view-editor': current?.code,
   };
   document.getElementById('top-title').textContent = titles[activeView] || 'ReacTrack';

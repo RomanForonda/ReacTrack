@@ -110,6 +110,7 @@ function paintNotebooks() {
     header.append(create('strong', '', notebook.name));
     const badges = create('span', 'card-status');
     const role = notebookRole(notebook.id); // shared? (sharing.js)
+    if (notebook.visibility === 'public') badges.append(create('span', 'status-badge badge-public', '🌐 ' + t('notebookDialog.public')));
     if (role) badges.append(create('span', 'status-badge badge-shared', '👥 ' + t('role.' + role)));
     if (notebook.id === currentNotebookId) {
       badges.append(create('span', 'status-badge badge-current', t('notebooks.current')));
@@ -176,6 +177,8 @@ function openNotebookDialog(notebook = null) {
   notebookForm.elements.name.value = notebook?.name ?? '';
   notebookForm.elements.prefix.value = notebook?.prefix ?? '';
   notebookForm.elements.description.value = notebook?.description ?? '';
+  // Private (default) or public: its "Done" reactions appear in Discover (discover.js)
+  notebookForm.elements.visibility.value = notebook?.visibility ?? 'private';
   // Only an empty notebook can be deleted (so reactions are never lost)
   document.getElementById('btn-delete-notebook').hidden =
     !notebook || notebookExperiments(notebook.id).length > 0;
@@ -193,8 +196,10 @@ notebookForm.addEventListener('submit', () => {
     // Prefix in capitals and without spaces: "lig " → "LIG"
     prefix: notebookForm.elements.prefix.value.trim().toUpperCase().replace(/\s+/g, ''),
     description: notebookForm.elements.description.value.trim(),
+    visibility: notebookForm.elements.visibility.value, // 'private' or 'public'
     modified: new Date().toISOString(), // date of the last change (for the synchronisation)
   };
+  const becomesPublic = data.visibility === 'public' && editingNotebook?.visibility !== 'public';
   if (editingNotebook) {
     Object.assign(editingNotebook, data); // copies the new data on top
   } else {
@@ -205,6 +210,9 @@ notebookForm.addEventListener('submit', () => {
   saveNotebooks();
   paintNotebooks();
   paintSidebar(); // (sidebar.js)
+  if (activeView === 'view-notebook') paintNotebook(); // (app.js)
+  // Just made public: without a public name, offer to fill it in (discover.js)
+  if (becomesPublic) setTimeout(askForProfileIfMissing, 100);
 });
 
 document.getElementById('btn-cancel-notebook').addEventListener('click', () => {

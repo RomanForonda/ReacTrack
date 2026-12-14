@@ -36,6 +36,7 @@ function isMine(item) {
 
 // May I change this reaction?
 function canEdit(exp) {
+  if (exp.isPublic) return false; // opened from Discover (discover.js): never edited there
   const role = notebookRole(exp.notebookId);
   if (role === 'owner') return true;
   if (role === 'reader') return false;
@@ -57,7 +58,8 @@ function canEditNotebook(notebook) {
 function authorLabel(exp) {
   if (isMine(exp)) return notebookRole(exp.notebookId) ? t('share.you') : '';
   // someone else's: from the people of my notebooks, or who shared it with me
-  return syncState.people[exp.ownerId] || exp.ownerEmail || exp.sharedBy || '?';
+  // (publicAuthor: public name, for a reaction opened from Discover)
+  return exp.publicAuthor || syncState.people[exp.ownerId] || exp.ownerEmail || exp.sharedBy || '?';
 }
 
 
@@ -112,6 +114,7 @@ async function fetchSharing() {
   // Single reactions shared with me, and how many reproducibility reports each reaction has
   const sharedWithMe = await fetchSharedWithMe();
   const reportCounts = await fetchReportCounts();
+  await fetchMyProfile(); // my public name, for Discover (discover.js)
 
   const changed = JSON.stringify([before, syncState.people, syncState.invitations, syncState.openComments,
     syncState.sharedWithMe, syncState.reportCounts])
@@ -470,6 +473,9 @@ function paintNotebookSharing(notebook) {
     const count = (syncState.members[notebook.id] ?? []).length || 1;
     line.textContent = t('share.sharedLine', { count, role: t('role.' + role) });
   }
+  // Public notebook: its "Done" reactions are in Discover (discover.js)
+  document.getElementById('current-notebook-public').hidden = notebook.visibility !== 'public';
+
   const shareButton = document.getElementById('btn-share-notebook');
   shareButton.hidden = !syncClient;
   shareButton.textContent = canEditNotebook(notebook) ? t('share.button') : t('share.people');
@@ -799,7 +805,7 @@ function reportSummaryShort(counts) {
 
 async function paintReports() {
   const exp = current;
-  const saved = experiments.some(e => e.id === exp.id) || isSharedWithMe(exp.id);
+  const saved = experiments.some(e => e.id === exp.id) || isSharedWithMe(exp.id) || exp.isPublic;
   const shown = Boolean(syncUser && saved && syncState.reportsReady !== false);
   reportsBox.hidden = !shown;
   if (!shown) return;
@@ -813,8 +819,12 @@ async function paintReports() {
     return;
   }
   reportsStatus.textContent = '…';
-  const { data, error } = await syncClient.from('reports').select('*')
+  // (Not the e-mail: the reports of public reactions are seen by strangers)
+  const { data, error } = await syncClient.from('reports')
+    .select('id, experiment_id, author_id, user_id, outcome, yield_percent, notes, reply, replied_at, created_at')
     .eq('experiment_id', exp.id).eq('author_id', exp.ownerId || syncUser.id).order('created_at');
+  // Public names of the people who reported (profiles, discover.js)
+  const names = await reporterNames(data ?? []);
   if (current !== exp) return; // another reaction was opened meanwhile
   if (error) {
     reportsStatus.textContent = error.message;
@@ -833,7 +843,7 @@ async function paintReports() {
     const badge = create('span', 'status-badge outcome-' + report.outcome, t('reports.badge.' + report.outcome));
     const head = create('div', 'comment-head');
     head.append(
-      create('strong', '', isMe ? t('share.you') : (report.email || '?')),
+      create('strong', '', isMe ? t('share.you') : names[report.user_id]),
       create('span', 'muted', formatDateTime(report.created_at)),
       badge,
     );

@@ -378,6 +378,7 @@ function syncPanelButton(textKey, action, className = '') {
 
 function paintSyncPanel() {
   paintAccount(); // name in the side bar (sidebar.js)
+  paintProfilePanel(); // public profile, under the account (discover.js)
   syncPanel.innerHTML = '';
 
   if (!syncClient) { // config.js not filled in

@@ -1825,3 +1825,69 @@ dialog {
 .leave-policy select {
   width: 100%;
 }
+
+/* ---------- Discover (v0.13) ---------- */
+
+/* Search box and button on the same row */
+.discover-search {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.discover-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The researcher's name looks like a link */
+.author-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.discover-by {
+  margin-top: 0.3rem;
+  font-size: 0.85rem;
+}
+
+/* Box with the researcher's rating, above the list */
+.discover-author {
+  margin-bottom: 0.75rem;
+}
+
+.author-rating {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+}
+
+/* Green badge of public notebooks; neutral badge with the reports */
+.badge-public {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-reports {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+/* Reminder in the editor: this reaction can be seen in Discover */
+.public-note {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 0.9rem;
+}
+
+#profile-panel input {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
