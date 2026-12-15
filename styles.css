@@ -486,6 +486,7 @@ fieldset {
   padding: 1.1rem 1.1rem 0.6rem;
   margin: 0 0 1rem;
   min-width: 0; /* without this, a wide table stretches the card off the phone screen */
+  position: relative; /* the "?" of the help is placed in its top corner */
 }
 
 legend {
@@ -497,7 +498,9 @@ legend {
   font-size: 1rem;
 }
 
-legend + * {
+/* Everything after the title goes below it ("~": any of them, also when
+   the first one is hidden, like the summary of an unfolded section) */
+legend ~ * {
   clear: both;
 }
 
@@ -847,20 +850,15 @@ td input {
 }
 
 /* Narrow numeric columns: more room for the name.
-   At least 4.4rem; wider if the screen has room. */
-.components-table td input[type="number"] {
+   At least 4.4rem; wider if the screen has room.
+   (The number fields are text fields with inputmode="decimal", so
+   "1,5" also works: decimal.js. They have no ▲▼ arrows.) */
+.components-table td input[inputmode="decimal"] {
   width: 100%;
   min-width: 4.4rem;
   padding: 0.4rem 0.4rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  -moz-appearance: textfield; /* no ▲▼ arrows (Firefox): they hid the decimals */
-}
-
-.components-table td input[type="number"]::-webkit-inner-spin-button,
-.components-table td input[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none; /* no ▲▼ arrows (Chrome, Safari, Edge) */
-  margin: 0;
 }
 
 .components-table .c-name,
@@ -2068,7 +2066,7 @@ dialog {
     grid-column: 1 / -1; /* name and SMILES: the whole width */
   }
 
-  .components-table td input[type="number"],
+  .components-table td input[inputmode="decimal"],
   .components-table .c-name,
   .components-table .c-smiles {
     min-width: 0;
@@ -2084,15 +2082,490 @@ dialog {
   }
 }
 
-/* Phone: the Save bar on ONE line (the other buttons slide sideways),
-   so it does not cover half of the screen */
+
+/* =============================================================
+   LOOK v0.16: a simpler editor, made for the phone
+   ============================================================= */
+
+/* --- Foldable sections (sections.js) ---
+   The title of each section is a button as wide as the card, with an
+   arrow on the right. Folded: only the title and a short summary. */
+.section-toggle {
+  width: 100%;
+  min-height: 40px;
+  margin: -0.45rem 0 -0.3rem; /* the same height as a normal title */
+  padding: 0;
+  justify-content: space-between;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 650;
+  font-size: 1rem;
+  text-align: left;
+}
+
+.section-toggle:hover {
+  background: transparent;
+  color: var(--color-primary);
+}
+
+.section-toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.chevron {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s;
+}
+
+/* Folded: the arrow points to the right */
+fieldset.folded .chevron {
+  transform: rotate(-90deg);
+}
+
+fieldset.folded {
+  padding-bottom: 0.9rem;
+}
+
+fieldset.folded > legend {
+  margin-bottom: 0.35rem;
+}
+
+/* Folded: everything is hidden except the title, the summary and the few
+   things marked "keep-when-folded" (scheme, reaction hazards) */
+fieldset.folded > :not(legend, .section-summary, .keep-when-folded) {
+  display: none !important;
+}
+
+/* The summary is only shown while the section is folded */
+fieldset:not(.folded) > .section-summary {
+  display: none;
+}
+
+.section-summary {
+  font-size: 0.9rem;
+  color: var(--color-text);
+}
+
+.section-summary .muted {
+  margin: 0;
+}
+
+/* Long texts (procedure, notes): only the first 2 lines */
+.summary-text {
+  margin: 0;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Compounds, one per line, with the colour of their role on the left */
+.summary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.summary-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  padding-left: 0.55rem;
+  border-left: 3px solid var(--color-border);
+}
+.summary-list li[data-role="reactant"] { border-left-color: #2563eb; }
+.summary-list li[data-role="catalyst"] { border-left-color: #9333ea; }
+.summary-list li[data-role="solvent"]  { border-left-color: #0891b2; }
+.summary-list li[data-role="product"]  { border-left-color: #16a34a; }
+
+.summary-list .muted {
+  font-size: 0.82rem;
+}
+
+/* The folded scheme: smaller and on one line */
+fieldset.folded .scheme {
+  zoom: 0.6;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+}
+
+fieldset.folded .scheme > * {
+  flex-shrink: 0;
+}
+
+/* "Fold all / Unfold all", on the right above the sections */
+.section-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.4rem 0 0.6rem;
+}
+
+/* --- Status: four coloured buttons (only one chosen) --- */
+.field {
+  margin-bottom: 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.status-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+}
+
+.status-choice label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-field);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.status-choice label:hover {
+  background: var(--color-hover);
+}
+
+/* The round radio button itself is invisible: the whole pill is the button */
+.status-choice input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.status-choice label:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* The chosen one: with the colour of its status (as on the cards) */
+.status-choice label:has(input:checked) {
+  font-weight: 650;
+  border-color: currentColor;
+}
+.status-choice label[data-status="planned"]:has(input:checked) { background: #e5e7eb; color: #334155; }
+.status-choice label[data-status="running"]:has(input:checked) { background: #fef3c7; color: #92400e; }
+.status-choice label[data-status="done"]:has(input:checked)    { background: #dcfce7; color: #166534; }
+.status-choice label[data-status="failed"]:has(input:checked)  { background: #fee2e2; color: #991b1b; }
+[data-theme="dark"] .status-choice label[data-status="planned"]:has(input:checked) { background: #374151; color: #e5e7eb; }
+[data-theme="dark"] .status-choice label[data-status="running"]:has(input:checked) { background: #78350f; color: #fde68a; }
+[data-theme="dark"] .status-choice label[data-status="done"]:has(input:checked)    { background: #14532d; color: #bbf7d0; }
+[data-theme="dark"] .status-choice label[data-status="failed"]:has(input:checked)  { background: #7f1d1d; color: #fecaca; }
+
+/* Closed reaction: the status cannot be changed */
+.status-choice label:has(input:disabled) {
+  cursor: default;
+}
+.status-choice label:has(input:disabled:not(:checked)) {
+  opacity: 0.45;
+}
+
+/* --- Help: a small "?" in the top corner of the card --- */
+.help-icon {
+  margin: 0;
+}
+
+.help-icon > summary {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.1rem;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--color-border);
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 700;
+  list-style: none; /* without the little triangle */
+}
+
+.help-icon > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* In foldable sections the arrow is in the corner: the "?" goes to its left */
+fieldset[data-section] > .help-icon > summary {
+  right: 3rem;
+}
+
+.help-icon[open] > summary {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+/* The help text, open: a soft box below the title */
+.help-icon[open] {
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  background: var(--color-hover);
+}
+
+/* --- Editor bar: [Save]  Unsaved changes  [⋯] (editor-bar.js) --- */
+.editor-actions {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.save-state {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+.save-state[data-state="unsaved"] { color: #b45309; font-weight: 600; }
+.save-state[data-state="saved"]   { color: #15803d; }
+[data-theme="dark"] .save-state[data-state="unsaved"] { color: #fbbf24; }
+[data-theme="dark"] .save-state[data-state="saved"]   { color: #4ade80; }
+
+.more-wrapper {
+  position: relative;
+  margin-left: auto;
+}
+
+#btn-more {
+  width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  color: var(--color-text);
+}
+
+#btn-more svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* The menu opens UPWARDS, above the ⋯ button */
+.more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 0.35rem;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+}
+
+.more-menu button {
+  justify-content: flex-start;
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.more-menu button:hover {
+  background: var(--color-hover);
+}
+
+/* "Delete": in red and separated from the rest by a line */
+.more-menu .btn-danger {
+  margin-top: 0.3rem;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0 0 10px 10px;
+  color: var(--color-danger);
+}
+
+/* --- Setting "Show hazard pictograms" off (safety.js) --- */
+.hide-ghs .c-ghs,
+.hide-ghs .hazard-summary {
+  display: none !important;
+}
+
+/* --- Settings: groups and an on/off switch --- */
+#settings-dialog h3.settings-group {
+  margin-top: 0.25rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.switch-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.switch-title {
+  display: block;
+  font-size: 0.95rem;
+  color: var(--color-text);
+}
+
+.switch-row small {
+  display: block;
+  margin-top: 0.15rem;
+  font-weight: 400;
+}
+
+/* The checkbox drawn as a switch: a grey pill that turns blue, with a
+   white circle that moves to the right when it is on */
+.switch-row input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 42px;
+  height: 24px;
+  margin: 0.1rem 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-border);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch-row input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+
+.switch-row input:checked {
+  background: var(--color-primary);
+}
+
+.switch-row input:checked::before {
+  transform: translateX(18px);
+}
+
+/* --- Printed report: small pictograms in the table --- */
+.report-ghs img.ghs {
+  width: 18px;
+  height: 18px;
+}
+
+.report-hazards {
+  margin: 0.5rem 0 0;
+}
+
+/* --- Phone: each compound card can be folded (components.js) ---
+   Folded: only the name and the amounts ("1.2 eq · 2.4 mmol · 245 mg").
+   Tapping it opens all the fields; the ▴ in the corner folds it again.
+   On a computer this does not exist: the whole table is always there. */
+.c-row-summary,
+.c-row-close {
+  display: none;
+}
+
 @media (max-width: 699px) {
-  .editor-actions {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .components-table tr {
+    position: relative;
   }
-  .editor-actions > * {
-    flex-shrink: 0;
+
+  .components-table tr:not(.row-open) {
+    display: block;
+    padding: 0.45rem 0.65rem 0.45rem 0.8rem;
+  }
+
+  .components-table tr:not(.row-open) > td:not(:first-child),
+  .components-table tr:not(.row-open) td:first-child > :not(.c-row-summary, .c-extra) {
+    display: none;
+  }
+
+  .components-table tr:not(.row-open) .c-row-summary {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 40px;
+    padding-right: 1.8rem;
+    cursor: pointer;
+  }
+
+  /* A small "v" on the right: it can be unfolded */
+  .c-row-summary::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 0.9rem;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--color-muted);
+    border-bottom: 2px solid var(--color-muted);
+    transform: translateY(-70%) rotate(45deg);
+  }
+
+  .c-row-data {
+    margin: 0;
+    font-size: 0.8rem;
+  }
+
+  .components-table tr.row-open .c-row-close {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+
+  .c-row-close svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .c-row-summary:focus-visible,
+  .c-row-close:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: 8px;
   }
 }

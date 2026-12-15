@@ -293,8 +293,16 @@
         <!-- ========== TAB 1: experiment data ========== -->
         <div class="panel" id="panel-data">
 
-        <fieldset>
-          <legend data-i18n="general.title">General data</legend>
+        <!-- FOLDABLE SECTIONS (sections.js): tapping the title of a section
+             (the button inside <legend>) folds it. Folded, it shows only its
+             title and a short summary. data-section is its name (it is used
+             to remember which sections you keep folded). -->
+        <div class="section-tools">
+          <button type="button" class="btn-small" id="btn-fold-all" data-i18n="sections.collapseAll">Fold all</button>
+        </div>
+
+        <fieldset data-section="general">
+          <legend><button type="button" class="section-toggle"><span data-i18n="general.title">General data</span></button></legend>
           <div class="grid">
             <!-- name="..." must match the FIELDS list in app.js -->
             <label><span data-i18n="general.code">Code</span>
@@ -306,14 +314,18 @@
             <label><span data-i18n="general.reactionTitle">Title</span>
               <input name="title" data-i18n-placeholder="general.titlePlaceholder">
             </label>
-            <label><span data-i18n="general.status">Status</span>
-              <select name="status">
-                <option value="planned" data-i18n="status.planned">Planned</option>
-                <option value="running" data-i18n="status.running">Running</option>
-                <option value="done" data-i18n="status.done">Done</option>
-                <option value="failed" data-i18n="status.failed">Failed</option>
-              </select>
-            </label>
+            <!-- Status: four coloured buttons (one tap) instead of a list.
+                 They are "radio" buttons: only one can be chosen. All share
+                 name="status", so form.elements.status.value still works. -->
+            <div class="field">
+              <span class="field-title" id="status-title" data-i18n="general.status">Status</span>
+              <div class="status-choice" role="radiogroup" aria-labelledby="status-title">
+                <label data-status="planned"><input type="radio" name="status" value="planned"><span data-i18n="status.planned">Planned</span></label>
+                <label data-status="running"><input type="radio" name="status" value="running"><span data-i18n="status.running">Running</span></label>
+                <label data-status="done"><input type="radio" name="status" value="done"><span data-i18n="status.done">Done</span></label>
+                <label data-status="failed"><input type="radio" name="status" value="failed"><span data-i18n="status.failed">Failed</span></label>
+              </div>
+            </div>
             <label><span data-i18n="general.notebook">Notebook</span>
               <!-- app.js fills it with the notebooks; changing it moves the reaction -->
               <select name="notebookId"></select>
@@ -324,20 +336,28 @@
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend data-i18n="scheme.title">Reaction scheme</legend>
-          <!-- app.js draws here: starting materials → products -->
-          <div class="scheme" id="scheme"></div>
-          <p class="muted" id="no-scheme" data-i18n="scheme.empty">
+        <fieldset data-section="scheme">
+          <legend><button type="button" class="section-toggle"><span data-i18n="scheme.title">Reaction scheme</span></button></legend>
+          <!-- app.js draws here: starting materials → products.
+               "keep-when-folded": still visible (smaller) when the section is folded -->
+          <div class="scheme keep-when-folded" id="scheme"></div>
+          <p class="muted keep-when-folded" id="no-scheme" data-i18n="scheme.empty">
             Add reactants and products with SMILES to see the scheme here.
           </p>
           <!-- Synthetic route: reactions before and after this one (route.js) -->
           <div class="route-box" id="route-box"></div>
         </fieldset>
 
-        <fieldset>
-          <legend data-i18n="components.title">Reagents and solvents</legend>
-          <!-- On the phone the table can be scrolled sideways -->
+        <fieldset data-section="components">
+          <legend><button type="button" class="section-toggle"><span data-i18n="components.title">Reagents and solvents</span></button></legend>
+          <!-- Help: a small "?" next to the title; tapping it opens the text -->
+          <details class="help help-icon">
+            <summary data-i18n-title="components.helpTitle">?</summary>
+            <strong data-i18n="components.helpTitle">How does the table work?</strong>
+            <!-- The list items are in i18n.js (components.help) -->
+            <ul data-i18n-html="components.help"></ul>
+          </details>
+          <!-- On the phone each compound is a small card -->
           <div class="table-scroll">
             <table class="components-table">
               <!-- No header row: each cell has its own small title (components.js) -->
@@ -350,24 +370,21 @@
                (Not right after the <legend>: the element after it must be visible.) -->
           <input name="scale" type="hidden">
           <button type="button" id="btn-add-component" data-i18n="components.add">+ Add compound</button>
-          <!-- components.js puts the hazard pictograms of the whole reaction here -->
-          <p class="hazard-summary" id="hazard-summary" hidden></p>
-          <details class="help">
-            <summary data-i18n="components.helpTitle">How does the table work?</summary>
-            <!-- The list items are in i18n.js (components.help) -->
-            <ul data-i18n-html="components.help"></ul>
-          </details>
+          <!-- components.js puts the hazard pictograms of the whole reaction here
+               (also visible with the section folded: safety first) -->
+          <p class="hazard-summary keep-when-folded" id="hazard-summary" hidden></p>
         </fieldset>
 
-        <fieldset>
-          <legend data-i18n="conditions.title">Conditions</legend>
+        <fieldset data-section="conditions">
+          <legend><button type="button" class="section-toggle"><span data-i18n="conditions.title">Conditions</span></button></legend>
           <div class="grid">
             <label><span data-i18n="conditions.temperature">Temperature</span>
               <input name="temperature" list="temperature-list" data-i18n-placeholder="conditions.temperaturePlaceholder">
             </label>
             <label><span data-i18n="conditions.time">Reaction time</span>
               <span class="field-with-unit">
-                <input name="time" type="number" step="any" min="0" inputmode="decimal">
+                <!-- inputmode="decimal": number keyboard; "1,5" is accepted too (decimal.js) -->
+                <input name="time" inputmode="decimal" autocomplete="off">
                 <select name="timeUnit">
                   <option value="h" data-i18n="unit.h">h</option>
                   <option value="min" data-i18n="unit.min">min</option>
@@ -395,14 +412,14 @@
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend data-i18n="procedure.title">Procedure</legend>
+        <fieldset data-section="procedure">
+          <legend><button type="button" class="section-toggle"><span data-i18n="procedure.title">Procedure</span></button></legend>
           <textarea name="procedure" rows="6" data-i18n-placeholder="procedure.placeholder"></textarea>
           <button type="button" id="btn-insert-time" class="btn-small" data-i18n="procedure.insertTime">🕒 Insert time</button>
         </fieldset>
 
-        <fieldset>
-          <legend data-i18n="purification.title">Purification</legend>
+        <fieldset data-section="purification">
+          <legend><button type="button" class="section-toggle"><span data-i18n="purification.title">Purification</span></button></legend>
           <label><span data-i18n="purification.method">Method</span>
             <select name="purification">
               <option value="">—</option>
@@ -421,8 +438,8 @@
           <textarea name="purificationDetails" rows="3" data-i18n-placeholder="purification.placeholder"></textarea>
         </fieldset>
 
-        <fieldset>
-          <legend data-i18n="notes.title">Notes</legend>
+        <fieldset data-section="notes">
+          <legend><button type="button" class="section-toggle"><span data-i18n="notes.title">Notes</span></button></legend>
           <textarea name="notes" rows="4" data-i18n-placeholder="notes.placeholder"></textarea>
         </fieldset>
 
@@ -432,6 +449,11 @@
         <div class="panel" id="panel-characterization" hidden>
           <fieldset>
             <legend data-i18n="characterization.filesTitle">Spectra and analysis files</legend>
+            <details class="help help-icon">
+              <summary data-i18n-title="characterization.helpTitle">?</summary>
+              <strong data-i18n="characterization.helpTitle">Which files can I add?</strong>
+              <ul data-i18n-html="characterization.help"></ul>
+            </details>
             <!-- characterization.js fills this list -->
             <ul class="spectrum-list" id="characterization-list"></ul>
             <p class="muted" id="no-characterization" data-i18n="characterization.empty">No spectra in this experiment yet.</p>
@@ -446,10 +468,6 @@
                 <input type="file" id="input-characterization-folder" webkitdirectory hidden>
               </label>
             </div>
-            <details class="help">
-              <summary data-i18n="characterization.helpTitle">Which files can I add?</summary>
-              <ul data-i18n-html="characterization.help"></ul>
-            </details>
           </fieldset>
 
           <fieldset>
@@ -489,15 +507,27 @@
           </fieldset>
         </div>
 
-        <!-- Outside the tabs: always visible (it stays stuck to the bottom of the screen) -->
+        <!-- Outside the tabs: always visible (it stays stuck to the bottom of the screen).
+             Only "Save" and the "⋯" button; the other actions are in the ⋯ menu
+             (editor-bar.js), so "Delete" is not one tap away from "Save". -->
         <div class="actions-row editor-actions">
           <button type="submit" class="btn-primary" id="btn-save" data-i18n="editor.save">Save</button>
-          <button type="button" id="btn-duplicate" data-i18n="editor.duplicate">Duplicate</button>
-          <button type="button" id="btn-print" data-i18n="editor.print">Print / PDF</button>
-          <button type="button" id="btn-labels" data-i18n="editor.labels">Vial labels</button>
-          <!-- Share this one reaction, read only, with someone outside (sharing.js) -->
-          <button type="button" id="btn-share-reaction" hidden data-i18n="reactionShare.button">Share reaction</button>
-          <button type="button" id="btn-delete" class="btn-danger" data-i18n="editor.delete">Delete experiment</button>
+          <!-- "Unsaved changes" / "Saved ✓" (editor-bar.js writes it) -->
+          <span class="save-state" id="save-state" aria-live="polite"></span>
+          <div class="more-wrapper">
+            <button type="button" class="icon-button" id="btn-more" aria-haspopup="menu" aria-expanded="false" data-i18n-title="editor.more">
+              <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+            </button>
+            <div class="more-menu" id="more-menu" role="menu" hidden>
+              <button type="button" role="menuitem" id="btn-duplicate" data-i18n="editor.duplicate">Duplicate</button>
+              <button type="button" role="menuitem" id="btn-print" data-i18n="editor.print">Print / PDF</button>
+              <button type="button" role="menuitem" id="btn-labels" data-i18n="editor.labels">Vial labels</button>
+              <!-- Share this one reaction, read only, with someone outside (sharing.js) -->
+              <button type="button" role="menuitem" id="btn-share-reaction" hidden data-i18n="reactionShare.button">Share reaction</button>
+              <!-- Last and in red, apart from the others -->
+              <button type="button" role="menuitem" id="btn-delete" class="btn-danger" data-i18n="editor.delete">Delete experiment</button>
+            </div>
+          </div>
         </div>
       </form>
 
@@ -530,7 +560,7 @@
             <label><input type="radio" name="report-outcome" value="failed"> <span data-i18n="reports.failed">✖ It did not work</span></label>
           </div>
           <label><span data-i18n="reports.yield">My yield (%) – optional</span>
-            <input type="number" id="report-yield" min="0" max="100" step="any" inputmode="decimal">
+            <input id="report-yield" inputmode="decimal" autocomplete="off">
           </label>
           <textarea id="report-notes" rows="2" maxlength="4000" data-i18n-placeholder="reports.notesPlaceholder"></textarea>
           <div class="actions-row">
@@ -650,6 +680,9 @@
   <!-- ===================== WINDOW: SETTINGS ===================== -->
   <dialog id="settings-dialog">
     <h2 data-i18n="settings.title">Settings</h2>
+
+    <!-- Group 1: appearance (language, light/dark, install) -->
+    <h3 class="settings-group" data-i18n="settings.groupAppearance">Appearance</h3>
     <label><span data-i18n="settings.language">Language</span>
       <!-- i18n.js handles it -->
       <select id="language-select">
@@ -657,7 +690,7 @@
         <option value="es">Español</option>
       </select>
     </label>
-    <label><span data-i18n="settings.theme">Appearance</span>
+    <label><span data-i18n="settings.theme">Theme</span>
       <!-- theme.js handles it -->
       <select id="theme-select">
         <option value="auto" data-i18n="settings.themeAuto">Automatic (like the device)</option>
@@ -671,6 +704,17 @@
       To install it: browser menu → “Add to home screen”.
     </p>
 
+    <!-- Group 2: how reactions are shown (safety.js handles the switch) -->
+    <h3 data-i18n="settings.groupReactions">Reactions</h3>
+    <label class="switch-row">
+      <input type="checkbox" id="setting-show-ghs">
+      <span>
+        <span class="switch-title" data-i18n="settings.showGhs">Show hazard pictograms (GHS)</span>
+        <small class="muted" data-i18n="settings.showGhsHint">In the compounds table, in the reaction hazards and in the printed report.</small>
+      </span>
+    </label>
+
+    <!-- Group 3: account -->
     <h3 data-i18n="sync.title">Account and sync</h3>
     <!-- sync.js fills this box -->
     <div id="sync-panel"></div>
@@ -752,6 +796,10 @@
   <script src="sharing.js"></script>
   <script src="discover.js"></script>
   <script src="sidebar.js"></script>
+  <script src="decimal.js"></script>
+  <script src="safety.js"></script>
+  <script src="sections.js"></script>
+  <script src="editor-bar.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

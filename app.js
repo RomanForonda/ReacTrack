@@ -27,6 +27,10 @@
 //   - timers.js     → reaction timers with alarm
 //   - report.js     → print / PDF, Supporting Information, vial labels
 //   - sync.js       → synchronisation between devices (Supabase account)
+//   - decimal.js    → "1,5" in a number field works like "1.5"
+//   - safety.js     → setting: show or hide the hazard pictograms (GHS)
+//   - sections.js   → foldable sections of the editor, with their summaries
+//   - editor-bar.js → bottom bar of the editor: ⋯ menu and "Unsaved changes"
 // =============================================================
 
 
@@ -195,6 +199,9 @@ function refreshTexts() {
     applyReadOnly();
     drawScheme();
     paintAttachments();
+    paintSectionSummaries(); // (sections.js)
+    paintFoldAllButton();
+    paintSaveState();        // (editor-bar.js)
   } else {
     paintView(activeView);
   }
@@ -369,12 +376,7 @@ function openEditor(experiment) {
 
   // Fill in the simple fields
   for (const field of FIELDS) {
-    const element = form.elements[field];
-    element.value = experiment[field] ?? '';
-    // A <select> without a saved value (older experiments) → first option
-    if (element.tagName === 'SELECT' && element.selectedIndex === -1) {
-      element.selectedIndex = 0;
-    }
+    setFieldValue(form.elements[field], experiment[field] ?? '');
   }
 
   // Fill in the components table (one empty row if there are none)
@@ -396,13 +398,35 @@ function openEditor(experiment) {
   applyReadOnly();
   recalculateComponents();
   hasUnsavedChanges = false;
+  setMoreMenu(false); // the ⋯ menu closed (editor-bar.js)
+  // Folded sections as last time; a reaction never saved: all unfolded (sections.js)
+  prepareSections(!experiments.some(e => e.id === experiment.id));
   showView('view-editor');
   drawScheme();
+  paintSectionSummaries(); // (sections.js)
+  paintSaveState();        // "Saved ✓"… (editor-bar.js)
   paintTagSuggestions();
   loadMissingSafety(); // pictograms of older compounds (components.js)
   paintComments(); // comments of the group, if the notebook is shared (sharing.js)
   paintReactionSharing(); // "Share reaction" button (sharing.js)
   paintReports(); // reproducibility reports (sharing.js)
+}
+
+// Puts a value in a field of the form.
+function setFieldValue(element, value) {
+  // A group of radio buttons (the Status buttons): check the one with that
+  // value, or the first one if there is none (older reactions)
+  if (element instanceof RadioNodeList) {
+    const options = [...element];
+    const chosen = options.find(option => option.value === value) ?? options[0];
+    for (const option of options) option.checked = option === chosen;
+    return;
+  }
+  element.value = value;
+  // A <select> without a saved value (older experiments) → first option
+  if (element.tagName === 'SELECT' && element.selectedIndex === -1) {
+    element.selectedIndex = 0;
+  }
 }
 
 // Everything that is in the form right now, as an object.

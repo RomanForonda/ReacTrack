@@ -100,6 +100,15 @@ Live version: https://romanforonda.github.io/ReacTrack/
   Save bar stays at the bottom of the screen while editing. Reaction cards show
   their status with a coloured line (grey planned, orange running, green done,
   red failed).
+- **v0.16** – A simpler editor, made for the phone. Each section (general data,
+  scheme, reagents, conditions…) **folds** by tapping its title: folded, it
+  shows only a short summary, and the app remembers which ones you keep folded.
+  On the phone each compound card also folds to one line (name and amounts).
+  Status is chosen with four coloured buttons. The bottom bar has only **Save**,
+  a note saying whether there are unsaved changes, and a **⋯** menu with the
+  other actions (Delete last, in red). Help texts are behind a small **?**.
+  Numbers accept a **decimal comma** (`1,5`). New setting: **show or hide the
+  hazard pictograms (GHS)** in the whole app and in the printed report.
 
 ## Cloud sync (one-time setup)
 

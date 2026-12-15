@@ -36,22 +36,46 @@ function conditionsText(exp) {
   ].filter(Boolean).join(', ');
 }
 
-// Static table of the compounds of a reaction
+// Static table of the compounds of a reaction.
+// With the setting "Show hazard pictograms" on (safety.js), an extra GHS column.
 function componentsTable(exp) {
   const components = exp.components ?? [];
   if (components.length === 0) return null;
+  const withGhs = showGhs();
   const table = create('table', 'report-table');
   const header = create('tr');
   for (const key of ['components.compound', 'components.role']) header.append(create('th', '', t(key)));
   for (const text of ['MW', 'mg', 'mmol', 'eq', 'mL']) header.append(create('th', '', text));
+  if (withGhs) header.append(create('th', '', 'GHS'));
   table.append(header);
   for (const c of components) {
     const row = create('tr');
     row.append(create('td', '', c.name || c.smiles), create('td', '', t('role.' + c.role)));
     for (const value of [c.mw, c.mass, c.mmol, c.equiv, c.volume]) row.append(create('td', 'number', value));
+    if (withGhs) {
+      const cell = create('td', 'report-ghs');
+      for (const code of c.ghs?.pictograms ?? []) cell.append(createPictogram(code)); // (components.js)
+      row.append(cell);
+    }
     table.append(row);
   }
   return table;
+}
+
+// "Reaction hazards:" with the pictograms of all the compounds together
+// (nothing if the setting is off or no compound has hazards)
+function hazardsBlock(exp) {
+  if (!showGhs()) return null;
+  const codes = new Set((exp.components ?? []).flatMap(c => c.ghs?.pictograms ?? []));
+  if (codes.size === 0) return null;
+  const block = create('p', 'hazard-summary report-hazards');
+  block.append(create('strong', '', t('components.hazards')));
+  for (const code of [...codes].sort()) {
+    const item = create('span', 'hazard');
+    item.append(createPictogram(code), t('ghs.' + code));
+    block.append(item);
+  }
+  return block;
 }
 
 // One reaction as a report. "complete" = everything (Print / PDF);
@@ -75,6 +99,7 @@ function reactionReport(exp, complete) {
   const parts = complete
     ? [
         componentsTable(exp),
+        hazardsBlock(exp),
         reportBlock(t('conditions.title'), [conditionsText(exp), exp.scale ? `${t('components.scale')}: ${exp.scale}` : '']
           .filter(Boolean).join(' · ')),
         reportBlock(t('procedure.title'), exp.procedure),
@@ -98,13 +123,21 @@ function reactionReport(exp, complete) {
 }
 
 // Puts the content in the print area, draws the schemes and opens the print window.
-function printContent(elements, documentTitle, experimentsById) {
+// "async": it waits for the pictures (GHS pictograms) to be loaded, or
+// they could be missing on the paper.
+async function printContent(elements, documentTitle, experimentsById) {
   printArea.innerHTML = '';
   printArea.append(...elements);
   for (const scheme of printArea.querySelectorAll('.report-scheme')) {
     const drawn = buildScheme(scheme, experimentsById.get(scheme.dataset.experimentId));
     if (!drawn) scheme.remove();
   }
+  const images = [...printArea.querySelectorAll('img')].filter(image => !image.complete);
+  await Promise.all(images.map(image => new Promise(done => {
+    image.addEventListener('load', done, { once: true });
+    image.addEventListener('error', done, { once: true });
+    setTimeout(done, 3000); // never wait more than 3 seconds
+  })));
   const previousTitle = document.title;
   document.title = documentTitle; // suggested name of the PDF file
   window.addEventListener('afterprint', () => {

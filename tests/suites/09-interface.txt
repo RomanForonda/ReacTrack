@@ -1,0 +1,161 @@
+# width 390   (a phone-sized screen for this suite)
+A
+# v0.16 interface: a reaction with compounds, on a phone, without an account
+# expect A sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('reactrack-language', 'es'); localStorage.setItem('reactrack-theme', 'light');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-1', name: 'Ligandos', prefix: 'LIG', description: '', created: now, modified: now }]));
+  localStorage.setItem('reactrack-experiments', JSON.stringify([{ id: 'exp-1', notebookId: 'nb-1', code: 'LIG-001', title: 'Litiación', date: '2026-12-01', status: 'running',
+    temperature: '-78 °C', time: '3', timeUnit: 'h', atmosphere: 'Ar', procedure: 'Línea 1\nLínea 2\nLínea 3',
+    components: [
+      { role: 'reactant', name: 'bromobenceno', mw: '157.01', mmol: '2', source: 'mmol', limiting: true, ghs: { pictograms: ['GHS07'], signal: 'Warning', statements: [] } },
+      { role: 'reactant', name: 'n-BuLi', mw: '64.06', equiv: '1.1', concentration: '2.5', source: 'equiv', ghs: { pictograms: ['GHS02', 'GHS05'], signal: 'Danger', statements: [] } },
+      { role: 'solvent', name: 'THF', mw: '72.11', density: '0.889', volume: '10', source: 'volume' },
+    ], attachments: [], created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-1');
+  setTimeout(() => location.reload(), 50);
+  return 'A sembrado';
+})()
+----
+A
+# Opening it: status buttons, everything unfolded, compound cards folded, "Guardado ✓"
+# expect "status":"running"
+# expect "folded":[]
+# expect "openRows":0
+# expect "state":"Guardado ✓"
+# expect n-BuLi
+# expect 1.1 eq
+(async () => {
+  await new Promise(r => setTimeout(r, 800));
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-1')));
+  await new Promise(r => setTimeout(r, 900));
+  return JSON.stringify({
+    status: form.elements.status.value,
+    folded: [...document.querySelectorAll('fieldset.folded')].map(f => f.dataset.section),
+    openRows: document.querySelectorAll('#components-body tr.row-open').length,
+    state: document.getElementById('save-state').textContent,
+    row2: document.querySelectorAll('#components-body tr')[1].querySelector('.c-row-summary').innerText,
+    menuHidden: document.getElementById('more-menu').hidden,
+  });
+})()
+----
+A
+# Folding "Reagents" and "Conditions": summaries, hazards still visible, preference remembered
+# expect "summary":"bromobenceno
+# expect -78 °C · 3 h · Ar
+# expect "hazardsVisible":true
+# expect "saved":{"components":true,"conditions":true}
+(async () => {
+  for (const name of ['components', 'conditions']) {
+    document.querySelector(`fieldset[data-section="${name}"] .section-toggle`).click();
+  }
+  await new Promise(r => setTimeout(r, 300));
+  const box = document.querySelector('fieldset[data-section="components"]');
+  document.querySelector('fieldset[data-section="scheme"]').scrollIntoView(); // (for the screenshot)
+  return JSON.stringify({
+    summary: box.querySelector('.section-summary').innerText,
+    conditions: document.querySelector('fieldset[data-section="conditions"] .section-summary').innerText,
+    tableVisible: box.querySelector('.table-scroll').offsetParent !== null,
+    hazardsVisible: document.getElementById('hazard-summary').offsetParent !== null,
+    saved: JSON.parse(localStorage.getItem('reactrack-folded-sections')),
+    foldAll: document.getElementById('btn-fold-all').textContent,
+  });
+})()
+----
+A
+# Decimal comma: "1,5" eq of n-BuLi becomes 1.5 and is calculated (3 mmol, 1.2 mL); unsaved note
+# expect "equiv":"1.5"
+# expect "mmol":"3"
+# expect "volume":"1.2"
+# expect "state":"● Cambios sin guardar"
+(async () => {
+  document.querySelector('fieldset[data-section="components"] .section-toggle').click(); // unfold again
+  const row = document.querySelectorAll('#components-body tr')[1];
+  row.querySelector('.c-row-summary').click(); // open the card
+  const field = row.querySelector('.c-equiv');
+  field.value = '1,5';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 700));
+  row.scrollIntoView(); // (for the screenshot)
+  return JSON.stringify({
+    open: row.classList.contains('row-open'),
+    equiv: field.value, mmol: row.querySelector('.c-mmol').value, volume: row.querySelector('.c-volume').value,
+    state: document.getElementById('save-state').textContent,
+  });
+})()
+----
+A
+# The ⋯ menu opens, and closes when tapping outside; Delete is inside it
+# expect "opened":true
+# expect "closed":true
+# expect "deleteInMenu":true
+(async () => {
+  document.getElementById('btn-more').click();
+  const opened = !document.getElementById('more-menu').hidden;
+  const deleteInMenu = !!document.querySelector('#more-menu #btn-delete') && !document.getElementById('btn-delete').hidden;
+  document.querySelector('#view-editor h2, .tabs').click();
+  const closed = document.getElementById('more-menu').hidden;
+  document.getElementById('btn-more').click(); // open again, for the screenshot
+  return JSON.stringify({ opened, closed, deleteInMenu });
+})()
+----
+A
+# Hazard pictograms OFF: hidden in the app and not in the report; ON again: back
+# expect "offApp":true
+# expect "offReport":false
+# expect "onReport":true
+# expect "onHazards":true
+(async () => {
+  const ghsSwitchEl = document.getElementById('setting-show-ghs');
+  ghsSwitchEl.checked = false; ghsSwitchEl.dispatchEvent(new Event('change'));
+  const offApp = document.getElementById('hazard-summary').offsetParent === null
+    && [...document.querySelectorAll('.c-ghs')].every(b => b.offsetParent === null);
+  const offReport = reactionReport(currentAsShown(), true).innerHTML.includes('GHS02');
+  ghsSwitchEl.checked = true; ghsSwitchEl.dispatchEvent(new Event('change'));
+  const report = reactionReport(currentAsShown(), true);
+  return JSON.stringify({ offApp, offReport, saved: localStorage.getItem('reactrack-show-ghs'),
+    onReport: report.innerHTML.includes('GHS02'), onHazards: !!report.querySelector('.report-hazards') });
+})()
+----
+A
+# Saving with the code empty and "General data" folded: the section unfolds to show the warning
+# expect "generalFolded":false
+# expect "view":"view-editor"
+(async () => {
+  document.querySelector('fieldset[data-section="general"] .section-toggle').click();
+  form.elements.code.value = '';
+  document.getElementById('btn-save').click();
+  await new Promise(r => setTimeout(r, 300));
+  return JSON.stringify({
+    generalFolded: document.querySelector('fieldset[data-section="general"]').classList.contains('folded'),
+    view: activeView,
+  });
+})()
+----
+A
+# Saving, opening again: "General" (folded by hand in step 7: unfolding it for the
+# warning does not change the preference) and "Conditions" still folded;
+# a NEW reaction: everything unfolded
+# expect "reopened":["general","conditions"]
+# expect "newOne":[]
+# expect "savedEquiv":"1.5"
+(async () => {
+  form.elements.code.value = 'LIG-001';
+  document.getElementById('btn-save').click();
+  await new Promise(r => setTimeout(r, 800));
+  const saved = experiments.find(e => e.id === 'exp-1');
+  openEditor(structuredClone(saved));
+  await new Promise(r => setTimeout(r, 500));
+  const reopened = [...document.querySelectorAll('fieldset.folded')].map(f => f.dataset.section);
+  showView('view-notebook');
+  document.querySelector('.new-reaction').click();
+  await new Promise(r => setTimeout(r, 500));
+  const newOne = [...document.querySelectorAll('fieldset.folded')].map(f => f.dataset.section);
+  const result = JSON.stringify({ reopened, newOne, savedEquiv: saved.components[1].equiv,
+    status: form.elements.status.value, state: document.getElementById('save-state').textContent,
+    openRows: document.querySelectorAll('#components-body tr.row-open').length });
+  showView('view-notebook');
+  return result;
+})()

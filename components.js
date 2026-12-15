@@ -68,8 +68,20 @@ const ROLE_OPTIONS = ROLES
 // innerHTML is safe here because we wrote this HTML ourselves;
 // the user's values are put in afterwards with .value
 // Each cell has its small title on top ("cell-label"), in every row.
+// Numbers: inputmode="decimal" (number keyboard; "1,5" also works: decimal.js)
+// On the PHONE each row is a card that can be folded: folded, it shows only
+// ".c-row-summary" (name and amounts); tapping it shows all the fields.
+// (role="button" and not <button>: it must also work in a closed reaction,
+// where every <button> of the table is disabled)
 const COMPONENT_ROW_HTML = `
   <td>
+    <div class="c-row-summary" role="button" tabindex="0" data-i18n-title="components.openRow">
+      <strong class="c-row-name"></strong>
+      <span class="c-row-data muted"></span>
+    </div>
+    <div class="c-row-close" role="button" tabindex="0" data-i18n-title="components.closeRow">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+    </div>
     <span class="cell-label" data-i18n="components.compound">Compound</span>
     <input class="c-name" data-i18n-placeholder="components.namePlaceholder" list="pubchem-suggestions" autocomplete="off">
     <span class="smiles-row">
@@ -80,22 +92,22 @@ const COMPONENT_ROW_HTML = `
     <div class="c-extra"><span class="c-ghs"></span><span class="c-yield"></span></div>
   </td>
   <td><span class="cell-label" data-i18n-html="components.mw"></span>
-    <input class="c-mw" type="number" step="any" min="0" inputmode="decimal"></td>
+    <input class="c-mw" inputmode="decimal" autocomplete="off"></td>
   <td><span class="cell-label" data-i18n-html="components.mass"></span>
-    <input class="c-mass" type="number" step="any" min="0" inputmode="decimal"></td>
+    <input class="c-mass" inputmode="decimal" autocomplete="off"></td>
   <td><span class="cell-label">mmol</span>
-    <input class="c-mmol" type="number" step="any" min="0" inputmode="decimal"></td>
+    <input class="c-mmol" inputmode="decimal" autocomplete="off"></td>
   <td><span class="cell-label" data-i18n="components.equiv"></span>
-    <input class="c-equiv" type="number" step="any" min="0" inputmode="decimal">
+    <input class="c-equiv" inputmode="decimal" autocomplete="off">
     <!-- Only one reactant can be the limiting one: all the buttons share name="limiting" -->
     <label class="c-limiting-label"><input type="radio" name="limiting" class="c-limiting">
       <span data-i18n="components.limiting">limiting</span></label></td>
   <td><span class="cell-label" data-i18n-html="components.volume"></span>
-    <input class="c-volume" type="number" step="any" min="0" inputmode="decimal"></td>
+    <input class="c-volume" inputmode="decimal" autocomplete="off"></td>
   <td><span class="cell-label" data-i18n-html="components.density"></span>
-    <input class="c-density" type="number" step="any" min="0" inputmode="decimal"></td>
+    <input class="c-density" inputmode="decimal" autocomplete="off"></td>
   <td><span class="cell-label" data-i18n-html="components.concentration"></span>
-    <input class="c-concentration" type="number" step="any" min="0" inputmode="decimal"></td>
+    <input class="c-concentration" inputmode="decimal" autocomplete="off"></td>
   <td><span class="cell-label" data-i18n="components.role"></span>
     <select class="c-role">${ROLE_OPTIONS}</select></td>
   <td><span class="cell-label">&nbsp;</span>
@@ -138,10 +150,50 @@ function addComponentRow(component = {}) {
   if (component.formula) row.dataset.formula = component.formula;
   if (component.ghs) row.dataset.ghs = JSON.stringify(component.ghs);
 
+  // Phone: a compound that already has a name starts folded (only its
+  // summary); a new, empty row starts open, ready to type
+  row.classList.toggle('row-open', !component.name && !component.smiles);
+
   componentsBody.append(row);
   paintCompoundInfo(row);
   paintSafety(row);
+  paintRowSummary(row);
   return row;
+}
+
+// Amounts of a compound in one short text, depending on its role:
+//   reactant / catalyst: "1.2 eq · 2.4 mmol · 245 mg · 0.96 mL"
+//   solvent: "4 mL · 0.5 M"        product: "245 mg · 78 %"
+// (also used by the folded "Reagents and solvents" section: sections.js)
+function componentSummary(c) {
+  const parts = [t('role.' + c.role)];
+  const add = (value, unit) => {
+    if (value !== '' && Number.isFinite(parseFloat(value))) parts.push(`${value} ${unit}`);
+  };
+  if (c.role === 'product') {
+    add(c.mass, 'mg');
+    const yieldPercent = componentYield(c);
+    if (Number.isFinite(yieldPercent)) parts.push(yieldPercent.toFixed(0) + ' %');
+  } else if (c.role === 'solvent') {
+    add(c.volume, 'mL');
+    add(c.concentration, 'M');
+  } else {
+    add(c.equiv, 'eq');
+    add(c.mmol, 'mmol');
+    add(c.mass, 'mg');
+    // mL only means something for liquids and solutions
+    if (parseFloat(c.density) > 0 || parseFloat(c.concentration) > 0) add(c.volume, 'mL');
+  }
+  if (c.limiting) parts.push(t('components.limiting'));
+  return parts.join(' · ');
+}
+
+// The text of the folded card (phone): name on top, amounts below
+function paintRowSummary(row) {
+  const component = readComponent(row);
+  row.querySelector('.c-row-name').textContent =
+    component.name || component.smiles || t('components.newCompound');
+  row.querySelector('.c-row-data').textContent = componentSummary(component);
 }
 
 // If a component does not say which value to start from, pick a sensible one.
@@ -385,6 +437,7 @@ function recalculateComponents() {
   document.getElementById('concentration').textContent =
     Number.isFinite(concentration) && concentration > 0 ? concentration.toFixed(3) + ' M' : '—';
 
+  for (const row of componentsBody.rows) paintRowSummary(row); // folded cards (phone)
   paintHazardSummary();
 }
 
@@ -612,6 +665,24 @@ componentsBody.addEventListener('change', (event) => {
     if (event.target.value === 'product') row.dataset.source = 'mass';
     recalculateComponents();
     drawScheme();
+  }
+});
+
+// Phone: tapping a folded card opens it; the small arrow ▴ folds it again
+componentsBody.addEventListener('click', (event) => {
+  const toggle = event.target.closest('.c-row-summary, .c-row-close');
+  if (!toggle) return;
+  const row = toggle.closest('tr');
+  const open = toggle.classList.contains('c-row-summary');
+  row.classList.toggle('row-open', open);
+  // The keyboard focus goes to the other button, so it is not lost
+  row.querySelector(open ? '.c-row-close' : '.c-row-summary').focus({ preventScroll: true });
+});
+// With the keyboard: Enter or Space, like a real button
+componentsBody.addEventListener('keydown', (event) => {
+  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.c-row-summary, .c-row-close')) {
+    event.preventDefault();
+    event.target.click();
   }
 });
 
