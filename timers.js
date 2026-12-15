@@ -15,6 +15,13 @@ const TIMERS_KEY = 'reactrack-timers';
 const timerBar = document.getElementById('timer-bar');
 let timers = loadList(TIMERS_KEY); // (storage.js: also survives damaged data)
 
+// The height of the timer bar, for styles.css (--timer-bar-height): the
+// editor tabs stay stuck just below it. ResizeObserver tells us every time
+// the bar changes size (a timer added or removed, two lines on a phone…).
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--timer-bar-height', timerBar.offsetHeight + 'px');
+}).observe(timerBar);
+
 function saveTimers() {
   localStorage.setItem(TIMERS_KEY, JSON.stringify(timers));
 }
@@ -150,11 +157,54 @@ function tick() {
   if (changed) saveTimers();
 }
 
-// Buttons in "Conditions": 15 min, 30 min, 1 h…
+// A time typed by the person → minutes. NaN if it cannot be understood.
+// It accepts:  "45" (minutes) · "45 min" · "2 h" · "1,5 h" · "1 h 30 min"
+//              "1h30" · "1:30" (hours:minutes) · "2 d" / "2 días" (days)
+function parseDuration(text) {
+  const clean = text.trim().toLowerCase().replace(',', '.');
+  if (/^\d+(\.\d+)?$/.test(clean)) return parseFloat(clean); // only a number = minutes
+  const clock = clean.match(/^(\d+):(\d{1,2})$/);            // "1:30"
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  let minutes = 0;
+  let found = false;
+  // Each "number + unit": d/day/días → 1440, h/hour/hora → 60, m/min → 1
+  for (const [, number, unit] of clean.matchAll(/(\d+(?:\.\d+)?)\s*(d|day|days|día|días|dia|dias|h|hr|hrs|hour|hours|hora|horas|m|min|mins|minutos?|minutes?)?/g)) {
+    const factor = !unit ? (found ? 1 : NaN)  // "1h30": the 30 after the hours are minutes
+      : unit.startsWith('d') ? 1440
+      : unit.startsWith('h') ? 60
+      : 1;
+    minutes += parseFloat(number) * factor;
+    found = true;
+  }
+  return found ? minutes : NaN;
+}
+
+// Minutes → short text: 45 → "45 min", 90 → "1 h 30 min", 2880 → "2 d"
+function formatDuration(minutes) {
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const rest = Math.round(minutes % 60);
+  return [days && `${days} d`, hours && `${hours} h`, rest && `${rest} min`].filter(Boolean).join(' ') || '0 min';
+}
+
+// "1 h" button (data-minutes says how long)
 document.querySelectorAll('.timer-controls [data-minutes]').forEach(button => {
   button.addEventListener('click', () => {
-    startTimer(Number(button.dataset.minutes), t('timers.check', { minutes: button.dataset.minutes }));
+    const minutes = Number(button.dataset.minutes);
+    startTimer(minutes, t('timers.check', { time: formatDuration(minutes) }));
   });
+});
+
+// "Other time…": the person types how long
+document.getElementById('btn-timer-custom').addEventListener('click', () => {
+  const answer = prompt(t('timers.askTime'), '30 min');
+  if (answer === null) return; // "Cancel"
+  const minutes = parseDuration(answer);
+  if (!(minutes > 0)) {
+    alert(t('timers.badTime'));
+    return;
+  }
+  startTimer(minutes, t('timers.check', { time: formatDuration(minutes) }));
 });
 
 // "End of reaction": uses the reaction time and its unit

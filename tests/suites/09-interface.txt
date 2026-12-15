@@ -175,3 +175,60 @@ A
     icons: document.querySelectorAll('svg.icon').length > 3,
   });
 })()
+----
+A
+# Timers: "Other time…" understands 45 min, 2 h, 1,5 h, 1h30, 1:30, 2 días…
+# expect "parsed":[45,45,120,90,90,90,90,2880,null]
+# expect "label":"LIG-001 · Comprobar (1 h 30 min)
+# expect "buttons":["Fin de reacción","1 h","Otro tiempo…"]
+(async () => {
+  const parsed = ['45', '45 min', '2 h', '1,5 h', '1h30', '1:30', '1 h 30 min', '2 días', 'abc']
+    .map(text => { const m = parseDuration(text); return Number.isFinite(m) ? m : null; });
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-1')));
+  await new Promise(r => setTimeout(r, 400));
+  window.prompt = () => '1h30';
+  timers = []; saveTimers();
+  document.getElementById('btn-timer-custom').click();
+  await new Promise(r => setTimeout(r, 300));
+  const label = document.querySelector('#timer-bar .timer-text')?.textContent;
+  const buttons = [...document.querySelectorAll('.timer-controls button')].map(b => b.textContent.trim());
+  return JSON.stringify({ parsed, label, buttons, timerBarHeight: getComputedStyle(document.documentElement).getPropertyValue('--timer-bar-height') });
+})()
+----
+A
+# Tabs always visible: scrolled down, they stay below the timers; changing tab starts the new one at its top
+# expect "stuck":true
+# expect "photosVisible":true
+(async () => {
+  window.scrollTo(0, document.body.scrollHeight);
+  await new Promise(r => setTimeout(r, 300));
+  const tabs = document.querySelector('.tabs');
+  const timerBottom = document.getElementById('timer-bar').getBoundingClientRect().bottom;
+  const tabsTop = tabs.getBoundingClientRect().top;
+  const stuck = window.scrollY > 300 && tabsTop >= timerBottom - 1 && tabsTop < timerBottom + 20;
+  document.querySelector('.tab[data-panel="panel-photos"]').click();
+  await new Promise(r => setTimeout(r, 400));
+  const panelTop = document.getElementById('panel-photos').getBoundingClientRect().top;
+  return JSON.stringify({ stuck, tabsTop, timerBottom, panelTop, photosVisible: panelTop > tabs.getBoundingClientRect().bottom - 2 && panelTop < 400 });
+})()
+----
+A
+# Photo caption: typed below the photo, kept when saving
+# expect "caption":"TLC después de 1 h"
+# expect "saved":"TLC después de 1 h"
+# expect "suggestions":6
+(async () => {
+  const png = await (await fetch('logo.svg')).blob();
+  addAttachments([new File([png], 'tlc.svg', { type: 'image/svg+xml' })], 'photo');
+  await new Promise(r => setTimeout(r, 600));
+  const field = document.querySelector('#photo-gallery .photo-caption');
+  field.value = 'TLC después de 1 h';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  const caption = current.attachments.find(a => a.category === 'photo')?.caption;
+  const suggestions = document.querySelectorAll('#photo-caption-suggestions option[value]').length;
+  document.getElementById('btn-save').click();
+  await new Promise(r => setTimeout(r, 1000));
+  const saved = experiments.find(e => e.id === 'exp-1').attachments.find(a => a.category === 'photo')?.caption;
+  timers = []; saveTimers(); paintTimers();
+  return JSON.stringify({ caption, saved, suggestions, view: activeView });
+})()

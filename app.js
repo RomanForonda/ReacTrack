@@ -789,7 +789,19 @@ async function paintAttachments() {
     } else {
       figure.append(create('div', 'photo-missing', t('attachments.missing')));
     }
-    figure.append(create('figcaption', 'muted', photo.name), createRemoveAttachmentButton(photo.id));
+    // Below the photo: its caption ("TLC after 1 h", "Setup"…), with suggestions.
+    // The file name stays as the tooltip.
+    figure.title = photo.name;
+    const caption = create('input', 'photo-caption');
+    caption.value = photo.caption ?? '';
+    caption.dataset.id = photo.id;
+    caption.placeholder = t('photos.captionPlaceholder');
+    caption.setAttribute('aria-label', t('photos.captionPlaceholder'));
+    caption.setAttribute('list', 'photo-caption-suggestions');
+    caption.maxLength = 200;
+    const figcaption = create('figcaption');
+    figcaption.append(caption);
+    figure.append(figcaption, createRemoveAttachmentButton(photo.id));
     photoGallery.append(figure);
   }
 
@@ -845,7 +857,12 @@ form.addEventListener('click', (event) => {
   // closest: in case the text (the <span>) inside the tab is pressed
   const tab = target.closest('.tab');
   if (tab) {
+    // Far down the page (the tabs are stuck at the top)? Then the new tab is
+    // shown from its beginning, not half-way down
+    const tabs = tab.closest('.tabs');
+    const stuck = tabs.getBoundingClientRect().top <= parseFloat(getComputedStyle(tabs).top) + 1;
     showTab(tab.dataset.panel);
+    if (stuck) document.getElementById(tab.dataset.panel).scrollIntoView({ block: 'start' });
     // The scheme can only be fitted properly if it is visible: redraw it on return
     if (tab.dataset.panel === 'panel-data') drawScheme();
   }
@@ -860,6 +877,15 @@ document.getElementById('input-papers').addEventListener('change', (event) => {
 document.getElementById('input-photos').addEventListener('change', (event) => {
   addAttachments(event.target.files, 'photo');
   event.target.value = '';
+});
+
+// Typing the caption of a photo → keep it in the photo's data
+// (it is saved, and synchronised, with the reaction when "Save" is pressed)
+photoGallery.addEventListener('input', (event) => {
+  if (!event.target.classList.contains('photo-caption')) return;
+  const photo = current.attachments.find(a => a.id === event.target.dataset.id);
+  if (photo) photo.caption = event.target.value.trim();
+  hasUnsavedChanges = true;
 });
 
 // If a required field (the code) is missing when "Save" is pressed,

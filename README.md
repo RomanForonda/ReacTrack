@@ -109,6 +109,12 @@ Live version: https://romanforonda.github.io/ReacTrack/
   other actions (Delete last, in red). Help texts are behind a small **?**.
   Numbers accept a **decimal comma** (`1,5`). New setting: **show or hide the
   hazard pictograms (GHS)** in the whole app and in the printed report.
+- **v0.17** – Line icons everywhere instead of emojis. The cloud no longer stays
+  red after a short loss of connection (it tries again by itself; tapping a red
+  cloud says what went wrong). Timers: **end of reaction**, **1 h** or **any
+  time** you type (`45 min`, `1h30`, `1:30`, `2 d`…). The editor tabs stay
+  visible at the top while scrolling. **Captions** below each photo (TLC,
+  setup, reaction after 1 h…).
 
 ## Cloud sync (one-time setup)
 

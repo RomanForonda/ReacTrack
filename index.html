@@ -414,10 +414,10 @@
           <!-- Timers (timers.js) -->
           <div class="timer-controls">
             <span class="muted" data-i18n="timers.title">Timer:</span>
-            <button type="button" data-minutes="15">15 min</button>
-            <button type="button" data-minutes="30">30 min</button>
-            <button type="button" data-minutes="60">1 h</button>
+            <!-- 1) the reaction time of Conditions  2) one hour  3) any time you type (timers.js) -->
             <button type="button" id="btn-timer-reaction" data-i18n="timers.reactionEnd">End of reaction</button>
+            <button type="button" data-minutes="60">1 h</button>
+            <button type="button" id="btn-timer-custom" data-i18n="timers.custom">Other time…</button>
           </div>
         </fieldset>
 
@@ -508,8 +508,17 @@
         <div class="panel" id="panel-photos" hidden>
           <fieldset>
             <legend data-i18n="photos.title">Photos (TLC, setup, product…)</legend>
-            <!-- app.js fills this gallery -->
+            <!-- app.js fills this gallery (each photo with a caption below it) -->
             <div class="gallery" id="photo-gallery"></div>
+            <!-- Suggestions for the captions; any other text can be typed too -->
+            <datalist id="photo-caption-suggestions">
+              <option data-i18n-value="photos.sugTlc">
+              <option data-i18n-value="photos.sugSetup">
+              <option data-i18n-value="photos.sugMonitoring">
+              <option data-i18n-value="photos.sugCrude">
+              <option data-i18n-value="photos.sugPure">
+              <option data-i18n-value="photos.sugColumn">
+            </datalist>
             <p class="muted" id="no-photos" data-i18n="photos.empty">No photos in this experiment yet.</p>
             <!-- On the phone, this button lets you choose between camera and gallery -->
             <label class="btn">

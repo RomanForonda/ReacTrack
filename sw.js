@@ -19,7 +19,7 @@
 //  and change VERSION (e.g. 'v0.9.1'), so the phones take the new list.
 // =============================================================
 
-const VERSION = 'v0.16';
+const VERSION = 'v0.17';
 const CACHE = `reactrack-${VERSION}`;
 
 // Files saved when the app is installed. The big libraries (structure
