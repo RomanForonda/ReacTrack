@@ -28,6 +28,8 @@ const TEXTS = {
   en: {
     'menu.notebook': 'Current notebook',
     'menu.notebooks': 'All notebooks',
+    'nav.notebook': 'Notebook',   // short names of the bottom bar (phone)
+    'nav.notebooks': 'Notebooks',
     'menu.search': 'Search',
 
     'notebook.newReaction': 'New reaction',
@@ -505,6 +507,8 @@ const TEXTS = {
   es: {
     'menu.notebook': 'Cuaderno actual',
     'menu.notebooks': 'Todos los cuadernos',
+    'nav.notebook': 'Cuaderno',
+    'nav.notebooks': 'Cuadernos',
     'menu.search': 'Buscar',
 
     'notebook.newReaction': 'Nueva reacción',

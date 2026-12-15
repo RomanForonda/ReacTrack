@@ -94,6 +94,12 @@ Live version: https://romanforonda.github.io/ReacTrack/
   notebook, nobody can fake the author or the sender, daily limits and maximum
   sizes against abuse, a security policy (CSP) that blocks injected code, and
   automatic tests in `tests/`.
+- **v0.15** – Look: on the phone, a bottom bar (Notebook · Notebooks · Search ·
+  Discover) within reach of the thumb, and the reagent table shown as one small
+  card per compound (no more swiping sideways to see mass, mmol and eq). The
+  Save bar stays at the bottom of the screen while editing. Reaction cards show
+  their status with a coloured line (grey planned, orange running, green done,
+  red failed).
 
 ## Cloud sync (one-time setup)
 

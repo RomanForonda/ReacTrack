@@ -489,8 +489,8 @@
           </fieldset>
         </div>
 
-        <!-- Outside the tabs: always visible -->
-        <div class="actions-row">
+        <!-- Outside the tabs: always visible (it stays stuck to the bottom of the screen) -->
+        <div class="actions-row editor-actions">
           <button type="submit" class="btn-primary" id="btn-save" data-i18n="editor.save">Save</button>
           <button type="button" id="btn-duplicate" data-i18n="editor.duplicate">Duplicate</button>
           <button type="button" id="btn-print" data-i18n="editor.print">Print / PDF</button>
@@ -541,6 +541,28 @@
     </section>
 
   </main>
+
+  <!-- Phone and tablet: the main menu also at the bottom, within reach of the
+       thumb (on a computer the side bar is always visible, so it is hidden).
+       Same data-view as the side menu: app.js handles both. -->
+  <nav class="bottom-nav" id="bottom-nav">
+    <button type="button" data-view="view-notebook">
+      <svg viewBox="0 0 24 24"><path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3z M5 18a3 3 0 0 1 3-3h11 M9 7h6"/></svg>
+      <span data-i18n="nav.notebook">Notebook</span>
+    </button>
+    <button type="button" data-view="view-notebooks">
+      <svg viewBox="0 0 24 24"><path d="M4 4h4v16H4z M10 4h4v16h-4z M16.5 4.5l3.8 1.2-4.6 14.9-3.8-1.2z"/></svg>
+      <span data-i18n="nav.notebooks">Notebooks</span>
+    </button>
+    <button type="button" data-view="view-search">
+      <svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z M15.5 15.5L20 20"/></svg>
+      <span data-i18n="menu.search">Search</span>
+    </button>
+    <button type="button" data-view="view-discover">
+      <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M3 12h18 M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9 M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg>
+      <span data-i18n="menu.discover">Discover</span>
+    </button>
+  </nav>
   </div><!-- /content -->
 
   <!-- ===================== WINDOW: CREATE / EDIT NOTEBOOK ===================== -->

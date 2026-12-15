@@ -83,6 +83,7 @@ let readOnly = false;                        // true = closed reaction, cannot b
 const experimentList = document.getElementById('experiment-list');
 const emptyMessage = document.getElementById('empty-message');
 const mainMenu = document.getElementById('main-menu');
+const bottomNav = document.getElementById('bottom-nav'); // the same menu, at the bottom (phone)
 const form = document.getElementById('experiment-form');
 const scheme = document.getElementById('scheme');
 const deleteButton = document.getElementById('btn-delete');
@@ -158,7 +159,7 @@ function showView(viewId) {
   for (const id of VIEWS) {
     document.getElementById(id).hidden = id !== viewId;
   }
-  for (const button of mainMenu.querySelectorAll('button')) {
+  for (const button of [...mainMenu.querySelectorAll('button'), ...bottomNav.querySelectorAll('button')]) {
     button.classList.toggle('active', button.dataset.view === viewId);
   }
 
@@ -175,10 +176,13 @@ function paintView(viewId) {
   if (viewId === 'view-discover') paintDiscover(); // (discover.js)
 }
 
-mainMenu.addEventListener('click', (event) => {
-  const button = event.target.closest('button');
-  if (button && canLeaveEditor()) showView(button.dataset.view); // canLeaveEditor: sidebar.js
-});
+// The side menu and the bottom bar (phone) work the same way
+for (const menu of [mainMenu, bottomNav]) {
+  menu.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (button && canLeaveEditor()) showView(button.dataset.view); // canLeaveEditor: sidebar.js
+  });
+}
 
 // After changing the language (i18n.js): redraw the texts written by
 // JavaScript. Unsaved changes in the editor are kept.
@@ -322,6 +326,7 @@ function createExperimentCard(exp, showNotebook = false) {
   const miniScheme = create('div', 'scheme compact');
 
   const card = create('li', 'card');
+  card.dataset.status = exp.status; // coloured line on the left (styles.css)
   card.append(
     header,
     create('div', '', exp.title || t('card.untitled')),
