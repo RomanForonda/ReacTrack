@@ -73,6 +73,16 @@ function isMissingTable(error) {
   return error && (error.code === '42P01' || error.code === 'PGRST205' || error.code === 'PGRST202');
 }
 
+// Text of an error for the person: the limits against abuse of the cloud
+// (supabase-sharing.sql, section 10) explained in words; any other error as it is.
+function friendlyError(error) {
+  const text = error?.message || String(error);
+  if (/daily limit reached/.test(text)) return t('limits.daily');
+  if (/limit reached: 50000/.test(text)) return t('limits.items');
+  if (/items_data_size/.test(text)) return t('limits.reactionSize');
+  return text;
+}
+
 // Downloads my roles, the people of my notebooks, my invitations and the
 // number of open comments of each reaction.
 // Returns { joined, lost, changed }: notebooks I have just joined / left.
@@ -326,7 +336,7 @@ async function paintShareDialog() {
       invitations = answer.data;
     }
   } catch (error) {
-    setShareStatus(error.message, true);
+    setShareStatus(friendlyError(error), true);
     return;
   }
 
@@ -408,14 +418,14 @@ async function invite() {
     setShareStatus(t('share.invited', { email }));
     repaintAfterSync(); // "Shared" on the cards and in the side bar (sync.js)
   } catch (error) {
-    setShareStatus(error.message, true);
+    setShareStatus(friendlyError(error), true);
   }
 }
 
 async function changeRole(member, role) {
   const { error } = await syncClient.from('members').update({ role })
     .eq('notebook_id', member.notebook_id).eq('user_id', member.user_id);
-  if (error) setShareStatus(error.message, true);
+  if (error) setShareStatus(friendlyError(error), true);
   await paintShareDialog();
 }
 
@@ -435,7 +445,7 @@ async function removeMember(member) {
   if (!confirm(t('share.confirmRemove', { email: member.email, what: leaveText(sharingNotebook) }))) return;
   const { error } = await syncClient.from('members').delete()
     .eq('notebook_id', member.notebook_id).eq('user_id', member.user_id);
-  if (error) setShareStatus(error.message, true);
+  if (error) setShareStatus(friendlyError(error), true);
   await paintShareDialog();
   synchronise(); // updates the list of people
 }
@@ -443,7 +453,7 @@ async function removeMember(member) {
 async function cancelInvitation(invitation) {
   const { error } = await syncClient.from('invitations').delete()
     .eq('notebook_id', invitation.notebook_id).eq('email', invitation.email);
-  if (error) setShareStatus(error.message, true);
+  if (error) setShareStatus(friendlyError(error), true);
   await paintShareDialog();
 }
 
@@ -454,7 +464,7 @@ async function leaveNotebook() {
   const { error } = await syncClient.from('members').delete()
     .eq('notebook_id', notebook.id).eq('user_id', syncUser.id);
   if (error) {
-    setShareStatus(error.message, true);
+    setShareStatus(friendlyError(error), true);
     return;
   }
   await forgetNotebooks([notebook.id]);
@@ -534,7 +544,7 @@ async function acceptInvitation(invitation) {
   if (!canLeaveEditor()) return;
   const { error } = await syncClient.rpc('accept_invitation', { nb: invitation.notebook_id });
   if (error) {
-    alert(error.message);
+    alert(friendlyError(error));
     return;
   }
   dropInvitation(invitation);
@@ -550,7 +560,7 @@ async function declineInvitation(invitation) {
   const { error } = await syncClient.from('invitations').delete()
     .eq('notebook_id', invitation.notebook_id).eq('email', invitation.email);
   if (error) {
-    alert(error.message);
+    alert(friendlyError(error));
     return;
   }
   dropInvitation(invitation);
@@ -584,7 +594,7 @@ async function paintComments() {
     .eq('experiment_id', exp.id).order('created_at');
   if (current !== exp) return; // another reaction was opened meanwhile
   if (error) {
-    commentsStatus.textContent = error.message;
+    commentsStatus.textContent = friendlyError(error);
     return;
   }
   commentsStatus.textContent = data.length ? '' : t('comments.none');
@@ -636,7 +646,7 @@ async function addComment() {
     .insert({ notebook_id: current.notebookId, experiment_id: current.id, body });
   button.disabled = false;
   if (error) {
-    commentsStatus.textContent = error.message;
+    commentsStatus.textContent = friendlyError(error);
     return;
   }
   commentText.value = '';
@@ -645,14 +655,14 @@ async function addComment() {
 
 async function setResolved(comment, resolved) {
   const { error } = await syncClient.from('comments').update({ resolved }).eq('id', comment.id);
-  if (error) commentsStatus.textContent = error.message;
+  if (error) commentsStatus.textContent = friendlyError(error);
   else paintComments();
 }
 
 async function deleteComment(comment) {
   if (!confirm(t('comments.confirmDelete'))) return;
   const { error } = await syncClient.from('comments').delete().eq('id', comment.id);
-  if (error) commentsStatus.textContent = error.message;
+  if (error) commentsStatus.textContent = friendlyError(error);
   else paintComments();
 }
 
@@ -707,7 +717,7 @@ async function paintReactionShares() {
   const { data, error } = await syncClient.from('reaction_shares').select('*')
     .eq('experiment_id', exp.id).eq('owner_id', exp.ownerId || syncUser.id).order('created_at');
   if (error) {
-    setReactionShareStatus(error.message, true);
+    setReactionShareStatus(friendlyError(error), true);
     return;
   }
   reactionShareList.innerHTML = '';
@@ -720,7 +730,7 @@ async function paintReactionShares() {
     remove.addEventListener('click', async () => {
       const answer = await syncClient.from('reaction_shares').delete()
         .eq('experiment_id', share.experiment_id).eq('owner_id', share.owner_id).eq('email', share.email);
-      if (answer.error) setReactionShareStatus(answer.error.message, true);
+      if (answer.error) setReactionShareStatus(friendlyError(answer.error), true);
       await paintReactionShares();
     });
     row.append(create('span', 'member-email', share.email), create('span', 'member-role muted', t('role.reader')), remove);
@@ -756,7 +766,7 @@ async function shareReaction() {
     await paintReactionShares();
     setReactionShareStatus(t('reactionShare.done', { email }));
   } catch (error) {
-    setReactionShareStatus(error.message, true);
+    setReactionShareStatus(friendlyError(error), true);
   }
 }
 
@@ -839,7 +849,7 @@ async function paintReports() {
   const names = await reporterNames(data ?? []);
   if (current !== exp) return; // another reaction was opened meanwhile
   if (error) {
-    reportsStatus.textContent = error.message;
+    reportsStatus.textContent = friendlyError(error);
     return;
   }
   reportsStatus.textContent = '';
@@ -925,7 +935,7 @@ async function addReport() {
   button.disabled = false;
   if (error) {
     // 23505 = "duplicate": the cloud only accepts one report per person and reaction
-    reportsStatus.textContent = error.code === '23505' ? t('reports.alreadySent') : error.message;
+    reportsStatus.textContent = error.code === '23505' ? t('reports.alreadySent') : friendlyError(error);
     return;
   }
   // Empty the form
@@ -941,14 +951,14 @@ async function replyToReport(report) {
   const { error } = await syncClient.from('reports')
     .update({ reply: text.trim() || null, replied_at: text.trim() ? new Date().toISOString() : null })
     .eq('id', report.id);
-  if (error) reportsStatus.textContent = error.message;
+  if (error) reportsStatus.textContent = friendlyError(error);
   else paintReports();
 }
 
 async function deleteReport(report) {
   if (!confirm(t('reports.confirmDelete'))) return;
   const { error } = await syncClient.from('reports').delete().eq('id', report.id);
-  if (error) reportsStatus.textContent = error.message;
+  if (error) reportsStatus.textContent = friendlyError(error);
   else paintReports();
 }
 

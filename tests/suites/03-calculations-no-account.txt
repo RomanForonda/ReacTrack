@@ -1,0 +1,163 @@
+A
+# expect limpio
+(() => { localStorage.clear(); localStorage.setItem("reactrack-language", "es"); setTimeout(() => location.reload(), 50); return "limpio"; })()
+----
+A
+# expect cargado 1
+(async () => { await new Promise(r => setTimeout(r, 2500)); return "cargado " + notebooks.length; })()
+----
+A
+(async () => {
+  window.confirm = () => true;
+  const nb = currentNotebook();
+  const base = { notebookId: nb.id, status: 'running', attachments: [], created: new Date().toISOString(), modified: new Date().toISOString(), time: '16', timeUnit: 'h', temperature: '0 °C → r.t.', atmosphere: 'N2', scale: '2' };
+  experiments.push({
+    ...base, id: 'exp-a', code: nb.prefix + '-001', date: '2026-12-10', title: 'Carboxylation of bromobenzene', tags: 'Grignard, thesis ch. 2', status: 'done',
+    procedure: '[09:10] Bromobenzene dissolved in THF, cooled to -78 °C.\n[09:25] n-BuLi added dropwise.', purification: 'recrystallization', purificationDetails: 'Recrystallized from water.',
+    characterizationData: '1H NMR (400 MHz, CDCl3) δ 8.12 (d, J = 7.6 Hz, 2H), 7.62 (t, 1H), 7.48 (t, 2H).',
+    components: [
+      { role: 'reactant', name: 'bromobenzene', smiles: 'Brc1ccccc1', mw: '157.01', equiv: '1', mmol: '2', mass: '314.02', source: 'equiv' },
+      { role: 'reactant', name: 'n-BuLi', mw: '64.06', concentration: '2.5', equiv: '1.1', mmol: '2.2', mass: '140.93', volume: '0.88', source: 'equiv' },
+      { role: 'solvent', name: 'THF', volume: '10', source: 'volume' },
+      { role: 'product', name: 'benzoic acid', smiles: 'OC(=O)c1ccccc1', mw: '122.12', mass: '232', mmol: '1.9', equiv: '0.95', purity: '95', source: 'mass' },
+    ],
+  });
+  experiments.push({
+    ...base, id: 'exp-b', code: nb.prefix + '-002', date: '2026-12-12', title: 'Methyl ester', tags: 'thesis ch. 2',
+    components: [
+      { role: 'reactant', name: 'benzoic acid', smiles: 'OC(=O)c1ccccc1', mw: '122.12', equiv: '1', source: 'equiv' },
+      { role: 'solvent', name: 'MeOH', volume: '5', source: 'volume' },
+      { role: 'catalyst', name: 'H2SO4', mw: '98.08', equiv: '0.1', source: 'equiv' },
+      { role: 'product', name: 'methyl benzoate', smiles: 'COC(=O)c1ccccc1', mw: '136.15', source: 'mass' },
+    ],
+  });
+  saveExperiments();
+  showView('view-notebook');
+})()
+
+----
+A
+# Reagent table: stoichiometry, solutions, solvent concentration, yield, scaling
+# expect "buli": "140.93 | 2.2 | 1.1 | 0.88 | 2.5"
+# expect "thf": "2773.68 | 38.465 | 19.232 | 3.12 | 0.5"
+# expect "conc": "0.184 M"
+# expect "yield": "Rend. 80.0 % · teór. 500 mg"
+# expect "buli": "281.86 | 4.4 | 1.1 | 1.76 | 2.5"
+# expect "untranslated": []
+(async () => {
+  window.confirm = () => true;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const r = {};
+  const typeIn = (row, cls, value) => { const i = row.querySelector(cls); i.value = value; i.dispatchEvent(new Event('input', { bubbles: true })); };
+  const show = row => ['.c-mass', '.c-mmol', '.c-equiv', '.c-volume', '.c-concentration'].map(c => row.querySelector(c).value).join(' | ');
+
+  // 1. New reaction typed by hand
+  document.querySelector('.sidebar-new').click();
+  componentsBody.innerHTML = '';
+  const brb = addComponentRow({ role: 'reactant', name: 'bromobenzene', mw: '157.01' });
+  const buli = addComponentRow({ role: 'reactant', name: 'n-BuLi', mw: '64.06', concentration: '2.5', equiv: '1.1', source: 'equiv' });
+  const thf = addComponentRow({ role: 'solvent', name: 'THF', mw: '72.11', density: '0.889' });
+  typeIn(brb, '.c-mass', '314.02');
+  typeIn(thf, '.c-concentration', '0.5');
+  r.step1 = {
+    limiting: [...componentsBody.rows].map(row => row.querySelector('.c-limiting').checked),
+    scale: form.elements.scale.value,
+    brb: show(brb), buli: show(buli), thf: show(thf),
+    concentration: document.getElementById('concentration').textContent,
+    equivReadOnly: brb.querySelector('.c-equiv').readOnly,
+  };
+
+  // 2. Change the limiting reagent to n-BuLi
+  buli.querySelector('.c-limiting').click();
+  r.step2 = { scale: form.elements.scale.value, brb: show(brb), buli: show(buli), thf: show(thf), conc: document.getElementById('concentration').textContent };
+  brb.querySelector('.c-limiting').click(); // back
+
+  // 3. Typing the mL of THF by hand removes its M
+  typeIn(thf, '.c-volume', '10');
+  r.step3 = { thf: show(thf), conc: document.getElementById('concentration').textContent };
+  typeIn(thf, '.c-concentration', '0.5');
+
+  // 4. Labels on every row, no header
+  r.labels = { perRow: brb.querySelectorAll('.cell-label').length, texts: [...brb.querySelectorAll('.cell-label')].map(l => l.textContent.trim()), thead: !!document.querySelector('.components-table thead') };
+  r.limitingLabelShown = [...componentsBody.rows].map(row => getComputedStyle(row.querySelector('.c-limiting-label')).display);
+
+  // 5. Save, reopen: limiting kept
+  form.elements.title.value = 'Limiting test';
+  form.requestSubmit(); await wait(400);
+  const saved = experiments.find(e => e.title === 'Limiting test');
+  r.saved = { scale: saved.scale, limiting: saved.components.map(c => c.limiting ?? false), thfVolume: saved.components[2].volume, thfConc: saved.components[2].concentration };
+
+  // 6. Duplicate at another scale (4 mmol)
+  openEditor(structuredClone(saved)); await wait(100);
+  window.prompt = () => '4';
+  document.getElementById('btn-duplicate').click(); await wait(100);
+  const rows = [...componentsBody.rows];
+  r.duplicate = { scale: form.elements.scale.value, brb: show(rows[0]), buli: show(rows[1]), thf: show(rows[2]) };
+
+  // 7. Old reaction (saved with a typed scale, no "limiting" mark)
+  openEditor({ id: 'old1', code: 'OLD-1', notebookId: currentNotebookId, date: '2026-01-01', status: 'done', scale: '2', attachments: [],
+    components: [
+      { role: 'reactant', name: 'A', mw: '100', equiv: '1.5', mmol: '3', mass: '300', source: 'equiv' },
+      { role: 'reactant', name: 'B', mw: '200', equiv: '1', mmol: '2', mass: '400', source: 'equiv' },
+      { role: 'product', name: 'P', mw: '250', mass: '400', source: 'mass' },
+    ] });
+  const old = [...componentsBody.rows];
+  r.oldReaction = { limiting: old.map(row => row.querySelector('.c-limiting').checked), scale: form.elements.scale.value, A: show(old[0]), B: show(old[1]), yield: old[2].querySelector('.c-yield').textContent };
+
+  // 8. Old reaction with no reactant at 1 eq: picks the one whose mmol = old scale
+  openEditor({ id: 'old2', code: 'OLD-2', notebookId: currentNotebookId, date: '2026-01-01', status: 'planned', scale: '3', attachments: [],
+    components: [
+      { role: 'reactant', name: 'X', mw: '100', equiv: '2', mmol: '6', source: 'equiv' },
+      { role: 'reactant', name: 'Y', mw: '100', equiv: '1.000001', mmol: '3', source: 'equiv' },
+    ] });
+  const old2 = [...componentsBody.rows];
+  r.oldNoOneEq = { limiting: old2.map(row => row.querySelector('.c-limiting').checked), scale: form.elements.scale.value, X: show(old2[0]) };
+
+  // 9. Use product in a new reaction → product is the limiting reagent with its mmol
+  openEditor(structuredClone(saved)); await wait(100);
+  const p = addComponentRow({ role: 'product', name: 'benzoic acid', smiles: 'OC(=O)c1ccccc1', mw: '122.12', mass: '232', source: 'mass' });
+  recalculateComponents();
+  useProductInNewReaction(); await wait(100);
+  const nr = [...componentsBody.rows];
+  r.useProduct = { scale: form.elements.scale.value, row: show(nr[0]), limiting: nr[0].querySelector('.c-limiting').checked };
+
+  r.untranslated = [...document.querySelectorAll('[data-i18n],[data-i18n-html]')].filter(e => /^[a-z]+\.[a-zA-Z.]+$/.test(e.textContent.trim())).map(e => e.textContent.trim());
+  return JSON.stringify(r, null, 1);
+})()
+
+----
+A
+# Without an account: everything works and nothing is untranslated
+# expect "user":null
+# expect "alerts":[]
+# expect "untranslated":[]
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  window.confirm = () => true;
+  window.alert = (m) => { window.__alerts = (window.__alerts || []).concat(m); };
+  const r = {};
+  r.user = syncUser;
+  showView('view-notebook');
+  r.shareBtn = { hidden: document.getElementById('btn-share-notebook').hidden, text: document.getElementById('btn-share-notebook').textContent };
+  r.sharingLineHidden = document.getElementById('current-notebook-sharing').hidden;
+  r.newHidden = document.querySelector('#view-notebook .new-reaction').hidden;
+  openShareDialog(currentNotebook()); await wait(300);
+  r.shareStatus = document.getElementById('share-status').textContent;
+  r.shareContentHidden = document.getElementById('share-content').hidden;
+  shareDialog.close();
+  showView('view-notebooks');
+  r.notebookCard = document.getElementById('notebook-list').innerText;
+  const exp = experiments[0];
+  openEditor(structuredClone(exp)); await wait(300);
+  r.editor = { canEdit: canEdit(exp), banner: document.getElementById('shared-banner').hidden, save: document.getElementById('btn-save').hidden, comments: document.getElementById('comments-box').hidden, notebookOptions: form.elements.notebookId.options.length };
+  const count = experiments.length;
+  deleteButton.click(); await wait(200);
+  r.deleted = { before: count, after: experiments.length, deletion: syncState.deletions.at(-1) };
+  showView('view-search');
+  r.search = document.getElementById('search-summary').textContent;
+  await exportBackup();
+  r.alerts = window.__alerts || [];
+  r.cards = (showView('view-notebook'), document.getElementById('experiment-list').innerText.slice(0, 200));
+  r.untranslated = [...document.querySelectorAll('[data-i18n],[data-i18n-html]')].filter(e => /^[a-z]+\.[a-zA-Z.]+$/.test(e.textContent.trim())).map(e => e.textContent.trim());
+  return JSON.stringify(r);
+})()

@@ -1,0 +1,250 @@
+A
+# expect Ana
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ana', email: 'ana@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-theme', 'light');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-pub', name: 'Suzuki abierto', prefix: 'SUZ', description: '', created: now, modified: now }]));
+  localStorage.setItem('reactrack-experiments', JSON.stringify([
+    { id: 'exp-done', notebookId: 'nb-pub', code: 'SUZ-001', title: 'Acoplamiento Suzuki', date: '2026-12-01', status: 'done', tags: 'suzuki, pd', procedure: 'Pd(PPh3)4, K2CO3', history: [{ when: now, what: 'secreto' }],
+      components: [{ name: 'bromobenceno', smiles: 'Brc1ccccc1', role: 'reactant' }, { name: 'bifenilo', smiles: 'c1ccc(cc1)-c1ccccc1', role: 'product' }],
+      attachments: [{ id: 'f-rmn', name: 'rmn.txt', category: 'characterization', technique: 'NMR', size: 3, type: 'text/plain' }, { id: 'f-paper', name: 'paper.pdf', category: 'paper', size: 5, type: 'application/pdf' }], created: now, modified: now },
+    { id: 'exp-run', notebookId: 'nb-pub', code: 'SUZ-002', title: 'Suzuki en curso', date: '2026-12-02', status: 'running', components: [], attachments: [], created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-pub');
+  await saveFile('f-rmn', new File(['RMN'], 'rmn.txt', { type: 'text/plain' }));
+  await saveFile('f-paper', new File(['PAPER'], 'paper.pdf', { type: 'application/pdf' }));
+  setTimeout(() => location.reload(), 50);
+  return 'Ana';
+})()
+----
+A
+# Ana makes her notebook public and fills in her public profile
+# expect "cloudVis":"public"
+# expect El nombre debe tener al menos 2 caracteres.
+# expect Perfil guardado.
+# expect "display_name":"Ana Ruiz"
+# expect "badge":1
+(async () => {
+  await new Promise(r => setTimeout(r, 2500));
+  await synchronise();
+  let asked = '';
+  window.confirm = (text) => { asked = text; return true; };
+  openNotebookDialog(findNotebook('nb-pub'));
+  notebookForm.elements.visibility.value = 'public';
+  notebookForm.requestSubmit();
+  await new Promise(r => setTimeout(r, 400));
+  const settingsOpen = document.getElementById('settings-dialog').open;
+  const panel = document.getElementById('profile-panel');
+  const inputs = panel.querySelectorAll('input');
+  if (!inputs.length) return JSON.stringify({ dbg: true, hidden: panel.hidden, ready: syncState.discoverReady, user: !!syncUser, html: panel.innerHTML.slice(0, 200), err: syncError, log: window.__mockLog.slice(-15) });
+  const before = panel.textContent.includes('Aún no tienes nombre público');
+  inputs[0].value = 'A';
+  panel.querySelector('.btn-primary').click();
+  await new Promise(r => setTimeout(r, 300));
+  const short = panel.querySelector('p:last-child').textContent;
+  inputs[0].value = 'Ana Ruiz'; inputs[1].value = 'DTU Chemistry';
+  panel.querySelector('.btn-primary').click();
+  await new Promise(r => setTimeout(r, 500));
+  const saved = panel.querySelector('p:last-child').textContent;
+  document.getElementById('settings-dialog').close();
+  await synchronise();
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  const card = [...document.querySelectorAll('#notebook-list .card, .notebook-card')].map(c => c.textContent).join(' | ');
+  return JSON.stringify({ asked: asked.slice(0, 40), settingsOpen, before, short, saved, cloudVis: cloud.items.find(i => i.id === 'nb-pub').data.visibility, profiles: cloud.profiles, files: Object.keys(cloud.files), badge: document.querySelectorAll('.badge-public').length, err: syncError });
+})()
+----
+A
+# The editor reminds that the reaction will be public
+# expect "note":true
+# expect "line":true
+(async () => {
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-run')));
+  await new Promise(r => setTimeout(r, 400));
+  return JSON.stringify({ note: !document.getElementById('public-note').hidden, text: document.getElementById('public-note').textContent.slice(0, 40), line: !document.getElementById('current-notebook-public').hidden });
+})()
+----
+B
+# expect Ben
+(async () => {
+  localStorage.clear();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ben', email: 'ben@otro.es' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-theme', 'light');
+  setTimeout(() => location.reload(), 50);
+  return 'Ben';
+})()
+----
+B
+# Ben (another researcher) finds only the finished reaction
+# expect 1 reacción pública
+# expect Ana Ruiz ✔ lab.dk · DTU Chemistry
+# expect "notMine":true
+(async () => {
+  await new Promise(r => setTimeout(r, 2500));
+  document.querySelector('[data-view="view-discover"]').click();
+  await new Promise(r => setTimeout(r, 800));
+  const cards = [...document.querySelectorAll('#discover-list .card')].map(c => c.textContent.replace(/\s+/g, ' ').trim());
+  const status = document.getElementById('discover-status').textContent;
+  const title = document.getElementById('top-title')?.textContent ?? document.title;
+  const notMine = !experiments.length && notebooks.every(n => n.id !== 'nb-pub');
+  return JSON.stringify({ cards, status, title, notMine, scheme: !document.querySelector('#discover-list .scheme').hidden });
+})()
+----
+B
+# Search by SMILES, institution, nonsense, and a reaction not finished
+# expect "brc1":"1 reacción pública"
+# expect "dtu":"1 reacción pública"
+# expect "zzz":"No se han encontrado
+# expect "SUZ-002":"No se han encontrado
+(async () => {
+  const s = document.getElementById('discover-search');
+  const res = {};
+  for (const q of ['brc1', 'dtu', 'zzz', 'SUZ-002']) {
+    s.value = q; document.getElementById('btn-discover-search').click();
+    await new Promise(r => setTimeout(r, 400));
+    res[q] = document.getElementById('discover-status').textContent;
+  }
+  s.value = ''; document.getElementById('btn-discover-search').click();
+  await new Promise(r => setTimeout(r, 400));
+  return JSON.stringify(res);
+})()
+----
+B
+# Read only; spectrum yes, paper no; no e-mail nor history
+# expect Reacción pública de Ana Ruiz
+# expect "files":["rmn.txt:characterization"]
+# expect "text":"RMN"
+# expect "paperDenied":true
+# expect "history":null
+# expect "email":null
+(async () => {
+  document.querySelector('#discover-list .card').click();
+  await new Promise(r => setTimeout(r, 800));
+  const banner = document.getElementById('shared-banner')?.textContent ?? '';
+  const files = current.attachments.map(a => a.name + ':' + a.category);
+  const blob = await readFileAnywhere(current.attachments[0], current.ownerId);
+  const text = blob ? await blob.text() : null;
+  const denied = await syncClient.storage.from('files').download('u-ana/f-paper');
+  return JSON.stringify({ banner, files, text, paperDenied: !!denied.error, history: current.history ?? null, email: current.ownerEmail ?? null,
+    readOnly: document.querySelector('#editor-form input[name="title"], #editor-form [name="title"]')?.disabled,
+    publicNote: !document.getElementById('public-note').hidden,
+    reportFormVisible: !document.getElementById('report-form').hidden && !document.getElementById('reports-box').hidden });
+})()
+----
+B
+# Ben reports; only one report per person
+# expect Rendimiento: 78 %
+# expect Ya enviaste un informe
+(async () => {
+  document.querySelector('input[name="report-outcome"][value="reproduced"]').checked = true;
+  document.getElementById('report-yield').value = '78';
+  document.getElementById('report-notes').value = 'Funciona tal cual';
+  document.getElementById('btn-add-report').click();
+  await new Promise(r => setTimeout(r, 1000));
+  return JSON.stringify({ list: document.getElementById('report-list').textContent.replace(/\s+/g, ' ').trim(), summary: document.getElementById('reports-summary').textContent, status: document.getElementById('reports-status').textContent, saved: experiments.length });
+})()
+----
+B
+# Researcher rating
+# expect "badge":"✔ 1"
+# expect 100 % de éxito
+(async () => {
+  document.querySelector('[data-view="view-discover"]').click();
+  await new Promise(r => setTimeout(r, 800));
+  const badge = document.querySelector('#discover-list .badge-reports').textContent;
+  document.querySelector('#discover-list .author-link').click();
+  await new Promise(r => setTimeout(r, 800));
+  return JSON.stringify({ badge, author: document.getElementById('discover-author').textContent.replace(/\s+/g, ' ').trim(), hidden: document.getElementById('discover-author').hidden, status: document.getElementById('discover-status').textContent });
+})()
+----
+B
+# "Duplicate" gives Ben an editable copy of his own
+# expect "editable":true
+# expect Acoplamiento Suzuki:planned::false:
+(async () => {
+  document.querySelector('#discover-author .btn-edit').click();
+  await new Promise(r => setTimeout(r, 600));
+  document.querySelector('#discover-list .card').click();
+  await new Promise(r => setTimeout(r, 800));
+  window.confirm = () => true;
+  document.getElementById('btn-duplicate').click();
+  await new Promise(r => setTimeout(r, 800));
+  const dup = { editable: canEdit(current), banner: document.getElementById('shared-banner').hidden, isPublic: !!current.isPublic, owner: current.ownerId ?? null, author: current.publicAuthor ?? null };
+  document.getElementById('btn-save').click();
+  await new Promise(r => setTimeout(r, 1000));
+  return JSON.stringify({ dup, authorHidden: document.getElementById('discover-author').hidden, view: activeView, nbs: notebooks.map(n => n.name), exps: experiments.map(e => e.title + ':' + e.status + ':' + (e.ownerId ?? '') + ':' + !!e.isPublic + ':' + (e.publicAuthor ?? '')) });
+})()
+----
+A
+# Ana sees the report, without Ben's e-mail
+# expect Investigador sin nombre público
+# expect-not ben@
+(async () => {
+  await synchronise();
+  paintView?.('view-notebook');
+  document.querySelector('[data-view="view-notebook"]')?.click();
+  await new Promise(r => setTimeout(r, 600));
+  const cardText = [...document.querySelectorAll('#experiment-list .card')].find(c => c.textContent.includes('SUZ-001'))?.querySelector('.card-header')?.textContent ?? '';
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-done')));
+  await new Promise(r => setTimeout(r, 1000));
+  return JSON.stringify({ card: cardText.slice(0, 160), reports: document.getElementById('report-list').textContent.replace(/\s+/g, ' ').trim().slice(0, 200), err: syncError });
+})()
+----
+A
+# Ana opens her own reaction from Discover: her editable copy
+# expect "ownCopyEditable":true
+(async () => {
+  document.querySelector('[data-view="view-discover"]').click();
+  await new Promise(r => setTimeout(r, 800));
+  const n = document.querySelectorAll('#discover-list .card').length;
+  document.querySelector('#discover-list .card').click();
+  await new Promise(r => setTimeout(r, 800));
+  return JSON.stringify({ n, ownCopyEditable: !current.isPublic && canEdit(current), banner: document.getElementById('shared-banner')?.hidden, history: (current.history ?? []).length });
+})()
+----
+A
+# Ana makes the notebook private again
+# expect "vis":"private"
+(async () => {
+  window.confirm = () => true;
+  openNotebookDialog(findNotebook('nb-pub'));
+  notebookForm.elements.visibility.value = 'private';
+  notebookForm.requestSubmit();
+  await new Promise(r => setTimeout(r, 300));
+  await synchronise();
+  return JSON.stringify({ vis: findNotebook('nb-pub').visibility, badge: document.querySelectorAll('.badge-public').length });
+})()
+----
+B
+# Gone from Discover, files no longer readable
+# expect No se han encontrado reacciones públicas.
+# expect "rmnDeniedNow":true
+# expect "reactions":0
+(async () => {
+  document.querySelector('[data-view="view-discover"]').click();
+  await new Promise(r => setTimeout(r, 800));
+  const status = document.getElementById('discover-status').textContent;
+  const denied = await syncClient.storage.from('files').download('u-ana/f-rmn');
+  const stats = await syncClient.rpc('user_stats', { uid: 'u-ana' });
+  return JSON.stringify({ status, rmnDeniedNow: !!denied.error, stats: stats.data });
+})()
+----
+B
+# Without the Discover functions in the cloud: a clear message
+# expect Compartir aún no está activado
+# expect "profileHidden":true
+(async () => {
+  localStorage.setItem('mock-nodiscover', '1');
+  syncState.discoverReady = undefined;
+  await synchronise();
+  document.querySelector('[data-view="view-discover"]').click();
+  await new Promise(r => setTimeout(r, 800));
+  document.getElementById('btn-settings').click();
+  await new Promise(r => setTimeout(r, 300));
+  const r = JSON.stringify({ status: document.getElementById('discover-status').textContent, profileHidden: document.getElementById('profile-panel').hidden, err: syncError });
+  document.getElementById('settings-dialog').close();
+  localStorage.removeItem('mock-nodiscover');
+  return r;
+})()

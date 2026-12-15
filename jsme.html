@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!--
+  ReacTrack · jsme.html
+  The STRUCTURE EDITOR (JSME) alone, inside a frame of the app (structure-editor.js).
+
+  Why apart: JSME (made with Google Web Toolkit) installs its code with
+  "inline" scripts, which the security policy of the app forbids (index.html).
+  Here that is allowed ONLY for this small page, which never shows data of the
+  notebooks: it only receives a SMILES and gives one back (by messages).
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>JSME</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: #fff; overflow: hidden; }
+  </style>
+</head>
+<body>
+  <div id="jsme"></div>
+  <script src="jsme-frame.js"></script>
+  <script src="lib/jsme/jsme.nocache.js"></script>
+</body>
+</html>

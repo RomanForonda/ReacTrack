@@ -76,10 +76,11 @@ function createDiscoverCard(row) {
   author.type = 'button';
   author.addEventListener('click', (event) => {
     event.stopPropagation(); // do not open the reaction
-    showDiscoverAuthor({ id: row.owner_id, name: row.author_name, institution: row.institution });
+    showDiscoverAuthor({ id: row.owner_id, name: row.author_name, institution: row.institution, domain: row.author_domain });
   });
   const byLine = create('div', 'muted discover-by');
   byLine.append(author);
+  if (row.author_domain) byLine.append(' ', domainBadge(row.author_domain)); // "✔ dtu.dk"
   const details = [row.institution, exp.date].filter(Boolean).join(' · ');
   if (details) byLine.append(document.createTextNode(' · ' + details));
 
@@ -135,6 +136,7 @@ async function paintDiscoverAuthor(turn) {
   const head = create('div', 'card-header');
   head.append(create('strong', '', discoverAuthor.name || t('discover.noName')), back);
   discoverAuthorBox.append(head);
+  if (discoverAuthor.domain) discoverAuthorBox.append(domainBadge(discoverAuthor.domain));
   if (discoverAuthor.institution) discoverAuthorBox.append(create('div', 'muted', discoverAuthor.institution));
   if (error || !stats) return;
   discoverAuthorBox.append(create('p', 'author-rating', ratingText(stats)));
@@ -195,6 +197,11 @@ function paintProfilePanel() {
   institution.placeholder = t('profile.institution');
   institution.value = syncState.myProfile?.institution ?? '';
   const message = create('p', 'muted', syncState.myProfile ? '' : t('profile.missing'));
+  // My verified domain (or why there is none)
+  const domainText = () => syncState.myProfile?.email_domain
+    ? t('profile.domain', { domain: syncState.myProfile.email_domain })
+    : t('profile.noDomain');
+  const domainLine = create('p', 'muted', syncState.myProfile ? domainText() : '');
 
   const save = create('button', 'btn-primary', t('profile.save'));
   save.type = 'button';
@@ -212,11 +219,13 @@ function paintProfilePanel() {
     message.textContent = '…';
     const { error } = await syncClient.from('profiles').upsert(profile, { onConflict: 'user_id' });
     if (error) {
-      message.textContent = error.message;
+      message.textContent = friendlyError(error);
       return;
     }
-    syncState.myProfile = profile;
+    await fetchMyProfile(); // read it back: the server adds the verified domain
+    syncState.myProfile ??= profile;
     saveSyncState();
+    domainLine.textContent = domainText();
     message.textContent = t('profile.saved');
   });
   const buttons = create('div', 'dialog-buttons');
@@ -225,6 +234,7 @@ function paintProfilePanel() {
   panel.append(
     create('h3', '', t('profile.title')),
     create('p', 'muted', t('profile.explanation')),
+    domainLine,
     name, institution, buttons, message,
   );
 }
@@ -241,6 +251,15 @@ function askForProfileIfMissing() {
 // 3. PUBLIC NOTEBOOKS: small helpers for the other files
 // -------------------------------------------------------------
 
+// "✔ dtu.dk": domain of the CONFIRMED e-mail of a researcher, written by the
+// server (supabase-sharing.sql), so nobody can pretend to be from a university
+// with a made-up name. Free e-mail services (gmail…) show no domain.
+function domainBadge(domain) {
+  const badge = create('span', 'domain-badge', '✔ ' + domain);
+  badge.title = t('profile.domainTitle', { domain });
+  return badge;
+}
+
 function isPublicNotebook(notebookId) {
   return findNotebook(notebookId)?.visibility === 'public';
 }
@@ -253,11 +272,11 @@ async function reporterNames(reports) {
   const names = {};
   for (const id of ids) names[id] = syncState.people[id] || t('discover.noName');
   if (ids.length && syncState.discoverReady !== false) {
-    const { data } = await syncClient.from('profiles').select('user_id, display_name, institution').in('user_id', ids);
+    const { data } = await syncClient.from('profiles').select('user_id, display_name, institution, email_domain').in('user_id', ids);
     for (const profile of data ?? []) {
-      names[profile.user_id] = profile.institution
-        ? `${profile.display_name} · ${profile.institution}`
-        : profile.display_name;
+      // e.g. "Ana Ruiz · DTU Chemistry · ✔ dtu.dk"
+      names[profile.user_id] = [profile.display_name, profile.institution,
+        profile.email_domain && '✔ ' + profile.email_domain].filter(Boolean).join(' · ');
     }
   }
   return names;

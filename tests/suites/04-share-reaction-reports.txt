@@ -1,0 +1,251 @@
+A
+# expect Ana
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ana', email: 'ana@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-theme', 'light');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-grupo', name: 'Grupo Suzuki', prefix: 'SUZ', description: '', created: now, modified: now }]));
+  localStorage.setItem('reactrack-experiments', JSON.stringify([{ id: 'exp-a', notebookId: 'nb-grupo', code: 'SUZ-001', title: 'Acoplamiento Suzuki', date: '2026-12-01', status: 'done', closed: now, components: [], attachments: [{ id: 'file-1', name: 'espectro.txt', category: 'paper', size: 4, type: 'text/plain' }], created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-grupo');
+  await saveFile('file-1', new File(['hola'], 'espectro.txt', { type: 'text/plain' }));
+  setTimeout(() => location.reload(), 50);
+  return 'Ana';
+})()
+----
+A
+# Ana chooses "each person keeps a copy" and invites Ben
+# expect "cloudPolicy":"copy"
+# expect "invitations":1
+(async () => {
+  await new Promise(r => setTimeout(r, 2500));
+  openShareDialog(findNotebook('nb-grupo'));
+  await new Promise(r => setTimeout(r, 500));
+  const select = document.getElementById('leave-policy');
+  const before = { value: select.value, disabled: select.disabled };
+  select.value = 'copy'; select.dispatchEvent(new Event('change'));
+  document.getElementById('invite-email').value = 'ben@lab.dk';
+  document.getElementById('btn-invite').click();
+  await new Promise(r => setTimeout(r, 2500));
+  shareDialog.close();
+  await synchronise();
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ before, policy: findNotebook('nb-grupo').leavePolicy, cloudPolicy: cloud.items.find(i => i.id === 'nb-grupo').data.leavePolicy, invitations: cloud.invitations.length });
+})()
+----
+B
+# expect Ben
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ben', email: 'ben@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-theme', 'light');
+  setTimeout(() => location.reload(), 50);
+  return 'Ben';
+})()
+----
+B
+# Ben joins and adds a reaction with a file
+# expect "role":"member"
+# expect Grupo Suzuki:copy
+(async () => {
+  await new Promise(r => setTimeout(r, 2500));
+  document.querySelector('#sidebar-invitation-list .btn-primary').click();
+  await new Promise(r => setTimeout(r, 2500));
+  const now = new Date().toISOString();
+  await saveFile('file-ben', new File(['datos de ben'], 'rmn.txt', { type: 'text/plain' }));
+  experiments.push({ id: 'exp-ben', notebookId: 'nb-grupo', code: 'SUZ-002', title: 'Suzuki con otra base', date: '2026-12-03', status: 'running', components: [], attachments: [{ id: 'file-ben', name: 'rmn.txt', category: 'paper', size: 12, type: 'text/plain' }], created: now, modified: now });
+  saveExperiments();
+  await synchronise();
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ nbs: notebooks.map(n => n.name + ':' + (n.leavePolicy || '')), files: Object.keys(cloud.files), role: notebookRole('nb-grupo'), error: syncError });
+})()
+----
+A
+# Ana shares a single reaction with Carla (outside the group)
+# expect Compartida con carla@ext.org
+(async () => {
+  await synchronise();
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-a')));
+  await new Promise(r => setTimeout(r, 1500));
+  const r = { shareBtn: !document.getElementById('btn-share-reaction').hidden, reports: !document.getElementById('reports-box').hidden, formHidden: document.getElementById('report-form').hidden, summary: document.getElementById('reports-summary').textContent };
+  document.getElementById('btn-share-reaction').click();
+  await new Promise(r => setTimeout(r, 600));
+  r.before = document.getElementById('reaction-share-list').innerText;
+  document.getElementById('reaction-share-email').value = 'Carla@Ext.org';
+  document.getElementById('btn-reaction-share').click();
+  await new Promise(r => setTimeout(r, 1500));
+  r.after = document.getElementById('reaction-share-list').innerText;
+  r.status = document.getElementById('reaction-share-status').textContent;
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  r.shares = cloud.reaction_shares;
+  return JSON.stringify(r);
+})()
+----
+A
+# The confirmation explains the leave policy
+# expect una copia de sus propias reacciones pasa a un cuaderno privado nuevo
+(async () => {
+  reactionShareDialog.close();
+  window.confirm = (m) => { window.__confirm = m; return true; };
+  openShareDialog(findNotebook('nb-grupo'));
+  await new Promise(r => setTimeout(r, 800));
+  document.querySelector('#member-list .btn-remove').click();
+  await new Promise(r => setTimeout(r, 1500));
+  shareDialog.close();
+  return window.__confirm;
+})()
+----
+B
+# Ben removed: he keeps a copy of his reaction, with its file
+# expect Grupo Suzuki (copia)
+# expect "fileText":"datos de ben"
+# expect "error":""
+(async () => {
+  await synchronise();
+  await new Promise(r => setTimeout(r, 500));
+  const copyNb = notebooks.find(n => n.name.includes('copia'));
+  const copy = experiments.find(e => e.notebookId === copyNb?.id);
+  const file = copy && await readFile(copy.attachments[0].id);
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ nbs: notebooks.map(n => n.name), exps: experiments.map(e => e.code + ':' + e.id + ':' + e.ownerId), fileText: file && await file.text(), newFileId: copy?.attachments[0].id, cloudBen: cloud.items.filter(i => i.user_id === 'u-ben').map(i => i.kind + ':' + i.id + ':' + (i.data?.notebookId || '')), cloudFiles: Object.keys(cloud.files), error: syncError });
+})()
+----
+A
+# Ben's reaction stays in the group
+# expect SUZ-002:u-ben
+(async () => {
+  await synchronise();
+  return JSON.stringify({ exps: experiments.map(e => e.code + ':' + e.ownerId), error: syncError });
+})()
+----
+B
+# expect Carla
+(async () => {
+  localStorage.clear();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-carla', email: 'carla@ext.org' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-theme', 'light');
+  setTimeout(() => location.reload(), 50);
+  return 'Carla';
+})()
+----
+B
+# Carla sees it in "Shared with me"
+# expect Compartidas conmigo
+# expect "shared":1
+(async () => {
+  await new Promise(r => setTimeout(r, 3000));
+  const box = document.getElementById('sidebar-shared');
+  return JSON.stringify({ visible: !box.hidden, text: box.innerText, exps: experiments.map(e => e.code), nbs: notebooks.map(n => n.name), shared: syncState.sharedWithMe.length, error: syncError });
+})()
+----
+B
+# Read only, file downloaded from Ana's folder
+# expect Reacción compartida contigo por ana@lab.dk
+# expect "downloads":["download u-ana/file-1"]
+(async () => {
+  document.querySelector('#sidebar-shared-list button').click();
+  await new Promise(r => setTimeout(r, 2000));
+  return JSON.stringify({ view: activeView, code: current.code, banner: document.getElementById('shared-banner').textContent, saveHidden: document.getElementById('btn-save').hidden, deleteHidden: document.getElementById('btn-delete').hidden, closedBanner: !document.getElementById('closed-banner').hidden, unlockHidden: document.getElementById('btn-unlock').hidden, shareBtnHidden: document.getElementById('btn-share-reaction').hidden, comments: !document.getElementById('comments-box').hidden, reports: !document.getElementById('reports-box').hidden, formHidden: document.getElementById('report-form').hidden, paperLink: !!document.querySelector('#paper-list a[href^="blob:"]'), downloads: __mockLog.filter(l => l.startsWith('download')), summary: document.getElementById('reports-summary').textContent });
+})()
+----
+B
+# Carla sends a reproducibility report
+# expect Elige si te salió
+# expect "partial":1
+(async () => {
+  document.getElementById('btn-add-report').click();
+  await new Promise(r => setTimeout(r, 300));
+  const noOutcome = document.getElementById('reports-status').textContent;
+  document.querySelector('input[name="report-outcome"][value="partial"]').checked = true;
+  document.getElementById('report-yield').value = '45';
+  document.getElementById('report-notes').value = 'A 0,5 mmol. El ácido borónico de otro lote: protodesboronación.';
+  document.getElementById('btn-add-report').click();
+  await new Promise(r => setTimeout(r, 1500));
+  document.getElementById('reports-box').scrollIntoView();
+  return JSON.stringify({ noOutcome, summary: document.getElementById('reports-summary').textContent, list: document.getElementById('report-list').innerText, counts: syncState.reportCounts });
+})()
+----
+B
+# "Duplicate" copies it to Carla's own notebook
+# expect EXP-001:Acoplamiento Suzuki
+# expect "editable":true
+(async () => {
+  document.getElementById('btn-duplicate').click();
+  await new Promise(r => setTimeout(r, 800));
+  const r = { code: current.code, notebook: findNotebook(current.notebookId)?.name, editable: canEdit(current), saveHidden: document.getElementById('btn-save').hidden, banner: document.getElementById('shared-banner').hidden, reports: document.getElementById('reports-box').hidden };
+  document.getElementById('btn-save').click();
+  await new Promise(r => setTimeout(r, 800));
+  r.exps = experiments.map(e => e.code + ':' + e.title);
+  return JSON.stringify(r);
+})()
+----
+A
+# Ana sees the report on the card and answers
+# expect tú · ~ 1
+# expect Gracias: con ácido borónico
+(async () => {
+  await synchronise();
+  showView('view-notebook');
+  await new Promise(r => setTimeout(r, 400));
+  const cards = document.getElementById('experiment-list').innerText;
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-a')));
+  await new Promise(r => setTimeout(r, 1500));
+  window.prompt = () => 'Gracias: con ácido borónico recién recristalizado sale 85 %.';
+  const answer = [...document.querySelectorAll('#report-list button')].find(b => b.textContent === t('reports.reply'));
+  answer.click();
+  await new Promise(r => setTimeout(r, 1500));
+  document.getElementById('reports-box').scrollIntoView();
+  return JSON.stringify({ cards, list: document.getElementById('report-list').innerText, formHidden: document.getElementById('report-form').hidden });
+})()
+----
+B
+# Carla sees the answer
+# expect Respuesta del autor
+(async () => {
+  await synchronise();
+  openSharedReaction(syncState.sharedWithMe[0]);
+  await new Promise(r => setTimeout(r, 1500));
+  return document.getElementById('report-list').innerText;
+})()
+----
+A
+# Ana stops sharing
+# expect Aún no está compartida con nadie.
+(async () => {
+  document.getElementById('btn-share-reaction').click();
+  await new Promise(r => setTimeout(r, 800));
+  document.querySelector('#reaction-share-list .btn-remove').click();
+  await new Promise(r => setTimeout(r, 1200));
+  const list = document.getElementById('reaction-share-list').innerText;
+  reactionShareDialog.close();
+  return list;
+})()
+----
+B
+# It disappears from Carla's list
+# expect "shared":0
+# expect "reportCounts":{}
+(async () => {
+  await synchronise();
+  return JSON.stringify({ sharedHidden: document.getElementById('sidebar-shared').hidden, shared: syncState.sharedWithMe.length, reportCounts: syncState.reportCounts, error: syncError });
+})()
+----
+B
+# Without the reports table in the cloud: hidden, no errors
+# expect "reportsHidden":true
+# expect "error":""
+(async () => {
+  localStorage.setItem('mock-noreports', '1');
+  await synchronise();
+  const r = { error: syncError, ready: syncState.reportsReady, sharingReady: syncState.sharingReady };
+  showView('view-notebook');
+  openEditor(structuredClone(experiments[0]));
+  await new Promise(r => setTimeout(r, 500));
+  r.reportsHidden = document.getElementById('reports-box').hidden;
+  localStorage.removeItem('mock-noreports');
+  return JSON.stringify(r);
+})()

@@ -1,0 +1,249 @@
+A
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ana', email: 'ana@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb1', name: 'Tesis', prefix: 'TES', description: '', created: now, modified: now }]));
+  localStorage.setItem('reactrack-experiments', JSON.stringify([
+    { id: 'x1', notebookId: 'nb1', code: 'TES-001', title: 'Original', date: '2026-12-01', status: 'running', components: [], attachments: [], created: now, modified: now },
+    { id: 'x2', notebookId: 'nb1', code: 'TES-002', title: 'Para borrar', date: '2026-12-01', status: 'running', components: [], attachments: [], created: now, modified: now },
+    { id: 'x3', notebookId: 'nb1', code: 'TES-003', title: 'Reloj', date: '2026-12-01', status: 'running', components: [], attachments: [], created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb1');
+  setTimeout(() => location.reload(), 50);
+  return 'A';
+})()
+----
+A
+# A deletion made DURING a synchronisation is not lost
+# expect "pendingAfterFirst":1
+# expect "pendingNow":0
+# expect "x2deleted":true
+(async () => {
+  await new Promise(r => setTimeout(r, 2500));
+  await synchronise();
+  // Deletion WHILE the push is running (it used to be thrown away)
+  const original = upsertRows;
+  let done = false;
+  window.upsertRows = async (rows) => {
+    await original(rows);
+    if (!done) {
+      done = true;
+      const saved = experiments.find(e => e.id === 'x2');
+      recordDeletion('experiment', 'x2', saved);
+      experiments = experiments.filter(e => e.id !== 'x2');
+      saveExperiments();
+    }
+  };
+  experiments.find(e => e.id === 'x1').modified = new Date().toISOString(); // something to push
+  saveExperiments();
+  await synchronise();
+  window.upsertRows = original;
+  const pendingAfterFirst = syncState.deletions.length;
+  await synchronise();
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ pendingAfterFirst, pendingNow: syncState.deletions.length, x2deleted: cloud.items.find(i => i.id === 'x2')?.deleted, err: syncError });
+})()
+----
+B
+# The same Ana on a second device
+(async () => {
+  localStorage.clear();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ana', email: 'ana@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  setTimeout(() => location.reload(), 50);
+  return 'B (misma Ana, otro dispositivo)';
+})()
+----
+B
+# B changes x1, and x3 with its clock 1 hour behind
+# expect TES-001:Versión B
+# expect "err":""
+(async () => {
+  await new Promise(r => setTimeout(r, 3000));
+  // B edits x1 and syncs; B's clock is 1 hour BEHIND for x3
+  const x1 = experiments.find(e => e.id === 'x1');
+  x1.title = 'Versión B'; x1.modified = new Date().toISOString();
+  const x3 = experiments.find(e => e.id === 'x3');
+  x3.title = 'Cambiado con reloj atrasado'; x3.modified = new Date(Date.now() - 3600e3).toISOString();
+  saveExperiments();
+  await synchronise();
+  return JSON.stringify({ exps: experiments.map(e => e.code + ':' + e.title), err: syncError });
+})()
+----
+A
+# A had also changed x1: both versions are kept ("conflict" copy)
+# expect TES-001:Versión B
+# expect Versión A (conflicto)
+# expect TES-003:Cambiado con reloj atrasado
+# expect Una reacción se cambió a la vez
+(async () => {
+  let told = '';
+  window.alert = (text) => { told = text; };
+  // A also changed x1 (not synced yet) → conflict
+  const x1 = experiments.find(e => e.id === 'x1');
+  x1.title = 'Versión A'; x1.modified = new Date().toISOString();
+  saveExperiments();
+  await synchronise();
+  await new Promise(r => setTimeout(r, 300));
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ exps: experiments.map(e => e.code + ':' + e.title), told: told.slice(0, 60),
+    cloud: cloud.items.filter(i => i.kind === 'experiment').map(i => (i.data?.code ?? '') + ':' + (i.data?.title ?? '') + (i.deleted ? ':borrada' : '')), err: syncError });
+})()
+----
+A
+# A draft is kept while typing
+# expect "draftTitle":"Editado en A con el editor abierto"
+# expect "historyEditor":true
+(async () => {
+  // Editor open on x3 while B changes it
+  let told = '';
+  window.alert = (text) => { told = text; };
+  window.confirm = () => true;
+  openEditor(structuredClone(experiments.find(e => e.id === 'x3')));
+  await new Promise(r => setTimeout(r, 300));
+  form.elements.title.value = 'Editado en A con el editor abierto';
+  form.dispatchEvent(new Event('input'));
+  await new Promise(r => setTimeout(r, 1300));
+  const draft = JSON.parse(localStorage.getItem('reactrack-draft') || 'null');
+  return JSON.stringify({ draftTitle: draft?.exp?.title, view: activeView, historyEditor: !!history.state?.editor });
+})()
+----
+B
+# expect B cambió x3
+(async () => {
+  const x3 = experiments.find(e => e.id === 'x3');
+  x3.title = 'B cambia x3 otra vez'; x3.modified = new Date().toISOString();
+  saveExperiments();
+  await synchronise();
+  return 'B cambió x3';
+})()
+----
+A
+# Changed elsewhere while the editor was open: both kept
+# expect Esta reacción se cambió en otro sitio
+# expect TES-003:B cambia x3 otra vez
+# expect Editado en A con el editor abierto (conflicto)
+# expect "draft":null
+(async () => {
+  let told = '';
+  window.alert = (text) => { told = text; };
+  await synchronise(); // brings B's version of x3 while the editor is open
+  document.getElementById('btn-save').click();
+  await new Promise(r => setTimeout(r, 1000));
+  return JSON.stringify({ told: told.slice(0, 70), view: activeView, draft: localStorage.getItem('reactrack-draft'), historyEditor: !!history.state?.editor,
+    exps: experiments.map(e => e.code + ':' + e.title) });
+})()
+----
+A
+# The phone's "back" asks before leaving the editor
+# expect "stayed":"view-editor"
+# expect "after":"view-notebook"
+# expect "title":"Versión B"
+(async () => {
+  // Back button of the phone
+  openEditor(structuredClone(experiments.find(e => e.id === 'x1')));
+  await new Promise(r => setTimeout(r, 300));
+  form.elements.title.value = 'cambio sin guardar';
+  form.dispatchEvent(new Event('input'));
+  window.confirm = () => false;
+  history.back();
+  await new Promise(r => setTimeout(r, 500));
+  const stayed = activeView;
+  window.confirm = () => true;
+  history.back();
+  await new Promise(r => setTimeout(r, 500));
+  return JSON.stringify({ stayed, after: activeView, draft: localStorage.getItem('reactrack-draft'), title: experiments.find(e => e.id === 'x1').title });
+})()
+----
+A
+# expect recargando
+(async () => {
+  // Draft recovered after the app was closed without saving
+  openEditor(structuredClone(experiments.find(e => e.id === 'x1')));
+  await new Promise(r => setTimeout(r, 300));
+  form.elements.procedure.value = 'Procedimiento escrito y la app se cerró';
+  form.dispatchEvent(new Event('input'));
+  await new Promise(r => setTimeout(r, 1300));
+  sessionStorage.setItem('draft-copy', localStorage.getItem('reactrack-draft'));
+  localStorage.removeItem('reactrack-draft'); // (so the confirm at start-up does not block the test)
+  hasUnsavedChanges = false; // (so the browser's own "leave the page?" does not block the test)
+  setTimeout(() => location.reload(), 50);
+  return 'recargando';
+})()
+----
+A
+# The draft is offered after the app was closed
+# expect Hay cambios sin guardar en «TES-001»
+# expect Procedimiento escrito y la app se cerró
+# expect "unsaved":true
+(async () => {
+  await new Promise(r => setTimeout(r, 2500));
+  localStorage.setItem('reactrack-draft', sessionStorage.getItem('draft-copy'));
+  let asked = '';
+  window.confirm = (text) => { asked = text; return true; };
+  offerDraft();
+  await new Promise(r => setTimeout(r, 300));
+  return JSON.stringify({ asked: asked.slice(0, 50), view: activeView, procedure: form.elements.procedure.value, unsaved: hasUnsavedChanges });
+})()
+----
+A
+# Old backup does not overwrite; repeated code; small amounts
+# expect "skipped":1
+# expect "x1":"Versión B"
+# expect "newCode":"TES-006"
+# expect ["0.0005","318.36","0.88","0.123","2.5"]
+(async () => {
+  window.confirm = () => true;
+  document.getElementById('btn-back').click();
+  await new Promise(r => setTimeout(r, 300));
+  // Old backup: must not overwrite the newer x1
+  const old = { format: 'reactrack', version: 4, notebooks: [], files: {}, experiments: [{ ...experiments.find(e => e.id === 'x1'), title: 'Copia vieja', modified: '2020-01-01T00:00:00.000Z' }] };
+  const result = await importBackup(new File([JSON.stringify(old)], 'b.json'));
+  // Code already used: TES-001 in a new reaction
+  openEditor({ id: 'nuevo', notebookId: 'nb1', code: 'TES-001', title: 'Nueva', date: '2026-12-14', status: 'planned', components: [], attachments: [], created: new Date().toISOString() });
+  await new Promise(r => setTimeout(r, 300));
+  let asked = '';
+  window.confirm = (text) => { asked = text; return true; };
+  document.getElementById('btn-save').click();
+  await new Promise(r => setTimeout(r, 800));
+  return JSON.stringify({ result, x1: experiments.find(e => e.id === 'x1').title, asked: asked.slice(0, 60), newCode: experiments.find(e => e.id === 'nuevo')?.code,
+    fmt: [formatNumber(0.0005, 3), formatNumber(318.3600001, 2), formatNumber(0.88, 3), formatNumber(0.1234, 2), formatNumber(2.5, 3)] });
+})()
+----
+A
+# A card opens with the keyboard
+# expect "tab":0
+# expect view-editor:
+(async () => {
+  // Keyboard: Enter on a card opens it
+  document.querySelector('[data-view="view-notebook"]').click();
+  await new Promise(r => setTimeout(r, 400));
+  const card = document.querySelector('#experiment-list .card');
+  card.focus();
+  card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await new Promise(r => setTimeout(r, 400));
+  const opened = activeView + ':' + current?.code;
+  document.getElementById('btn-back').click();
+  await new Promise(r => setTimeout(r, 300));
+  return JSON.stringify({ tab: card.tabIndex, opened });
+})()
+----
+A
+# expect datos dañados
+(async () => {
+  // Damaged data: the app must still open
+  localStorage.setItem('reactrack-sync', '{roto');
+  localStorage.setItem('reactrack-timers', 'null');
+  setTimeout(() => location.reload(), 50);
+  return 'datos dañados';
+})()
+----
+A
+# The app still opens with damaged saved data
+# expect "started":"view-notebook"
+# expect "damagedKept":"{roto"
+(async () => {
+  await new Promise(r => setTimeout(r, 2500));
+  return JSON.stringify({ started: typeof activeView !== 'undefined' && activeView, exps: experiments.length, damagedKept: localStorage.getItem('reactrack-sync-damaged'), timers: timers.length, err: syncError });
+})()

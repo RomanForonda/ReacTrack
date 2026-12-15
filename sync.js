@@ -162,7 +162,7 @@ async function runSync() {
       setTimeout(() => alert(t('sync.conflicts', { count })), 0);
     }
   } catch (error) {
-    syncError = error.message || String(error);
+    syncError = friendlyError(error); // (sharing.js: limits explained in words)
     setSyncButton('error');
   }
   paintSyncPanel();

@@ -1,0 +1,30 @@
+A
+# A notebook with 300 reactions with structures
+# expect sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb', name: 'Grande', prefix: 'G', description: '', created: now, modified: now }]));
+  const smiles = ['Brc1ccccc1', 'OB(O)c1ccc(C)cc1', 'CC(=O)Oc1ccccc1C(=O)O', 'c1ccc2ccccc2c1', 'CN1CCC[C@H]1c1cccnc1'];
+  const exps = [];
+  for (let i = 0; i < 300; i++) exps.push({ id: 'e' + i, notebookId: 'nb', code: 'G-' + i, title: 'Reacción ' + i, date: '2026-12-01', status: 'done',
+    components: [{ name: 'A', smiles: smiles[i % 5], role: 'reactant', mw: 157, mass: '100' }, { name: 'B', smiles: smiles[(i + 1) % 5], role: 'reactant' }, { name: 'P', smiles: smiles[(i + 2) % 5], role: 'product' }], attachments: [], created: now, modified: now });
+  localStorage.setItem('reactrack-experiments', JSON.stringify(exps));
+  localStorage.setItem('reactrack-current-notebook', 'nb');
+  setTimeout(() => location.reload(), 50);
+  return 'sembrado';
+})()
+----
+A
+# The list appears fast (schemes drawn only when seen)
+# expect "cards":300
+# expect "fast":true
+(async () => {
+  await new Promise(r => setTimeout(r, 3000));
+  const t0 = performance.now();
+  paintNotebook();
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+  const t1 = performance.now();
+  return JSON.stringify({ ms: Math.round(t1 - t0), fast: t1 - t0 < 500, cards: document.querySelectorAll('#experiment-list .card').length, drawn: document.querySelectorAll('#experiment-list .scheme svg, #experiment-list .scheme canvas').length });
+})()

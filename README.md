@@ -89,6 +89,11 @@ Live version: https://romanforonda.github.io/ReacTrack/
   the app from opening. Faster lists (schemes drawn when seen), one
   reproducibility report per person, updates arrive at the first opening,
   keyboard access to the cards, alarms that sound on the iPhone.
+  Security for an app open to everybody: verified e-mail domain next to public
+  names (“✔ dtu.dk”), only your own reactions are published from a public shared
+  notebook, nobody can fake the author or the sender, daily limits and maximum
+  sizes against abuse, a security policy (CSP) that blocks injected code, and
+  automatic tests in `tests/`.
 
 ## Cloud sync (one-time setup)
 
@@ -164,6 +169,28 @@ How it works:
   (the reports already sent are kept).
 - Needs the latest `supabase-sharing.sql` (run the whole file again).
 
+### Security (v0.14)
+
+The app is open to anybody with an account, so the cloud protects itself:
+
+- **Verified domain**: next to a public name, the domain of the *confirmed*
+  e-mail (e.g. “✔ dtu.dk”), written by the server, never by the person. Free
+  e-mail services (gmail…) show none. The e-mail itself is never shown.
+- From a **public shared notebook** only the reactions of its owner are
+  published; the other members' work stays private.
+- Nobody can **fake** the author of a reaction, nor the sender of an invitation
+  or of a shared reaction.
+- **Limits** (section 10 of `supabase-sharing.sql`, easy to change): 20 reports,
+  200 comments, 100 shared reactions and 100 invitations per person and day;
+  files up to 50 MB; reactions up to 2 MB of text; 50 000 items per account.
+- A **security policy** (CSP, in `index.html`) only lets the page run its own
+  code and talk to its Supabase project and PubChem: injected code would not run.
+  The structure editor (JSME) needs a looser rule, so it lives in its own frame
+  (`jsme.html`), which never shows notebook data.
+- In Supabase, **Authentication → Providers → Email**: keep **Confirm email** on
+  and set a minimum password length of at least 8.
+
+
 > Before storing unpublished results in the cloud, check your institution's
 > data policy (where the server is, who can access it).
 
@@ -188,6 +215,8 @@ How it works:
 | `sync.js`        | **Account and sync** between devices (Supabase)              |
 | `sharing.js`     | **Shared notebooks**: roles, invitations, comments           |
 | `discover.js`    | **Discover**: public reactions, researcher rating, public profile |
+| `jsme.html`, `jsme-frame.js` | The structure editor in its own frame (security)  |
+| `tests/`         | **Automatic tests** (see `tests/README.md`)                  |
 | `config.js`      | Address and public key of your Supabase project              |
 | `theme.js`       | **Light / dark** mode                                        |
 | `sidebar.js`     | The **side bar**: menu, notebooks, recent reactions, account  |

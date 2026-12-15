@@ -519,7 +519,9 @@ function applyReadOnly() {
     sharedBanner.textContent = t(key, { author: authorLabel(current) });
   }
   // My reaction in a PUBLIC notebook: say that "Done" publishes it in Discover
-  document.getElementById('public-note').hidden = !editable || !isPublicNotebook(current.notebookId);
+  // (only MY reactions of a public notebook are published: see is_public_reaction in the SQL)
+  document.getElementById('public-note').hidden = !editable || !isPublicNotebook(current.notebookId)
+    || !isMine(current) || !isMine(findNotebook(current.notebookId) ?? {});
 
   const banner = document.getElementById('closed-banner');
   banner.hidden = !current.closed;
@@ -632,8 +634,15 @@ function releaseTempUrls() {
 
 // Adds the chosen files to "current" (category: 'paper', 'photo' or 'characterization').
 // "detailsFor" (optional) returns extra data for each file, e.g. { technique: 'nmr1h' }.
+// Files bigger than MAX_FILE_SIZE are not accepted: the cloud refuses them
+// (limit set in supabase-sharing.sql), and so they would stay on one device only.
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
 function addAttachments(files, category, detailsFor = () => ({})) {
-  for (const file of files) {
+  const tooBig = [...files].filter(file => file.size > MAX_FILE_SIZE);
+  if (tooBig.length) {
+    alert(t('attachments.tooBig', { names: tooBig.map(f => f.name).join(', '), max: 50 }));
+  }
+  for (const file of [...files].filter(file => file.size <= MAX_FILE_SIZE)) {
     const id = newId();
     current.attachments.push({
       id,

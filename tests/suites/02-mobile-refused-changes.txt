@@ -1,0 +1,125 @@
+# width 390   (a phone-sized screen for this suite)
+A
+# On a phone-sized screen
+# expect A sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ana', email: 'ana@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es'); localStorage.setItem('reactrack-theme', 'light');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-grupo', name: 'Grupo Suzuki', prefix: 'SUZ', description: 'Proyecto común', created: now, modified: now }]));
+  localStorage.setItem('reactrack-experiments', JSON.stringify([{ id: 'exp-a', notebookId: 'nb-grupo', code: 'SUZ-001', title: 'Acoplamiento Suzuki', date: '2026-12-01', status: 'running', components: [], attachments: [{ id: 'file-1', name: 'nota.txt', category: 'paper', size: 4, type: 'text/plain' }], created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-grupo');
+  await saveFile('file-1', new File(['hola'], 'nota.txt', { type: 'text/plain' }));
+  setTimeout(() => location.reload(), 50);
+  return 'A sembrado';
+})()
+----
+A
+# Ana invites Ben (e-mail typed with capitals)
+# expect Invitación enviada a ben@lab.dk
+# expect "email":"ben@lab.dk"
+(async () => {
+  openShareDialog(findNotebook('nb-grupo'));
+  await new Promise(r => setTimeout(r, 500));
+  document.getElementById('invite-email').value = 'Ben@Lab.dk';
+  document.getElementById('invite-role').value = 'member';
+  document.getElementById('btn-invite').click();
+  await new Promise(r => setTimeout(r, 2500));
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ status: document.getElementById('share-status').textContent, list: document.getElementById('member-list').innerText, members: cloud.members, invitations: cloud.invitations, roles: syncState.roles });
+})()
+----
+B
+# expect B sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ben', email: 'ben@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es'); localStorage.setItem('reactrack-theme', 'light');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-ben', name: 'Mío', prefix: 'BEN', description: '', created: now, modified: now }]));
+  localStorage.setItem('reactrack-experiments', JSON.stringify([{ id: 'exp-b1', notebookId: 'nb-ben', code: 'BEN-001', title: 'Mi reacción privada', date: '2026-12-02', status: 'planned', components: [], attachments: [], created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-ben');
+  setTimeout(() => location.reload(), 50);
+  return 'B sembrado';
+})()
+----
+B
+# Ben sees the invitation in the side menu
+# expect ana@lab.dk te invita como Miembro
+(async () => {
+  await new Promise(r => setTimeout(r, 3000));
+  const box = document.getElementById('sidebar-invitations');
+  return JSON.stringify({ visible: !box.hidden, text: box.innerText, exps: experiments.map(e => e.code), error: syncError });
+})()
+----
+B
+# expect menu
+(async () => {
+  openMenu();
+  await new Promise(r => setTimeout(r, 400));
+  return 'menu';
+})()
+----
+B
+# Ben sees Ana's reaction, with its author
+# expect 2026-12-01 · ana@lab.dk
+(async () => {
+  closeMenu();
+  document.querySelector('#sidebar-invitation-list .btn-primary').click();
+  await new Promise(r => setTimeout(r, 3000));
+  return document.getElementById('experiment-list').innerText;
+})()
+----
+B
+# Ben comments from the phone
+# expect Revisa los equivalentes de base
+(async () => {
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-a')));
+  await new Promise(r => setTimeout(r, 1200));
+  document.getElementById('comment-text').value = 'Revisa los equivalentes de base, creo que faltan.';
+  document.getElementById('btn-add-comment').click();
+  await new Promise(r => setTimeout(r, 1200));
+  document.getElementById('comments-box').scrollIntoView();
+  return document.getElementById('comment-list').innerText;
+})()
+----
+B
+# Ben became reader: his change is refused and the cloud version comes back
+# expect "localTitle":"Mía"
+# expect "refused":1
+# expect "cloudTitle":"Mía"
+# expect "error":""
+(async () => {
+  // Refused path: Ben (member) edits his own reaction, but meanwhile the cloud made him reader
+  showView('view-notebook');
+  document.querySelector('#view-notebook .new-reaction').click();
+  await new Promise(r => setTimeout(r, 300));
+  form.elements.title.value = 'Mía';
+  document.getElementById('btn-save').click();
+  await new Promise(r => setTimeout(r, 500));
+  await synchronise();
+  const mine = experiments.find(e => e.title === 'Mía');
+  mine.title = 'Mía (cambiada)'; mine.modified = new Date().toISOString(); saveList(EXPERIMENTS_KEY, experiments);
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  cloud.members.find(m => m.user_id === 'u-ben').role = 'reader';
+  await fetch('/__cloud', { method: 'PUT', body: JSON.stringify(cloud) });
+  syncState.refused = 0;
+  await pushChanges(); // without asking the roles first: the cloud refuses
+  const after = await (await fetch('/__cloud?x=' + Math.random())).json();
+  const refused = syncState.refused;
+  await synchronise(); // now it knows it is reader: nothing is tried
+  showView('view-notebook');
+  return JSON.stringify({ localTitle: experiments.find(e => e.id === mine.id).title, refused, cloudTitle: after.items.find(i => i.id === mine.id).data.title, afterSync: syncState.refused, role: notebookRole('nb-grupo'), error: syncError });
+})()
+----
+B
+# The account panel explains the refused change
+# expect 1 cambio no se subió: no tienes permiso
+(async () => {
+  document.getElementById('settings-dialog').showModal();
+  paintSyncPanel();
+  syncState.refused = 1; paintSyncPanel();
+  await new Promise(r => setTimeout(r, 300));
+  return document.getElementById('sync-panel').innerText;
+})()

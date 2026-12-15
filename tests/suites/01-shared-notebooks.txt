@@ -1,0 +1,243 @@
+A
+# Ana (owner) with a notebook and a paper
+# expect A sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ana', email: 'ana@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-grupo', name: 'Grupo Suzuki', prefix: 'SUZ', description: 'Proyecto común', created: now, modified: now }]));
+  localStorage.setItem('reactrack-experiments', JSON.stringify([{ id: 'exp-a', notebookId: 'nb-grupo', code: 'SUZ-001', title: 'Acoplamiento Suzuki', date: '2026-12-01', status: 'running', components: [], attachments: [{ id: 'file-1', name: 'nota.txt', category: 'paper', size: 4, type: 'text/plain' }], created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-grupo');
+  await saveFile('file-1', new File(['hola'], 'nota.txt', { type: 'text/plain' }));
+  setTimeout(() => location.reload(), 50);
+  return 'A sembrado';
+})()
+----
+A
+# Ana synchronises: notebook, reaction and file in the cloud
+# expect "exps":["SUZ-001:u-ana"]
+# expect "files":["u-ana/file-1"]
+# expect "error":""
+(async () => {
+  await new Promise(r => setTimeout(r, 3000));
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ nbs: notebooks.map(n => n.name), exps: experiments.map(e => e.code + ':' + e.ownerId), cloud: cloud.items.map(i => i.kind + ':' + i.id + ':' + i.user_id), files: Object.keys(cloud.files), ready: syncState.sharingReady, error: syncError });
+})()
+----
+A
+# Ana invites Ben as member
+# expect Invitación enviada a ben@lab.dk
+# expect invitado, aún sin aceptar
+(async () => {
+  openShareDialog(findNotebook('nb-grupo'));
+  await new Promise(r => setTimeout(r, 500));
+  document.getElementById('invite-email').value = 'Ben@Lab.dk';
+  document.getElementById('invite-role').value = 'member';
+  document.getElementById('btn-invite').click();
+  await new Promise(r => setTimeout(r, 2500));
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ status: document.getElementById('share-status').textContent, list: document.getElementById('member-list').innerText, members: cloud.members, invitations: cloud.invitations, roles: syncState.roles });
+})()
+----
+A
+# expect tu papel: Propietario
+(async () => {
+  document.getElementById('btn-close-share').click();
+  await new Promise(r => setTimeout(r, 300));
+  return JSON.stringify({ sharingLine: document.getElementById('current-notebook-sharing').textContent, shareBtn: document.getElementById('btn-share-notebook').textContent, sidebar: document.getElementById('sidebar-notebooks').innerText });
+})()
+----
+B
+# Ben with his own notebook
+# expect B sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ben', email: 'ben@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-ben', name: 'Mío', prefix: 'BEN', description: '', created: now, modified: now }]));
+  localStorage.setItem('reactrack-experiments', JSON.stringify([{ id: 'exp-b1', notebookId: 'nb-ben', code: 'BEN-001', title: 'Mi reacción privada', date: '2026-12-02', status: 'planned', components: [], attachments: [], created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-ben');
+  setTimeout(() => location.reload(), 50);
+  return 'B sembrado';
+})()
+----
+B
+# Ben sees the invitation
+# expect ana@lab.dk te invita como Miembro
+(async () => {
+  await new Promise(r => setTimeout(r, 3000));
+  const box = document.getElementById('sidebar-invitations');
+  return JSON.stringify({ visible: !box.hidden, text: box.innerText, exps: experiments.map(e => e.code), error: syncError });
+})()
+----
+B
+# Ben accepts: he sees Ana's reaction, but cannot edit it
+# expect "canEditA":false
+# expect "roles":{"nb-grupo":"member"}
+# expect "invitationsLeft":0
+(async () => {
+  document.querySelector('#sidebar-invitation-list .btn-primary').click();
+  await new Promise(r => setTimeout(r, 3000));
+  return JSON.stringify({ nbs: notebooks.map(n => n.name), current: currentNotebook().name, view: activeView, exps: experiments.map(e => e.code + ':' + e.ownerId), canEditA: canEdit(experiments.find(e => e.id === 'exp-a')), roles: syncState.roles, invitationsLeft: syncState.invitations.length, sharingLine: document.getElementById('current-notebook-sharing').textContent, card: document.getElementById('experiment-list').innerText });
+})()
+----
+B
+# Ana's reaction is read only for Ben
+# expect solo su autor (o el propietario del cuaderno) puede cambiarla
+# expect "saveHidden":true
+(async () => {
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-a')));
+  await new Promise(r => setTimeout(r, 2000));
+  return JSON.stringify({ banner: document.getElementById('shared-banner').hidden ? null : document.getElementById('shared-banner').textContent, saveHidden: document.getElementById('btn-save').hidden, deleteHidden: document.getElementById('btn-delete').hidden, disabled: document.querySelector('.panel fieldset').disabled, unlockHidden: document.getElementById('btn-unlock').hidden, comments: !document.getElementById('comments-box').hidden, commentsStatus: document.getElementById('comments-status').textContent, paperLink: !!document.querySelector('#paper-list a[href^="blob:"]'), log: __mockLog.filter(l => l.startsWith('download')) });
+})()
+----
+B
+# Ben comments
+# expect Creo que los mmol
+# expect "open":{"exp-a":1}
+(async () => {
+  document.getElementById('comment-text').value = 'Creo que los mmol del ácido borónico están mal:\nrevisa la masa.';
+  document.getElementById('btn-add-comment').click();
+  await new Promise(r => setTimeout(r, 1500));
+  return JSON.stringify({ list: document.getElementById('comment-list').innerText, open: syncState.openComments, unsaved: hasUnsavedChanges });
+})()
+----
+B
+# Ben creates a reaction in the group; his private notebook stays private
+# expect "error":""
+# expect "refused":0
+(async () => {
+  showView('view-notebook');
+  await new Promise(r => setTimeout(r, 300));
+  document.querySelector('#view-notebook .new-reaction').click();
+  await new Promise(r => setTimeout(r, 500));
+  form.elements.title.value = 'Reacción de Ben en el grupo';
+  form.dispatchEvent(new Event('input'));
+  document.getElementById('btn-save').click();
+  await new Promise(r => setTimeout(r, 800));
+  await synchronise();
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ view: activeView, cloudBen: cloud.items.filter(i => i.user_id === 'u-ben').map(i => i.kind + ':' + i.id + ':' + (i.data?.notebookId || '')), error: syncError, refused: syncState.refused });
+})()
+----
+A
+# Ana sees Ben's reaction and can edit it (owner); not Ben's private notebook
+# expect "canEditBen":true
+# expect "sawPrivate":false
+# expect "sawBenNotebook":false
+(async () => {
+  await synchronise();
+  showView('view-notebook');
+  await new Promise(r => setTimeout(r, 500));
+  const benExp = experiments.find(e => e.ownerId === 'u-ben');
+  return JSON.stringify({ exps: experiments.map(e => e.code + ':' + authorLabel(e)), canEditBen: benExp && canEdit(benExp), sawPrivate: experiments.some(e => e.id === 'exp-b1'), sawBenNotebook: notebooks.some(n => n.id === 'nb-ben'), open: syncState.openComments, cards: document.getElementById('experiment-list').innerText, error: syncError });
+})()
+----
+A
+# Ana marks the comment as resolved
+# expect Resuelto
+(async () => {
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-a')));
+  await new Promise(r => setTimeout(r, 1500));
+  const before = document.getElementById('comment-list').innerText;
+  const resolve = [...document.querySelectorAll('#comment-list button')].find(b => b.textContent === t('comments.resolve'));
+  resolve.click();
+  await new Promise(r => setTimeout(r, 1500));
+  return JSON.stringify({ before, after: document.getElementById('comment-list').innerText, banner: !document.getElementById('shared-banner').hidden, saveHidden: document.getElementById('btn-save').hidden, open: syncState.openComments });
+})()
+----
+A
+# Ana changes Ben to reader
+# expect ben@lab.dk:reader
+(async () => {
+  openShareDialog(findNotebook('nb-grupo'));
+  await new Promise(r => setTimeout(r, 800));
+  const select = document.querySelector('#member-list select');
+  select.value = 'reader';
+  select.dispatchEvent(new Event('change'));
+  await new Promise(r => setTimeout(r, 1200));
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ list: document.getElementById('member-list').innerText, members: cloud.members.map(m => m.email + ':' + m.role) });
+})()
+----
+B
+# Ben (reader) cannot create reactions
+# expect "role":"reader"
+# expect "canCreate":false
+# expect Eres lector en este cuaderno
+(async () => {
+  await synchronise();
+  showView('view-notebook');
+  await new Promise(r => setTimeout(r, 500));
+  const mine = experiments.find(e => e.ownerId === 'u-ben' && e.notebookId === 'nb-grupo');
+  window.alert = (m) => { window.__alert = m; };
+  document.querySelector('.top-new').click();
+  return JSON.stringify({ role: notebookRole('nb-grupo'), newHidden: document.querySelector('#view-notebook .new-reaction').hidden, canEditMine: canEdit(mine), canCreate: canCreateIn('nb-grupo'), alert: window.__alert, view: activeView, line: document.getElementById('current-notebook-sharing').textContent });
+})()
+----
+B
+# A forbidden change of Ben does not reach the cloud
+# expect "cloudTitle":"Reacción de Ben en el grupo"
+# expect "error":""
+(async () => {
+  const mine = experiments.find(e => e.ownerId === 'u-ben' && e.notebookId === 'nb-grupo');
+  mine.title = 'Cambio ilegal';
+  mine.modified = new Date().toISOString();
+  saveExperiments();
+  await synchronise();
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  paintSyncPanel();
+  return JSON.stringify({ refused: syncState.refused, error: syncError, cloudTitle: cloud.items.find(i => i.id === mine.id).data.title, panel: document.getElementById('sync-panel').innerText });
+})()
+----
+A
+# Ana removes Ben
+# expect "members":["ana@lab.dk:owner"]
+(async () => {
+  window.confirm = () => true;
+  shareDialog.close();
+  openShareDialog(findNotebook('nb-grupo'));
+  await new Promise(r => setTimeout(r, 800));
+  document.querySelector('#member-list .btn-remove').click();
+  await new Promise(r => setTimeout(r, 1500));
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ list: document.getElementById('member-list').innerText, members: cloud.members.map(m => m.email + ':' + m.role) });
+})()
+----
+B
+# The notebook disappears from Ben's device (his unsynced change is kept in a copy)
+# expect "roles":{}
+# expect "current":"Mío"
+# expect "error":""
+(async () => {
+  await synchronise();
+  await new Promise(r => setTimeout(r, 500));
+  return JSON.stringify({ nbs: notebooks.map(n => n.name), exps: experiments.map(e => e.code), current: currentNotebook().name, roles: syncState.roles, error: syncError, sidebar: document.getElementById('sidebar-notebooks').innerText });
+})()
+----
+A
+# Ben's reaction stays in Ana's notebook
+# expect SUZ-002:u-ben:Reacción de Ben en el grupo
+(async () => {
+  document.getElementById('btn-close-share').click();
+  await synchronise();
+  return JSON.stringify({ exps: experiments.map(e => e.code + ':' + e.ownerId + ':' + e.title), error: syncError });
+})()
+----
+B
+# Without supabase-sharing.sql in the cloud: a clear message, no errors
+# expect "ready":false
+# expect Compartir aún no está activado
+(async () => {
+  localStorage.setItem('mock-nosharing', '1');
+  await synchronise();
+  const ready = syncState.sharingReady;
+  openShareDialog(findNotebook('nb-ben'));
+  await new Promise(r => setTimeout(r, 500));
+  const status = document.getElementById('share-status').textContent;
+  document.getElementById('btn-close-share').click();
+  localStorage.removeItem('mock-nosharing');
+  return JSON.stringify({ ready, error: syncError, status });
+})()

@@ -1,5 +1,5 @@
 -- =============================================================
---  ReacTrack · supabase-sharing.sql   (app v0.11)
+--  ReacTrack · supabase-sharing.sql   (app v0.14)
 --  SHARED NOTEBOOKS. Run it ONCE, AFTER supabase-setup.sql:
 --    Supabase → SQL Editor → New query → paste everything → Run.
 --  Running it twice does no harm.
@@ -15,9 +15,11 @@
 --      "reaction_shares": ONE reaction shared (read only) with someone outside,
 --      "reports": reproducibility reports (someone repeated it: did it work?),
 --   5. new security rules for "items" and for the files.
---   9. PUBLIC notebooks: "profiles" (public name), and the "Discover" search.
+--   9. PUBLIC notebooks: "profiles" (public name), and the "Discover" search,
+--  10. limits against abuse (sizes, reports and comments per day).
 --  (v0.12 added reaction_shares and reports, v0.13 public notebooks: if you
---   had run an older copy of this file, just run the whole file again.)
+--   had run an older copy of this file, just run the whole file again.
+--   It can be run as many times as needed.)
 --
 --  Rule of the group: a reaction created in a shared notebook belongs to
 --  that notebook. If someone leaves (or is removed from) the notebook,
@@ -153,9 +155,15 @@ language sql stable security definer set search_path = public as $$
     -- a notebook: only its owner (and if it is shared, only with the owner role)
     when k = 'notebook' then
       owner = auth.uid() and (not public.is_shared(item_id) or public.my_role(item_id) = 'owner')
-    -- a reaction: my own one where I may write, or any one if I am the owner of the notebook
+    -- a reaction: my own one where I may write, or (owner of the notebook) one of
+    -- a person who is or was in it. (Before v0.14 the owner could save a row
+    -- "written by" ANY account: he could fake the author of a reaction.)
     else
-      (owner = auth.uid() and public.can_write(nb)) or coalesce(public.my_role(nb) = 'owner', false)
+      (owner = auth.uid() and public.can_write(nb))
+      or (coalesce(public.my_role(nb) = 'owner', false)
+          and (exists (select 1 from public.members m where m.notebook_id = nb and m.user_id = owner)
+               or exists (select 1 from public.items x
+                          where x.user_id = owner and x.kind = k and x.id = item_id and x.notebook_id = nb)))
   end
 $$;
 
@@ -176,12 +184,14 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Is this reaction PUBLIC? = "Done", not deleted, in a notebook whose owner
--- made it public (notebook data: "visibility": "public").
+-- made it public (notebook data: "visibility": "public"), and WRITTEN BY
+-- THAT OWNER: in a shared notebook made public, the reactions of the other
+-- members stay private (nobody publishes the work of someone else).
 create or replace function public.is_public_reaction(exp text, owner uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from public.items i
-    join public.items n on n.kind = 'notebook' and n.id = i.notebook_id
+    join public.items n on n.kind = 'notebook' and n.id = i.notebook_id and n.user_id = i.user_id
                        and not n.deleted and n.data ->> 'visibility' = 'public'
     where i.kind = 'experiment' and i.id = exp and i.user_id = owner
       and not i.deleted and i.data ->> 'status' = 'done')
@@ -318,7 +328,9 @@ create policy "invitations: read" on public.invitations
 drop policy if exists "invitations: send" on public.invitations;
 create policy "invitations: send" on public.invitations
   for insert to authenticated
-  with check (public.my_role(notebook_id) = 'owner');
+  with check (public.my_role(notebook_id) = 'owner'
+              -- the sender is really me (nobody can sign an invitation with another e-mail)
+              and invited_by is not distinct from (auth.jwt() ->> 'email'));
 
 drop policy if exists "invitations: remove" on public.invitations;
 create policy "invitations: remove" on public.invitations
@@ -350,6 +362,7 @@ create policy "comments: resolve" on public.comments
     public.my_role(comments.notebook_id) = 'owner'
     or exists (select 1 from public.items i
                where i.kind = 'experiment' and i.id = comments.experiment_id
+                 and i.notebook_id = comments.notebook_id    -- (that same reaction, not one with the same id elsewhere)
                  and i.user_id = auth.uid()));
 
 drop policy if exists "comments: delete own" on public.comments;
@@ -372,7 +385,8 @@ create policy "reaction shares: read" on public.reaction_shares
 drop policy if exists "reaction shares: add" on public.reaction_shares;
 create policy "reaction shares: add" on public.reaction_shares
   for insert to authenticated
-  with check (public.can_share(experiment_id, owner_id));
+  with check (public.can_share(experiment_id, owner_id)
+              and shared_by is not distinct from (auth.jwt() ->> 'email')); -- (no fake sender)
 
 drop policy if exists "reaction shares: remove" on public.reaction_shares;
 create policy "reaction shares: remove" on public.reaction_shares
@@ -483,8 +497,40 @@ create table if not exists public.profiles (
   updated_at   timestamptz not null default now()
 );
 
-grant select, insert, update, delete on public.profiles to authenticated;
-revoke all on public.profiles from anon;
+-- VERIFIED DOMAIN (v0.14): anybody can call himself "Prof. X", but the domain
+-- of the CONFIRMED e-mail (e.g. "dtu.dk") is written by the server, never by
+-- the person, and shown next to the name (the e-mail itself is not shown).
+-- Free e-mail services (gmail…) say nothing about the person: no domain.
+alter table public.profiles add column if not exists email_domain text;
+
+create or replace function public.profile_domain() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  domain text;
+begin
+  select lower(split_part(email, '@', 2)) into domain
+  from auth.users where id = new.user_id and email_confirmed_at is not null;
+  if domain = any (array['gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.es', 'outlook.com',
+                         'outlook.es', 'live.com', 'msn.com', 'yahoo.com', 'yahoo.es', 'icloud.com',
+                         'me.com', 'mac.com', 'proton.me', 'protonmail.com', 'gmx.com', 'gmx.de',
+                         'gmx.net', 'aol.com', 'mail.com', 'yandex.com', 'zoho.com', 'qq.com', '163.com']) then
+    domain := null;
+  end if;
+  new.email_domain := domain;
+  return new;
+end $$;
+revoke execute on function public.profile_domain() from public, anon, authenticated;
+
+drop trigger if exists profiles_domain on public.profiles;
+create trigger profiles_domain before insert or update on public.profiles
+  for each row execute function public.profile_domain();
+update public.profiles set updated_at = updated_at; -- fills in the domain of the profiles already there
+
+-- The person writes only name and institution (not the domain)
+revoke all on public.profiles from anon, authenticated;
+grant select, delete on public.profiles to authenticated;
+grant insert (user_id, display_name, institution, updated_at) on public.profiles to authenticated;
+grant update (user_id, display_name, institution, updated_at) on public.profiles to authenticated;
 alter table public.profiles enable row level security;
 
 drop policy if exists "profiles: read" on public.profiles;
@@ -500,20 +546,23 @@ create policy "profiles: own" on public.profiles
 -- compounds (name and SMILES) and the public name / institution of the author.
 -- "author" (optional) = only the reactions of that person.
 -- What comes out has NO e-mails and NO papers.
+-- (v0.14 added "author_domain": the function is dropped first because its
+-- columns changed, which "create or replace" cannot do)
+drop function if exists public.discover(text, uuid, int);
 create or replace function public.discover(search text default '', author uuid default null, max_rows int default 60)
 returns table (experiment_id text, owner_id uuid, data jsonb, author_name text, institution text,
-               reproduced int, partial int, failed int, updated_at timestamptz)
+               author_domain text, reproduced int, partial int, failed int, updated_at timestamptz)
 language sql stable security definer set search_path = public as $$
   select i.id, i.user_id,
     jsonb_set(i.data - 'ownerEmail' - 'sharedBy' - 'history', '{attachments}',
       coalesce(jsonb_path_query_array(i.data -> 'attachments', '$[*] ? (@.category != "paper")'), '[]'::jsonb)),
-    p.display_name, p.institution,
+    p.display_name, p.institution, p.email_domain,
     (select count(*) from public.reports r where r.experiment_id = i.id and r.author_id = i.user_id and r.outcome = 'reproduced')::int,
     (select count(*) from public.reports r where r.experiment_id = i.id and r.author_id = i.user_id and r.outcome = 'partial')::int,
     (select count(*) from public.reports r where r.experiment_id = i.id and r.author_id = i.user_id and r.outcome = 'failed')::int,
     i.updated_at
   from public.items i
-  join public.items n on n.kind = 'notebook' and n.id = i.notebook_id
+  join public.items n on n.kind = 'notebook' and n.id = i.notebook_id and n.user_id = i.user_id
                      and not n.deleted and n.data ->> 'visibility' = 'public'
   left join public.profiles p on p.user_id = i.user_id
   where auth.uid() is not null                       -- only with an account
@@ -549,3 +598,76 @@ $$;
 
 revoke execute on function public.discover(text, uuid, int), public.user_stats(uuid) from public, anon;
 grant execute on function public.discover(text, uuid, int), public.user_stats(uuid) to authenticated;
+
+
+-- 10. LIMITS AGAINST ABUSE (v0.14) -----------------------------------
+-- The app is open to anybody with an account: these limits stop one person
+-- (or a program) from filling the project, which the manager pays for, or
+-- from flooding the others with reports or comments. A normal researcher
+-- never reaches them. To change a number, change it here and run the file again.
+
+-- Size of one notebook or reaction (the text of all its data): 2 MB.
+-- Files (spectra, photos) are not counted here: they go to the storage.
+-- ("not valid" = only new and changed rows are checked)
+alter table public.items drop constraint if exists items_data_size;
+alter table public.items add constraint items_data_size
+  check (octet_length(data::text) <= 2000000) not valid;
+
+-- Short texts that other people see
+alter table public.invitations drop constraint if exists invitations_name_size;
+alter table public.invitations add constraint invitations_name_size
+  check (char_length(notebook_name) <= 200) not valid;
+alter table public.reaction_shares drop constraint if exists reaction_shares_title_size;
+alter table public.reaction_shares add constraint reaction_shares_title_size
+  check (char_length(title) <= 300) not valid;
+
+-- At most 50 000 notebooks + reactions per account (a whole career fits)
+create or replace function public.items_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.items where user_id = new.user_id and kind = new.kind and id = new.id)
+     and (select count(*) from public.items where user_id = new.user_id) >= 50000 then
+    raise exception 'limit reached: 50000 notebooks and reactions per account';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.items_limit() from public, anon, authenticated;
+drop trigger if exists items_limit on public.items;
+create trigger items_limit before insert on public.items
+  for each row execute function public.items_limit();
+
+-- At most N new rows per person and DAY in a table.
+-- Arguments: the limit, the column with the person, and whether that column
+-- holds the account id ('uid') or the e-mail ('email').
+create or replace function public.daily_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  maximum int := tg_argv[0]::int;
+  who text := case when tg_argv[2] = 'email' then lower(auth.jwt() ->> 'email') else auth.uid()::text end;
+  recent int;
+begin
+  execute format('select count(*) from %I.%I where lower(%I::text) = $1 and created_at > now() - interval ''1 day''',
+                 tg_table_schema, tg_table_name, tg_argv[1])
+    into recent using who;
+  if recent >= maximum then
+    raise exception 'daily limit reached (% per day)', maximum;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.daily_limit() from public, anon, authenticated;
+
+drop trigger if exists reports_daily on public.reports;
+create trigger reports_daily before insert on public.reports
+  for each row execute function public.daily_limit('20', 'user_id', 'uid');
+drop trigger if exists comments_daily on public.comments;
+create trigger comments_daily before insert on public.comments
+  for each row execute function public.daily_limit('200', 'user_id', 'uid');
+drop trigger if exists reaction_shares_daily on public.reaction_shares;
+create trigger reaction_shares_daily before insert on public.reaction_shares
+  for each row execute function public.daily_limit('100', 'shared_by', 'email');
+drop trigger if exists invitations_daily on public.invitations;
+create trigger invitations_daily before insert on public.invitations
+  for each row execute function public.daily_limit('100', 'invited_by', 'email');
+
+-- Files: at most 50 MB each (e.g. a zipped folder of NMR data)
+update storage.buckets set file_size_limit = 50 * 1024 * 1024 where id = 'files';

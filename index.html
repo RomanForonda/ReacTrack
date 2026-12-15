@@ -18,6 +18,12 @@
   <meta charset="UTF-8">
   <!-- Makes the page adapt to the width of the phone screen -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- SECURITY (v0.14): where the page may load code from and talk to.
+       Only from this same website, plus our Supabase project and PubChem.
+       Even if someone managed to hide code in a shared reaction, the browser
+       would not run it nor let it send data elsewhere.
+       If you change the Supabase project in config.js, change its address here too. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' blob:; connect-src 'self' https://ugbbdtnytynhrqqxwwvl.supabase.co wss://ugbbdtnytynhrqqxwwvl.supabase.co https://pubchem.ncbi.nlm.nih.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>ReacTrack · Lab notebook</title>
   <link rel="stylesheet" href="styles.css">
   <!-- Browser tab icon -->
