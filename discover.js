@@ -68,8 +68,10 @@ function createDiscoverCard(row) {
   const header = create('div', 'card-header');
   header.append(create('strong', '', exp.code || ''));
   const counts = { reproduced: row.reproduced, partial: row.partial, failed: row.failed };
-  const summary = reportSummaryShort(counts); // (sharing.js) "✔ 2 · ✖ 1"
-  header.append(create('span', 'status-badge badge-reports', summary || t('discover.notRepeated')));
+  const summary = reportSummaryShort(counts); // (sharing.js) "(tick) 2 · (cross) 1"
+  const badge = create('span', 'status-badge badge-reports');
+  badge.append(summary ?? t('discover.notRepeated'));
+  header.append(badge);
 
   // The author: tapping the name shows his/her rating and public reactions
   const author = create('button', 'author-link', row.author_name || t('discover.noName'));
@@ -80,7 +82,7 @@ function createDiscoverCard(row) {
   });
   const byLine = create('div', 'muted discover-by');
   byLine.append(author);
-  if (row.author_domain) byLine.append(' ', domainBadge(row.author_domain)); // "✔ dtu.dk"
+  if (row.author_domain) byLine.append(' ', domainBadge(row.author_domain)); // "(tick) dtu.dk"
   const details = [row.institution, exp.date].filter(Boolean).join(' · ');
   if (details) byLine.append(document.createTextNode(' · ' + details));
 
@@ -139,12 +141,12 @@ async function paintDiscoverAuthor(turn) {
   if (discoverAuthor.domain) discoverAuthorBox.append(domainBadge(discoverAuthor.domain));
   if (discoverAuthor.institution) discoverAuthorBox.append(create('div', 'muted', discoverAuthor.institution));
   if (error || !stats) return;
-  discoverAuthorBox.append(create('p', 'author-rating', ratingText(stats)));
+  discoverAuthorBox.append(joinParts(create('p', 'author-rating'), ratingParts(stats))); // (app.js)
 }
 
-// "8 public reactions · 3 repeated by others · ✔ 4 · ~ 1 · ✖ 1 · 75 % success"
+// "8 public reactions · 3 repeated by others · (tick) 4 · (~) 1 · (cross) 1 · 75 % success"
 // Success = (reproduced + half of the partial ones) / all reports.
-function ratingText(stats) {
+function ratingParts(stats) {
   const parts = [
     t('discover.reactions', { count: stats.reactions }),
     t('discover.tested', { count: stats.tested }),
@@ -155,7 +157,7 @@ function ratingText(stats) {
     const percent = Math.round(100 * (stats.reproduced + stats.partial / 2) / total);
     parts.push(t('discover.success', { percent }));
   }
-  return parts.join(' · ');
+  return parts;
 }
 
 document.getElementById('btn-discover-search').addEventListener('click', () => runDiscover());
@@ -251,11 +253,12 @@ function askForProfileIfMissing() {
 // 3. PUBLIC NOTEBOOKS: small helpers for the other files
 // -------------------------------------------------------------
 
-// "✔ dtu.dk": domain of the CONFIRMED e-mail of a researcher, written by the
+// "(tick) dtu.dk": domain of the CONFIRMED e-mail of a researcher, written by the
 // server (supabase-sharing.sql), so nobody can pretend to be from a university
 // with a made-up name. Free e-mail services (gmail…) show no domain.
 function domainBadge(domain) {
-  const badge = create('span', 'domain-badge', '✔ ' + domain);
+  const badge = create('span', 'domain-badge');
+  badge.append(withIcon('check', domain)); // (icons.js)
   badge.title = t('profile.domainTitle', { domain });
   return badge;
 }
@@ -274,9 +277,9 @@ async function reporterNames(reports) {
   if (ids.length && syncState.discoverReady !== false) {
     const { data } = await syncClient.from('profiles').select('user_id, display_name, institution, email_domain').in('user_id', ids);
     for (const profile of data ?? []) {
-      // e.g. "Ana Ruiz · DTU Chemistry · ✔ dtu.dk"
+      // e.g. "Ana Ruiz · DTU Chemistry · dtu.dk"
       names[profile.user_id] = [profile.display_name, profile.institution,
-        profile.email_domain && '✔ ' + profile.email_domain].filter(Boolean).join(' · ');
+        profile.email_domain].filter(Boolean).join(' · ');
     }
   }
   return names;

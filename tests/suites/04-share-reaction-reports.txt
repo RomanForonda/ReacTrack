@@ -185,13 +185,18 @@ B
 ----
 A
 # Ana sees the report on the card and answers
-# expect tú · ~ 1
+# expect "summary":"1"
+# expect "summaryIcon":"partial"
 # expect Gracias: con ácido borónico
 (async () => {
   await synchronise();
   showView('view-notebook');
   await new Promise(r => setTimeout(r, 400));
   const cards = document.getElementById('experiment-list').innerText;
+  // Reproducibility on the card: the wave icon (partly) and 1
+  const short = document.querySelector('#experiment-list .report-summary-short');
+  const summary = short?.textContent;
+  const summaryIcon = short?.querySelector('path')?.getAttribute('d') === ICON_PATHS.partial ? 'partial' : 'none';
   openEditor(structuredClone(experiments.find(e => e.id === 'exp-a')));
   await new Promise(r => setTimeout(r, 1500));
   window.prompt = () => 'Gracias: con ácido borónico recién recristalizado sale 85 %.';
@@ -199,7 +204,7 @@ A
   answer.click();
   await new Promise(r => setTimeout(r, 1500));
   document.getElementById('reports-box').scrollIntoView();
-  return JSON.stringify({ cards, list: document.getElementById('report-list').innerText, formHidden: document.getElementById('report-form').hidden });
+  return JSON.stringify({ cards, summary, summaryIcon, list: document.getElementById('report-list').innerText, formHidden: document.getElementById('report-form').hidden });
 })()
 ----
 B

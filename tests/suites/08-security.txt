@@ -15,7 +15,7 @@ A
 ----
 A
 # Ana shares the notebook with Ben, makes it public; her profile shows her verified domain
-# expect Dominio verificado: ✔ dtu.dk
+# expect Dominio verificado: dtu.dk
 # expect "invitations":1
 (async () => {
   await new Promise(r => setTimeout(r, 2500));
@@ -78,7 +78,7 @@ B
 B
 # In Discover: only Ana's own reaction (Ben's work is not published by Ana), with her verified domain
 # expect "codes":["G-001"]
-# expect ✔ dtu.dk
+# expect dtu.dk
 # expect-not Reacción de Ben
 (async () => {
   document.querySelector('[data-view="view-discover"]').click();

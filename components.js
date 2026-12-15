@@ -86,7 +86,7 @@ const COMPONENT_ROW_HTML = `
     <input class="c-name" data-i18n-placeholder="components.namePlaceholder" list="pubchem-suggestions" autocomplete="off">
     <span class="smiles-row">
       <input class="c-smiles" placeholder="SMILES" aria-label="SMILES" autocomplete="off" spellcheck="false">
-      <button type="button" class="c-draw" data-i18n-title="components.draw">✎</button>
+      <button type="button" class="c-draw" data-i18n-title="components.draw">${iconHtml('pencil')}</button>
     </span>
     <div class="c-info muted"></div>
     <div class="c-extra"><span class="c-ghs"></span><span class="c-yield"></span></div>
@@ -111,7 +111,7 @@ const COMPONENT_ROW_HTML = `
   <td><span class="cell-label" data-i18n="components.role"></span>
     <select class="c-role">${ROLE_OPTIONS}</select></td>
   <td><span class="cell-label">&nbsp;</span>
-    <button type="button" class="btn-remove" data-i18n-title="components.removeRow">✕</button></td>
+    <button type="button" class="btn-remove" data-i18n-title="components.removeRow">${iconHtml('close')}</button></td>
 `;
 
 // The numeric fields of a row: data name → class of its <input>

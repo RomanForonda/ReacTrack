@@ -46,7 +46,12 @@ function sidebarItem(text, detail, active, onClick) {
   const button = create('button', 'sidebar-item' + (active ? ' active' : ''));
   button.type = 'button';
   button.append(create('span', 'sidebar-item-text', text));
-  if (detail) button.append(create('span', 'sidebar-item-detail', detail));
+  // detail: a text, or a list of texts and icons (e.g. [icon('users'), '12'])
+  if (detail) {
+    const detailBox = create('span', 'sidebar-item-detail');
+    detailBox.append(...[].concat(detail));
+    button.append(detailBox);
+  }
   button.addEventListener('click', onClick);
   const item = create('li');
   item.append(button);
@@ -58,10 +63,12 @@ function paintSidebar() {
   sidebarNotebooks.innerHTML = '';
   for (const notebook of notebooks) {
     const active = notebook.id === currentNotebookId && activeView === 'view-notebook';
-    // 👥 = shared notebook (sharing.js)
-    const count = String(notebookExperiments(notebook.id).length);
-    let detail = notebookRole(notebook.id) ? '👥 ' + count : count;
-    if (notebook.visibility === 'public') detail = '🌐 ' + detail; // public (discover.js)
+    // Number of reactions, with small icons before it (icons.js):
+    // globe = public (discover.js), people = shared (sharing.js)
+    const detail = [];
+    if (notebook.visibility === 'public') detail.push(icon('globe'));
+    if (notebookRole(notebook.id)) detail.push(icon('users'));
+    detail.push(String(notebookExperiments(notebook.id).length));
     sidebarNotebooks.append(sidebarItem(notebook.name, detail, active, () => {
       if (!canLeaveEditor()) return;
       setCurrentNotebook(notebook.id);

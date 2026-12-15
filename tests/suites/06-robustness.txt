@@ -21,6 +21,10 @@ A
 # expect "x2deleted":true
 (async () => {
   await new Promise(r => setTimeout(r, 2500));
+  // This suite switches between two browsers. Coming back to A must NOT
+  // synchronise by itself (sync.js does it on a phone): the steps below
+  // simulate changes made on A before it sees those of B.
+  document.addEventListener('visibilitychange', (event) => event.stopImmediatePropagation(), true);
   await synchronise();
   // Deletion WHILE the push is running (it used to be thrown away)
   const original = upsertRows;

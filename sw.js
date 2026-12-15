@@ -28,7 +28,7 @@ const CORE_FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'logo.svg',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'lib/smiles-drawer.min.js', 'lib/qrcode.js', 'lib/supabase.js',
-  'config.js', 'i18n.js', 'theme.js', 'pubchem.js', 'files.js', 'structures.js',
+  'config.js', 'i18n.js', 'theme.js', 'icons.js', 'pubchem.js', 'files.js', 'structures.js',
   'structure-editor.js', 'components.js', 'storage.js', 'characterization.js',
   'notebooks.js', 'search.js', 'substructure.js', 'route.js', 'timers.js',
   'report.js', 'backup.js', 'sync.js', 'sharing.js',

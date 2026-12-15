@@ -110,8 +110,9 @@ function paintNotebooks() {
     header.append(create('strong', '', notebook.name));
     const badges = create('span', 'card-status');
     const role = notebookRole(notebook.id); // shared? (sharing.js)
-    if (notebook.visibility === 'public') badges.append(create('span', 'status-badge badge-public', '🌐 ' + t('notebookDialog.public')));
-    if (role) badges.append(create('span', 'status-badge badge-shared', '👥 ' + t('role.' + role)));
+    // Badges with an icon (icons.js): globe = public, people = shared
+    if (notebook.visibility === 'public') badges.append(withIcon('globe', t('notebookDialog.public'), 'status-badge badge-public'));
+    if (role) badges.append(withIcon('users', t('role.' + role), 'status-badge badge-shared'));
     if (notebook.id === currentNotebookId) {
       badges.append(create('span', 'status-badge badge-current', t('notebooks.current')));
     }

@@ -79,7 +79,7 @@ B
 B
 # Ben (another researcher) finds only the finished reaction
 # expect 1 reacción pública
-# expect Ana Ruiz ✔ lab.dk · DTU Chemistry
+# expect Ana Ruiz lab.dk · DTU Chemistry
 # expect "notMine":true
 (async () => {
   await new Promise(r => setTimeout(r, 2500));
@@ -148,15 +148,17 @@ B
 ----
 B
 # Researcher rating
-# expect "badge":"✔ 1"
+# expect "badge":"1"
+# expect "badgeIcon":"check"
 # expect 100 % de éxito
 (async () => {
   document.querySelector('[data-view="view-discover"]').click();
   await new Promise(r => setTimeout(r, 800));
   const badge = document.querySelector('#discover-list .badge-reports').textContent;
+  const badgeIcon = document.querySelector('#discover-list .badge-reports .icon path')?.getAttribute('d') === ICON_PATHS.check ? 'check' : 'none';
   document.querySelector('#discover-list .author-link').click();
   await new Promise(r => setTimeout(r, 800));
-  return JSON.stringify({ badge, author: document.getElementById('discover-author').textContent.replace(/\s+/g, ' ').trim(), hidden: document.getElementById('discover-author').hidden, status: document.getElementById('discover-status').textContent });
+  return JSON.stringify({ badge, badgeIcon, author: document.getElementById('discover-author').textContent.replace(/\s+/g, ' ').trim(), hidden: document.getElementById('discover-author').hidden, status: document.getElementById('discover-status').textContent });
 })()
 ----
 B

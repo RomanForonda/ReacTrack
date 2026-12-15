@@ -70,7 +70,8 @@ function paintTimers() {
       const exp = experiments.find(e => e.id === timer.experimentId);
       if (exp && !(activeView === 'view-editor' && current?.id === exp.id)) openOtherReaction(exp);
     });
-    const remove = create('button', 'timer-remove', '✕');
+    const remove = create('button', 'timer-remove');
+    remove.append(icon('close')); // ✕ (icons.js)
     remove.type = 'button';
     remove.title = t('timers.remove');
     remove.addEventListener('click', () => {

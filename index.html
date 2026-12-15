@@ -139,9 +139,12 @@
           <p class="eyebrow" data-i18n="notebook.eyebrow">Current notebook</p>
           <h2 id="current-notebook-name"></h2>
           <p class="muted" id="current-notebook-description"></p>
-          <!-- "👥 Shared · 3 people · your role: member" (sharing.js) -->
+          <!-- "(people icon) Shared · 3 people · your role: member" (sharing.js) -->
           <p class="sharing-line" id="current-notebook-sharing" hidden></p>
-          <p class="sharing-line" id="current-notebook-public" hidden data-i18n="discover.notebookLine"></p>
+          <p class="sharing-line" id="current-notebook-public" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M3 12h18 M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9 M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg>
+            <span data-i18n="discover.notebookLine"></span>
+          </p>
         </div>
         <div class="view-header-buttons">
           <!-- Opens the "Share" window (sharing.js) -->
@@ -220,7 +223,10 @@
         <div class="substructure-row">
           <input id="substructure-query" autocomplete="off" spellcheck="false"
             data-i18n-placeholder="substructure.placeholder">
-          <button type="button" id="btn-draw-substructure" data-i18n="substructure.draw">✎ Draw</button>
+          <button type="button" id="btn-draw-substructure">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h8 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+            <span data-i18n="substructure.draw">Draw</span>
+          </button>
         </div>
         <select id="substructure-role">
           <option value="" data-i18n="substructure.anyRole">In any compound</option>
@@ -272,7 +278,10 @@
         <!-- Someone else's reaction in a shared notebook (read only). app.js fills it. -->
         <div class="shared-banner" id="shared-banner" hidden></div>
         <!-- My reaction in a public notebook (discover.js) -->
-        <p class="public-note" id="public-note" hidden data-i18n="discover.publicNote"></p>
+        <p class="public-note" id="public-note" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M3 12h18 M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9 M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg>
+          <span data-i18n="discover.publicNote"></span>
+        </p>
 
         <!-- Tabs: each button shows the panel whose id is in data-panel -->
         <nav class="tabs">
@@ -415,7 +424,10 @@
         <fieldset data-section="procedure">
           <legend><button type="button" class="section-toggle"><span data-i18n="procedure.title">Procedure</span></button></legend>
           <textarea name="procedure" rows="6" data-i18n-placeholder="procedure.placeholder"></textarea>
-          <button type="button" id="btn-insert-time" class="btn-small" data-i18n="procedure.insertTime">🕒 Insert time</button>
+          <button type="button" id="btn-insert-time" class="btn-small">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 7v5l3 2"/></svg>
+            <span data-i18n="procedure.insertTime">Insert time</span>
+          </button>
         </fieldset>
 
         <fieldset data-section="purification">
@@ -555,9 +567,15 @@
         <div class="report-form" id="report-form">
           <h4 data-i18n="reports.add">I repeated this reaction</h4>
           <div class="outcome-choice">
-            <label><input type="radio" name="report-outcome" value="reproduced"> <span data-i18n="reports.reproduced">✔ It worked</span></label>
-            <label><input type="radio" name="report-outcome" value="partial"> <span data-i18n="reports.partial">~ Partly</span></label>
-            <label><input type="radio" name="report-outcome" value="failed"> <span data-i18n="reports.failed">✖ It did not work</span></label>
+            <label><input type="radio" name="report-outcome" value="reproduced">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+              <span data-i18n="reports.reproduced">It worked</span></label>
+            <label><input type="radio" name="report-outcome" value="partial">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/></svg>
+              <span data-i18n="reports.partial">Partly</span></label>
+            <label><input type="radio" name="report-outcome" value="failed">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18"/></svg>
+              <span data-i18n="reports.failed">It did not work</span></label>
           </div>
           <label><span data-i18n="reports.yield">My yield (%) – optional</span>
             <input id="report-yield" inputmode="decimal" autocomplete="off">
@@ -778,6 +796,7 @@
   <script src="config.js"></script>
   <script src="i18n.js"></script>
   <script src="theme.js"></script>
+  <script src="icons.js"></script>
   <script src="pubchem.js"></script>
   <script src="files.js"></script>
   <script src="structures.js"></script>

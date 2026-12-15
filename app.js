@@ -127,6 +127,17 @@ function formatSize(bytes) {
   return (bytes / 1024 / 1024).toFixed(1) + ' MB';
 }
 
+// Puts several parts in a line separated by " · ". Each part can be a
+// text or an element (e.g. an icon with its text); empty parts are skipped.
+// Example: joinParts(line, ['2026-12-01', withIcon('message', '2 comments')])
+function joinParts(container, parts) {
+  parts.filter(Boolean).forEach((part, index) => {
+    if (index > 0) container.append(' · ');
+    container.append(part);
+  });
+  return container;
+}
+
 // Tags of an experiment: "Suzuki, ligand " → ['Suzuki', 'ligand']
 function tagsOf(exp) {
   return (exp.tags ?? '').split(',').map(tag => tag.trim()).filter(Boolean);
@@ -311,8 +322,8 @@ function createExperimentCard(exp, showNotebook = false) {
   const details = [exp.date, authorLabel(exp)]; // author: only in shared notebooks (sharing.js)
   if (showNotebook) details.unshift(findNotebook(exp.notebookId)?.name); // unshift: at the start
   const openComments = syncState.openComments[exp.id];
-  if (openComments) details.push('💬 ' + t('card.comments', { count: openComments }));
-  // Reproducibility: "✔ 2 · ✖ 1" (sharing.js)
+  if (openComments) details.push(withIcon('message', t('card.comments', { count: openComments }))); // (icons.js)
+  // Reproducibility: "(tick) 2 · (cross) 1" (sharing.js)
   const reports = syncState.reportCounts[exp.id];
   if (reports) details.push(reportSummaryShort(reports));
   const yields = (exp.components ?? [])
@@ -338,7 +349,7 @@ function createExperimentCard(exp, showNotebook = false) {
     header,
     create('div', '', exp.title || t('card.untitled')),
     miniScheme,
-    create('div', 'muted', details.filter(Boolean).join(' · ')),
+    joinParts(create('div', 'muted'), details),
   );
   const tags = tagsOf(exp);
   if (tags.length) {
@@ -704,7 +715,8 @@ function removeAttachment(id) {
 
 // ✕ button to remove an attachment.
 function createRemoveAttachmentButton(id) {
-  const button = create('button', 'btn-remove remove-attachment', '✕');
+  const button = create('button', 'btn-remove remove-attachment');
+  button.append(icon('close')); // ✕ (icons.js)
   button.type = 'button';
   button.title = t('attachments.remove');
   button.dataset.id = id;

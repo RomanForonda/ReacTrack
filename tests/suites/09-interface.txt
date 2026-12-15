@@ -20,11 +20,11 @@ A
 })()
 ----
 A
-# Opening it: status buttons, everything unfolded, compound cards folded, "Guardado ✓"
+# Opening it: status buttons, everything unfolded, compound cards folded, "Guardado"
 # expect "status":"running"
 # expect "folded":[]
 # expect "openRows":0
-# expect "state":"Guardado ✓"
+# expect "state":"Guardado"
 # expect n-BuLi
 # expect 1.1 eq
 (async () => {
@@ -158,4 +158,20 @@ A
     openRows: document.querySelectorAll('#components-body tr.row-open').length });
   showView('view-notebook');
   return result;
+})()
+----
+A
+# No emojis left: the editor and the notebook only use the line icons (icons.js)
+# expect "emojis":[]
+# expect "icons":true
+(async () => {
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-1')));
+  await new Promise(r => setTimeout(r, 500));
+  const editorText = document.getElementById('view-editor').innerText;
+  showView('view-notebook');
+  const text = editorText + document.body.innerText;
+  return JSON.stringify({
+    emojis: [...new Set(text.match(/\p{Extended_Pictographic}/gu) ?? [])],
+    icons: document.querySelectorAll('svg.icon').length > 3,
+  });
 })()

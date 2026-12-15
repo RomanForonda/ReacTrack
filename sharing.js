@@ -356,7 +356,8 @@ async function paintShareDialog() {
       select.value = member.role;
       select.addEventListener('change', () => changeRole(member, select.value));
       // …and remove the person
-      const remove = create('button', 'btn-remove', '✕');
+      const remove = create('button', 'btn-remove');
+      remove.append(icon('close')); // ✕ (icons.js)
       remove.type = 'button';
       remove.title = t('share.remove');
       remove.addEventListener('click', () => removeMember(member));
@@ -372,7 +373,8 @@ async function paintShareDialog() {
       create('span', 'member-email', invitation.email),
       create('span', 'member-role muted', `${t('role.' + invitation.role)} · ${t('share.pending')}`),
     );
-    const cancel = create('button', 'btn-remove', '✕');
+    const cancel = create('button', 'btn-remove');
+    cancel.append(icon('close')); // ✕ (icons.js)
     cancel.type = 'button';
     cancel.title = t('share.cancelInvite');
     cancel.addEventListener('click', () => cancelInvitation(invitation));
@@ -485,7 +487,7 @@ document.getElementById('btn-leave-notebook').addEventListener('click', leaveNot
 document.getElementById('btn-close-share').addEventListener('click', () => shareDialog.close());
 document.getElementById('btn-share-notebook').addEventListener('click', () => openShareDialog(currentNotebook()));
 
-// Line under the name of the notebook: "👥 Shared · 3 people · your role: member"
+// Line under the name of the notebook: "(people icon) Shared · 3 people · your role: member"
 // and the buttons of the notebook view according to the role.
 function paintNotebookSharing(notebook) {
   const role = notebookRole(notebook.id);
@@ -493,7 +495,7 @@ function paintNotebookSharing(notebook) {
   line.hidden = !role;
   if (role) {
     const count = (syncState.members[notebook.id] ?? []).length || 1;
-    line.textContent = t('share.sharedLine', { count, role: t('role.' + role) });
+    line.replaceChildren(withIcon('users', t('share.sharedLine', { count, role: t('role.' + role) })));
   }
   // Public notebook: its "Done" reactions are in Discover (discover.js)
   document.getElementById('current-notebook-public').hidden = notebook.visibility !== 'public';
@@ -724,7 +726,8 @@ async function paintReactionShares() {
   if (data.length === 0) reactionShareList.append(create('li', 'muted', t('reactionShare.nobody')));
   for (const share of data) {
     const row = create('li', 'member');
-    const remove = create('button', 'btn-remove', '✕');
+    const remove = create('button', 'btn-remove');
+    remove.append(icon('close')); // ✕ (icons.js)
     remove.type = 'button';
     remove.title = t('reactionShare.stop');
     remove.addEventListener('click', async () => {
@@ -818,11 +821,14 @@ const reportsBox = document.getElementById('reports-box');
 const reportList = document.getElementById('report-list');
 const reportsStatus = document.getElementById('reports-status');
 const OUTCOMES = ['reproduced', 'partial', 'failed'];
-const OUTCOME_SIGNS = { reproduced: '✔', partial: '~', failed: '✖' };
+// Icon of each result (icons.js): a tick, a wave "~" and a cross
+const OUTCOME_ICONS = { reproduced: 'check', partial: 'partial', failed: 'cross' };
 
-// Short summary for the cards: "✔ 2 · ✖ 1"
+// Short summary for the cards: "(tick) 2 · (cross) 1", as an element.
+// null if nobody repeated it yet.
 function reportSummaryShort(counts) {
-  return OUTCOMES.filter(o => counts[o]).map(o => `${OUTCOME_SIGNS[o]} ${counts[o]}`).join(' · ');
+  const parts = OUTCOMES.filter(o => counts[o]).map(o => withIcon(OUTCOME_ICONS[o], String(counts[o])));
+  return parts.length ? joinParts(create('span', 'report-summary-short'), parts) : null; // (app.js)
 }
 
 async function paintReports() {
@@ -862,7 +868,8 @@ async function paintReports() {
 
   for (const report of data) {
     const isMe = report.user_id === syncUser.id;
-    const badge = create('span', 'status-badge outcome-' + report.outcome, t('reports.badge.' + report.outcome));
+    const badge = create('span', 'status-badge outcome-' + report.outcome);
+    badge.append(withIcon(OUTCOME_ICONS[report.outcome], t('reports.badge.' + report.outcome)));
     const head = create('div', 'comment-head');
     head.append(
       create('strong', '', isMe ? t('share.you') : names[report.user_id]),

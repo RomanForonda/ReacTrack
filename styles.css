@@ -366,7 +366,8 @@ body {
 }
 
 /* Sync states: no account = faded; syncing = pulsing; ok = green dot; error = red dot */
-#btn-sync[data-state="off"] { opacity: 0.55; }
+#btn-sync[data-state="off"],
+#btn-sync[data-state="offline"] { opacity: 0.55; } /* no account / no connection: faded */
 #btn-sync[data-state="syncing"] svg { animation: pulse 1s ease-in-out infinite alternate; }
 #btn-sync[data-state="ok"]::after,
 #btn-sync[data-state="error"]::after {
@@ -2568,4 +2569,55 @@ fieldset[data-section] > .help-icon > summary {
     outline-offset: 2px;
     border-radius: 8px;
   }
+}
+
+/* --- Icons (icons.js): thin lines, the same style everywhere ---
+   They take the size and the colour of the text around them. */
+.icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex-shrink: 0;
+  vertical-align: -0.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none; /* a tap on the icon counts as a tap on its button */
+}
+
+/* An icon with its text: "(people) Shared · 3 people" */
+.icon-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
+/* Buttons that are only an icon (✕ remove, ✎ draw): a bit bigger */
+.btn-remove .icon,
+.timer-remove .icon,
+.c-draw .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* In the side bar, next to the number of reactions: small */
+.sidebar .sidebar-item-detail .icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 0.2rem;
+  vertical-align: -0.15em;
+}
+
+.sidebar-item-detail {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Short reproducibility summary: "(tick) 2 · (cross) 1" */
+.report-summary-short {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.3em;
 }

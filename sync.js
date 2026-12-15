@@ -162,10 +162,30 @@ async function runSync() {
       setTimeout(() => alert(t('sync.conflicts', { count })), 0);
     }
   } catch (error) {
-    syncError = friendlyError(error); // (sharing.js: limits explained in words)
-    setSyncButton('error');
+    if (isConnectionError(error)) {
+      // Only the connection failed (very common on the phone when the app
+      // comes back from the background): not a real error. Grey cloud, and
+      // try again by itself in a few seconds.
+      syncError = '';
+      setSyncButton('offline');
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(synchronise, RETRY_AFTER);
+    } else {
+      syncError = friendlyError(error); // (sharing.js: limits explained in words)
+      setSyncButton('error');
+    }
   }
   paintSyncPanel();
+}
+
+// Did the synchronisation fail only because there was no connection?
+// (Each browser says it differently: "Failed to fetch", "Load failed"…)
+const RETRY_AFTER = 15 * 1000; // try again after 15 seconds
+let retryTimer;
+function isConnectionError(error) {
+  const text = error?.message || String(error);
+  return !navigator.onLine
+    || /failed to fetch|load failed|networkerror|network request failed|fetch failed/i.test(text);
 }
 
 // Reads ALL the rows of a query, 1000 at a time.
@@ -442,15 +462,23 @@ function repaintAfterSync() {
 const syncButton = document.getElementById('btn-sync');
 const syncPanel = document.getElementById('sync-panel');
 
-// state: 'off' (no account), 'syncing', 'ok', 'error'
+// state: 'off' (no account), 'syncing', 'ok', 'offline' (no connection), 'error'
 function setSyncButton(state) {
   syncButton.dataset.state = state;
   syncButton.title = t('sync.state.' + state, { error: syncError });
 }
 
 syncButton.addEventListener('click', () => {
-  if (syncUser) synchronise();
-  else document.getElementById('settings-dialog').showModal();
+  if (!syncUser) {
+    document.getElementById('settings-dialog').showModal();
+    return;
+  }
+  // Red cloud: on the phone there is no "mouse over" to read the error,
+  // so tapping it shows what went wrong (and then it tries again)
+  if (syncButton.dataset.state === 'error' && syncError) {
+    alert(t('sync.state.error', { error: syncError }));
+  }
+  synchronise();
 });
 
 // Small helper for the panel buttons
@@ -561,4 +589,9 @@ function startSync() {
   });
   window.addEventListener('online', synchronise);
   setInterval(synchronise, SYNC_EVERY);
+  // Coming back to the app (phone: from another app or the lock screen):
+  // synchronise straight away, without waiting for the 5 minutes
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') synchronise();
+  });
 }

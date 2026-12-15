@@ -58,6 +58,7 @@ function paintSaveState() {
   shownSaveState = state + language;
   saveState.dataset.state = state; // the colour comes from styles.css
   saveState.textContent = state ? t('editor.state.' + state) : '';
+  if (state === 'saved') saveState.prepend(icon('check')); // "(tick) Saved" (icons.js)
 }
 
 // Many places of the app mark "there are changes" (typing, adding a
