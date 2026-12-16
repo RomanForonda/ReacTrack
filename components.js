@@ -573,6 +573,13 @@ async function lookUpInPubchem(row) {
   const smilesTypedByHand = !row.dataset.cid && row.querySelector('.c-smiles').value.trim();
   if (smilesTypedByHand) return;
 
+  // Already looked up, and the name has not changed since: nothing to do.
+  // (It happens after a CAS number: the search while typing already wrote
+  // the name, and leaving the field would otherwise search it again and
+  // throw away the CAS number.)
+  if (row.dataset.cid && row.dataset.lookedUp === name) return;
+  row.dataset.lookedUp = name;
+
   // The name has changed: the previous PubChem data is no longer valid
   delete row.dataset.cid;
   delete row.dataset.cas;
@@ -606,7 +613,10 @@ async function lookUpInPubchem(row) {
     row.dataset.formula = compound.formula;
     if (isCas) {
       row.dataset.cas = name;                      // kept with the compound
-      if (compound.name) nameField.value = compound.name; // "64-17-5" → "Ethanol"
+      if (compound.name) {
+        nameField.value = compound.name;           // "64-17-5" → "Ethanol"
+        row.dataset.lookedUp = compound.name;      // so it is not searched again
+      }
     }
     row.querySelector('.c-smiles').value = compound.smiles;
     row.querySelector('.c-mw').value = compound.mw;
@@ -738,7 +748,15 @@ componentsBody.addEventListener('input', (event) => {
   if (!event.target.classList.contains('c-name')) return;
   const typedText = event.target.value.trim();
   clearTimeout(suggestionTimer);
-  // A CAS number is not a name: there is nothing to suggest while typing it
+  // A COMPLETE CAS number was typed ("108-88-3"): the compound is looked up
+  // without waiting for you to leave the field, because a CAS number is
+  // finished the moment it is written (a name is not).
+  const row = event.target.closest('tr');
+  if (looksLikeCas(typedText)) {
+    suggestionTimer = setTimeout(() => lookUpInPubchem(row), 600);
+    return;
+  }
+  // A CAS number being typed is not a name: there is nothing to suggest yet
   if (typedText.length < 3 || /^[\d-]+$/.test(typedText)) return;
 
   // The compounds of YOUR inventory first (inventory.js): what the group

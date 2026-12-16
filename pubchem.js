@@ -89,11 +89,22 @@ async function pubchemProperties(name) {
   const searchedName = encodeURIComponent(nameForPubchem(name));
   const url = `${PUBCHEM_URL}/pug/compound/name/${searchedName}/property/${properties}/JSON`;
   const response = await fetch(url);
-  if (response.status === 404) return null; // not found
+  // A CAS number that this search does not know: it is looked for in the
+  // list of registry numbers of PubChem ("xref/RN"), which is where the CAS
+  // numbers really live. So a bottle is found even if its number is not
+  // among the names of the compound.
+  if (response.status === 404) {
+    return looksLikeCas(name) ? pubchemByCas(name) : null;
+  }
   if (!response.ok) throw new Error('PubChem is not responding');
 
   const data = await response.json();
   const p = data.PropertyTable.Properties[0]; // the first result is the most relevant
+  return propertiesFrom(p);
+}
+
+// The answer of PubChem (one compound) → the object the app uses
+function propertiesFrom(p) {
   return {
     cid: p.CID,                          // identification number in PubChem
     name: p.Title ?? '',                 // its usual name
@@ -101,6 +112,21 @@ async function pubchemProperties(name) {
     mw: parseFloat(p.MolecularWeight),   // PubChem sends it as text: "106.12"
     smiles: p.SMILES,
   };
+}
+
+// Second way of finding a compound by its CAS number: the registry
+// numbers ("RN") give the CID, and the CID gives the properties.
+async function pubchemByCas(cas) {
+  const found = await fetch(`${PUBCHEM_URL}/pug/compound/xref/RN/${encodeURIComponent(cas)}/cids/JSON`);
+  if (!found.ok) return null;
+  const cid = (await found.json()).IdentifierList?.CID?.[0];
+  if (!cid) return null;
+
+  const properties = 'Title,MolecularFormula,MolecularWeight,SMILES';
+  const response = await fetch(`${PUBCHEM_URL}/pug/compound/cid/${cid}/property/${properties}/JSON`);
+  if (!response.ok) return null;
+  const p = (await response.json()).PropertyTable?.Properties?.[0];
+  return p ? propertiesFrom(p) : null;
 }
 
 // The same, but starting from a STRUCTURE (SMILES) instead of a name.
@@ -115,14 +141,7 @@ async function pubchemFromSmiles(smiles) {
   if (!response.ok) throw new Error('PubChem is not responding');
   const data = await response.json();
   const p = data.PropertyTable?.Properties?.[0];
-  if (!p) return null;
-  return {
-    cid: p.CID,
-    name: p.Title ?? '',
-    formula: p.MolecularFormula,
-    mw: parseFloat(p.MolecularWeight),
-    smiles: p.SMILES,
-  };
+  return p ? propertiesFrom(p) : null;
 }
 
 // The CAS number of a compound, from its PubChem CID ('' if it has none).

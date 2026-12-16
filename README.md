@@ -135,6 +135,13 @@ Live version: https://romanforonda.github.io/ReacTrack/
   carbons** and by **functional groups** (with or without each one). And a
   **Send feedback** button (⚙️ Settings, and the ⋯ menu of a reaction) to
   report a problem without leaving the app.
+- **v0.18.1** – A CAS number is now looked up **while you type it** (no need to
+  leave the field), and the field says **Compound (name/CAS)**. New **logo and
+  icon**: square (it was slightly squashed), sharper, and with much more
+  contrast on the blue background — white hexagon, blue lines, the last one
+  shorter, like a written page. More room under the logo of the side bar, and
+  the **“?”** of the reaction type no longer lands on the little arrow that
+  folds the section.
 
 ## Cloud sync (one-time setup)
 
@@ -318,6 +325,7 @@ sharing it with the group through the cloud is the next step.
 | `supabase-feedback.sql` | Table of the messages of "Send feedback" (run once)     |
 | `lib/`           | Third-party libraries: no need to touch them (see below)     |
 | `logo.svg`       | The **logo** (vector drawing, editable as text)              |
+| `icons/icon-source.svg`, `tools/make-icons.ps1` | The **icon of the app** and the script that makes its `.png` (`pwsh tools/make-icons.ps1`) |
 
 `app.js` is split into numbered sections (1. Settings, 2. Data, … 15. Start-up).
 

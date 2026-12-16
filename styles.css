@@ -180,7 +180,10 @@ body {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.35rem 0.4rem 0.6rem;
+  /* Room below the name, so the logo does not touch the "New reaction"
+     button and the menu: the top of the bar breathes */
+  padding: 0.5rem 0.4rem 0.75rem;
+  margin-bottom: 0.6rem;
   font-weight: 700;
   font-size: 1.1rem;
   color: var(--color-primary);
@@ -2748,8 +2751,21 @@ fieldset[data-section] > .help-icon > summary {
   margin: 0;
 }
 
+/* The "?" of this row is INSIDE the row, next to the button. Without this
+   it would be placed in the top corner of the section (that is what the
+   general rule of .help-icon does) and would land on top of the little
+   arrow that folds the section. */
 .reaction-type-row .help-icon {
   align-self: center;
+}
+
+.reaction-type-row .help-icon > summary {
+  position: static;
+}
+
+/* Opened, its text takes a whole line under the field and the button */
+.reaction-type-row .help-icon[open] {
+  flex-basis: 100%;
 }
 
 

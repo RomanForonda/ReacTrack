@@ -1,12 +1,25 @@
-<!-- Logo de ReacTrack: hexágono (anillo) con tres líneas (páginas del cuaderno).
-     Versión vectorial: se ve nítido a cualquier tamaño.
-     Colores: azul oscuro #1f5f98 (borde) y azul claro #00aff2 (líneas). -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 424 448">
-  <polygon points="212,15 410.5,115 410.5,333 212,433 13.5,333 13.5,115"
-           fill="#ffffff" stroke="#1f5f98" stroke-width="27" stroke-linejoin="round"/>
-  <g stroke="#00aff2" stroke-width="21" stroke-linecap="round">
-    <line x1="107.5" y1="139" x2="318.5" y2="139"/>
-    <line x1="107.5" y1="228" x2="318.5" y2="228"/>
-    <line x1="107.5" y1="316" x2="318.5" y2="316"/>
+<!-- Logo de ReacTrack: hexágono (anillo de benceno) con las líneas escritas
+     de una página del cuaderno (la última, más corta, como un párrafo).
+
+     Versión vectorial: nítida a cualquier tamaño. El lienzo es CUADRADO
+     (512 × 512) para que no se vea achatado dentro de los huecos cuadrados
+     (barra lateral, pestaña del navegador, pantalla de bienvenida).
+
+     Fondo transparente: se usa sobre el blanco de la barra lateral y sobre
+     el oscuro del modo noche. El icono de la app (icons/*.png) se genera
+     aparte, desde icons/icon-source.svg, con su fondo azul.
+
+     Colores: azul del app #2563eb (borde) y azul más oscuro #1d4ed8
+     (líneas), sobre el blanco del hexágono. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Hexágono de punta arriba: los seis vértices de un hexágono regular
+       de radio 232 centrado en (256, 256). -->
+  <polygon points="256,24 55.1,140 55.1,372 256,488 456.9,372 456.9,140"
+           fill="#ffffff" stroke="#2563eb" stroke-width="30" stroke-linejoin="round"/>
+  <!-- Las tres líneas escritas: la última, más corta -->
+  <g stroke="#1d4ed8" stroke-width="30" stroke-linecap="round">
+    <line x1="126" y1="166" x2="386" y2="166"/>
+    <line x1="126" y1="256" x2="386" y2="256"/>
+    <line x1="126" y1="346" x2="310" y2="346"/>
   </g>
 </svg>

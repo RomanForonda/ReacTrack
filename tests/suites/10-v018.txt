@@ -205,3 +205,71 @@ A
     message: rows[0]?.message,
   });
 })()
+----
+A
+# A CAS number typed in the table: it is looked up while typing, and the
+# name replaces the number (PubChem is faked here: the tests never use the net)
+# expect "label":"Compuesto (nombre/CAS)"
+# expect "nameAfterTyping":"Tolueno"
+# expect "casKept":"108-88-3"
+# expect "smiles":"Cc1ccccc1"
+# expect "lookups":1
+(async () => {
+  hasUnsavedChanges = false;
+  // Our own PubChem, so the test works without internet and always the same
+  window.__lookups = 0;
+  pubchemProperties = async (text) => {
+    window.__lookups++;
+    if (text !== '108-88-3' && text.toLowerCase() !== 'tolueno') return null;
+    return { cid: 1140, name: 'Tolueno', formula: 'C7H8', mw: 92.14, smiles: 'Cc1ccccc1' };
+  };
+  pubchemSafety = async () => ({ pictograms: [], signal: '', statements: [] });
+  openEditor({ id: 'tmp-cas', notebookId: 'nb-1', code: 'ACO-002', date: '2026-12-16',
+    status: 'planned', components: [], attachments: [], created: new Date().toISOString() });
+  await new Promise(r => setTimeout(r, 400));
+  const row = document.querySelector('#components-body tr');
+  const field = row.querySelector('.c-name');
+  const label = row.querySelector('.cell-label').textContent;
+  field.value = '108-88-3';
+  field.dispatchEvent(new Event('input', { bubbles: true })); // only typing, no blur
+  for (let i = 0; i < 20; i++) {
+    await new Promise(r => setTimeout(r, 300));
+    if (row.dataset.cid) break;
+  }
+  const nameAfterTyping = field.value;
+  // Now the field is left: it must NOT be looked up again (the CAS would be lost)
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 600));
+  return JSON.stringify({
+    label, nameAfterTyping, casKept: row.dataset.cas,
+    smiles: row.querySelector('.c-smiles').value,
+    mw: row.querySelector('.c-mw').value,
+    lookups: window.__lookups,
+  });
+})()
+----
+A
+# The "Reaction type" row: only when the section is open, and its "?" does
+# not sit on top of the little arrow that folds the section
+# expect "overlapsChevron":false
+# expect "rowOpen":true
+# expect "rowFolded":false
+# expect "statusFolded":false
+(async () => {
+  const box = document.querySelector('fieldset[data-section="scheme"]');
+  if (box.classList.contains('folded')) box.querySelector('.section-toggle').click();
+  await new Promise(r => setTimeout(r, 300));
+  const row = box.querySelector('.reaction-type-row');
+  const help = row.querySelector('.help-icon > summary').getBoundingClientRect();
+  const chevron = box.querySelector('.chevron').getBoundingClientRect();
+  const overlapsChevron = !(help.right <= chevron.left || help.left >= chevron.right
+    || help.bottom <= chevron.top || help.top >= chevron.bottom);
+  const rowOpen = row.offsetParent !== null;
+  box.querySelector('.section-toggle').click(); // fold it
+  await new Promise(r => setTimeout(r, 300));
+  return JSON.stringify({
+    overlapsChevron, rowOpen,
+    rowFolded: row.offsetParent !== null,
+    statusFolded: document.getElementById('reaction-status').offsetParent !== null,
+  });
+})()
