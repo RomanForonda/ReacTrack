@@ -23,8 +23,11 @@
 
 const componentsBody = document.getElementById('components-body');
 
-// Possible roles (their visible names are in i18n.js: role.reactant, …)
-const ROLES = ['reactant', 'catalyst', 'solvent', 'product'];
+// Possible roles (their visible names are in i18n.js: role.reactant, …).
+// "base" counts like a reactant for the calculations (it is used in
+// equivalents), but it is written above the arrow of the scheme, as the
+// catalyst is, because it is not part of the skeleton of the product.
+const ROLES = ['reactant', 'base', 'catalyst', 'solvent', 'product'];
 
 // Data PubChem does not give easily: density (g/mL, 20-25 °C) and a
 // short name for the scheme. The key is the PubChem CID.
@@ -93,6 +96,8 @@ const COMPONENT_ROW_HTML = `
   </td>
   <td><span class="cell-label" data-i18n-html="components.mw"></span>
     <input class="c-mw" inputmode="decimal" autocomplete="off"></td>
+  <td><span class="cell-label" data-i18n="components.purity">Purity (%)</span>
+    <input class="c-purity" inputmode="decimal" autocomplete="off" placeholder="100"></td>
   <td><span class="cell-label" data-i18n-html="components.mass"></span>
     <input class="c-mass" inputmode="decimal" autocomplete="off"></td>
   <td><span class="cell-label">mmol</span>
@@ -116,7 +121,7 @@ const COMPONENT_ROW_HTML = `
 
 // The numeric fields of a row: data name → class of its <input>
 const NUMBER_FIELDS = {
-  mw: '.c-mw', mass: '.c-mass', mmol: '.c-mmol', equiv: '.c-equiv',
+  mw: '.c-mw', purity: '.c-purity', mass: '.c-mass', mmol: '.c-mmol', equiv: '.c-equiv',
   volume: '.c-volume', density: '.c-density', concentration: '.c-concentration',
 };
 
@@ -147,6 +152,7 @@ function addComponentRow(component = {}) {
 
   // Data without a visible field is "attached" to the row (row.dataset)
   if (component.cid) row.dataset.cid = component.cid;
+  if (component.cas) row.dataset.cas = component.cas;
   if (component.formula) row.dataset.formula = component.formula;
   if (component.ghs) row.dataset.ghs = JSON.stringify(component.ghs);
 
@@ -184,6 +190,8 @@ function componentSummary(c) {
     // mL only means something for liquids and solutions
     if (parseFloat(c.density) > 0 || parseFloat(c.concentration) > 0) add(c.volume, 'mL');
   }
+  // The purity is only worth saying when it is not 100 %
+  if (purityFactor(c) < 1) parts.push(c.purity + ' %');
   if (c.limiting) parts.push(t('components.limiting'));
   return parts.join(' · ');
 }
@@ -213,6 +221,7 @@ function readComponent(row) {
     name: row.querySelector('.c-name').value.trim(),
     smiles: row.querySelector('.c-smiles').value.trim(),
     cid: row.dataset.cid ?? '',
+    cas: row.dataset.cas ?? '',
     formula: row.dataset.formula ?? '',
     source: row.dataset.source,
   };
@@ -250,10 +259,25 @@ function formatNumber(value, decimals) {
   return String(fixed);
 }
 
+// Purity as a factor: 95 (%) → 0.95. Empty, 0 or a strange value → 1 (pure).
+// It is never above 1: a bottle cannot be "better than pure".
+function purityFactor(c) {
+  const purity = parseFloat(c.purity);
+  if (!Number.isFinite(purity) || purity <= 0) return 1;
+  return Math.min(purity, 100) / 100;
+}
+
 // Calculates mass, mmol, eq and mL of a component from its "source".
 // It does not change the original object: it returns a new one.
 function calculateComponent(c, scale) {
   const mw = parseFloat(c.mw);
+  // PURITY (%): what is written on the bottle. 100 % (or empty) = pure.
+  //  - the MASS is what you weigh, impurity included;
+  //  - the mmol are the real ones, of the compound itself.
+  // So a reagent at 70 % needs 1 / 0.70 = 1.43 times more mass.
+  // (In a solution the concentration already says how much there is, so
+  // the purity is not used there.)
+  const purity = purityFactor(c);
   const density = parseFloat(c.density);
   const concentration = parseFloat(c.concentration); // mol/L = mmol/mL
   // A reagent with a concentration is a solution (e.g. n-BuLi 2.5 M).
@@ -272,16 +296,16 @@ function calculateComponent(c, scale) {
   switch (c.source) {
     case 'equiv':
       mmol = equiv * scale;
-      mass = mmol * mw;                 // mmol × g/mol = mg
+      mass = mmol * mw / purity;        // mmol × g/mol = mg (and more if impure)
       volume = volumeOf(mass, mmol);
       break;
     case 'mmol':
-      mass = mmol * mw;
+      mass = mmol * mw / purity;
       equiv = mmol / scale;
       volume = volumeOf(mass, mmol);
       break;
     case 'mass':
-      mmol = mass / mw;
+      mmol = mass * purity / mw;        // of the weighed mass, only the pure part reacts
       equiv = mmol / scale;
       volume = volumeOf(mass, mmol);
       break;
@@ -291,7 +315,7 @@ function calculateComponent(c, scale) {
         mass = mmol * mw;               // mass of the reagent inside that volume
       } else {
         mass = volume * density * 1000;
-        mmol = mass / mw;
+        mmol = mass * purity / mw;
       }
       equiv = mmol / scale;
       break;
@@ -551,6 +575,7 @@ async function lookUpInPubchem(row) {
 
   // The name has changed: the previous PubChem data is no longer valid
   delete row.dataset.cid;
+  delete row.dataset.cas;
   delete row.dataset.ghs;
   paintSafety(row);
   if (!name) {
@@ -558,7 +583,11 @@ async function lookUpInPubchem(row) {
     return;
   }
 
-  paintCompoundInfo(row, t('components.searching'));
+  // A CAS NUMBER was typed instead of a name (e.g. "64-17-5"): it is
+  // searched the same way, and afterwards the real name is written in the
+  // field, so the table does not keep showing just a number.
+  const isCas = looksLikeCas(name); // (pubchem.js)
+  paintCompoundInfo(row, t(isCas ? 'components.searchingCas' : 'components.searching'));
   // Written down so "Save" waits for it (the MW and SMILES are not lost
   // when the name is typed and "Save" is tapped straight away): see app.js
   const lookup = pubchemProperties(name);
@@ -575,6 +604,10 @@ async function lookUpInPubchem(row) {
     }
     row.dataset.cid = compound.cid;
     row.dataset.formula = compound.formula;
+    if (isCas) {
+      row.dataset.cas = name;                      // kept with the compound
+      if (compound.name) nameField.value = compound.name; // "64-17-5" → "Ethanol"
+    }
     row.querySelector('.c-smiles').value = compound.smiles;
     row.querySelector('.c-mw').value = compound.mw;
     const liquid = KNOWN_LIQUIDS[compound.cid];
@@ -599,6 +632,7 @@ const pendingLookups = new Set();
 function updateFromSmiles(row) {
   const smiles = row.querySelector('.c-smiles').value.trim();
   delete row.dataset.cid; // it is no longer (necessarily) the PubChem compound
+  delete row.dataset.cas;
   delete row.dataset.formula;
   delete row.dataset.ghs;
   paintSafety(row);
@@ -704,14 +738,19 @@ componentsBody.addEventListener('input', (event) => {
   if (!event.target.classList.contains('c-name')) return;
   const typedText = event.target.value.trim();
   clearTimeout(suggestionTimer);
-  if (typedText.length < 3) return;
+  // A CAS number is not a name: there is nothing to suggest while typing it
+  if (typedText.length < 3 || /^[\d-]+$/.test(typedText)) return;
+
+  // The compounds of YOUR inventory first (inventory.js): what the group
+  // really has on the shelf is the most likely answer.
+  const list = document.getElementById('pubchem-suggestions');
+  list.innerHTML = '';
+  for (const name of inventorySuggestions(typedText)) list.append(new Option('', name));
 
   // Wait 300 ms without typing before asking, so as not to overload PubChem.
   suggestionTimer = setTimeout(async () => {
     try {
       const names = await pubchemSuggestions(typedText);
-      const list = document.getElementById('pubchem-suggestions');
-      list.innerHTML = '';
       for (const name of names) {
         list.append(new Option('', name)); // <option value="name">
       }

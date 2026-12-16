@@ -7,7 +7,7 @@
   const load = () => {
     const x = new XMLHttpRequest(); x.open('GET', '/__cloud?t=' + Date.now() + Math.random(), false); x.send();
     const c = x.responseText ? JSON.parse(x.responseText) : {};
-    return { items: [], members: [], invitations: [], comments: [], reaction_shares: [], reports: [], profiles: [], files: {}, clock: 0, ...c };
+    return { items: [], members: [], invitations: [], comments: [], reaction_shares: [], reports: [], profiles: [], feedback: [], files: {}, clock: 0, ...c };
   };
   const save = (c) => { const x = new XMLHttpRequest(); x.open('PUT', '/__cloud', false); x.send(JSON.stringify(c)); };
   const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -46,7 +46,8 @@
     if ((localStorage.getItem('mock-nosharing') && table !== 'items') || (localStorage.getItem('mock-noreports') && ['reaction_shares', 'reports', 'profiles'].includes(table)) || (localStorage.getItem('mock-nodiscover') && table === 'profiles')) {
       return { data: null, error: { code: 'PGRST205', message: 'Could not find the table' } };
     }
-    if (!uid) return { data: null, error: deny };
+    // feedback: anybody may write, also without an account (supabase-feedback.sql)
+    if (!uid && !(table === 'feedback' && s.op === 'insert')) return { data: null, error: deny };
     const H = helpers(c, uid, email);
     const value = (r, col) => (col === 'notebook_id' && table === 'items') ? H.nbOf(r) : r[col];
     const visible = {
@@ -57,6 +58,7 @@
       reaction_shares: r => r.email === email || H.canShare(r.experiment_id, r.owner_id),
       reports: r => H.seesReaction(r.experiment_id, r.author_id) || H.isPublic(r.experiment_id, r.author_id),
       profiles: () => true,
+      feedback: () => false, // nobody reads them from the app
     }[table];
     const matches = r => visible(r) && s.filters.every(f => f(r, value));
     const rows = c[table];
@@ -120,6 +122,16 @@
           // (v0.14) at most 20 reports per person and day
           if (rows.filter(r => r.user_id === uid && Date.now() - new Date(r.created_at) < 864e5).length >= 20) return { error: { code: 'P0001', message: 'daily limit reached (20 per day)' } };
           rows.push({ id: crypto.randomUUID(), user_id: uid, email: session.user.email, reply: null, replied_at: null, created_at: new Date().toISOString(), ...p });
+        } else if (table === 'feedback') {
+          // supabase-feedback.sql: anybody may write, nobody may read from
+          // the app; at most 20 messages per day and person
+          if (!p.message || p.message.trim().length < 5 || p.message.length > 4000) {
+            return { error: { code: '23514', message: 'violates check constraint' } };
+          }
+          if (rows.filter(r => r.user_id === uid && Date.now() - new Date(r.created_at) < 864e5).length >= 20) {
+            return { error: { code: 'P0001', message: 'daily limit reached (20 messages per day)' } };
+          }
+          rows.push({ id: crypto.randomUUID(), user_id: uid, handled: false, created_at: new Date().toISOString(), ...p });
         } else {
           return { error: deny };
         }

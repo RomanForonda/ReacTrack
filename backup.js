@@ -49,6 +49,7 @@ async function exportBackup() {
       created: new Date().toISOString(),
       notebooks,
       experiments,
+      inventory, // the reagents of the group (inventory.js)
       files,
     };
     const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
@@ -100,6 +101,16 @@ async function importBackup(file) {
   }
   prepareNotebooks(); // gives a notebook to the reactions that have none
   saveExperiments();
+
+  // 3) Inventory: entries that are not here yet are added (inventory.js).
+  // One already here is only replaced by a more recent version.
+  for (const item of data.inventory ?? []) {
+    const here = inventory.find(i => i.id === item.id);
+    if (!here) inventory.push(item);
+    else if ((here.modified || '') < (item.modified || '')) Object.assign(here, item);
+  }
+  if (data.inventory?.length) saveInventory();
+
   return { reactions: imported.length - skipped, skipped, files: files.length };
 }
 

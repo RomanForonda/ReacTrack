@@ -31,6 +31,10 @@
 //   - safety.js     → setting: show or hide the hazard pictograms (GHS)
 //   - sections.js   → foldable sections of the editor, with their summaries
 //   - editor-bar.js → bottom bar of the editor: ⋯ menu and "Unsaved changes"
+//   - reactions.js  → the product worked out from the name of the reaction
+//   - inventory.js  → the reagents the group has, with filters by structure
+//   - splash.js     → welcome screen when the app opens
+//   - feedback.js   → "Send feedback": report a problem or ask for something
 // =============================================================
 
 
@@ -46,7 +50,7 @@ const CODE_PREFIX = 'EXP';
 // and it will be saved and loaded automatically.
 const FIELDS = [
   'code', 'date', 'title', 'status', 'notebookId', 'scale',
-  'temperature', 'time', 'timeUnit', 'atmosphere',
+  'reactionType', 'temperature', 'time', 'timeUnit', 'atmosphere',
   'procedure', 'purification', 'purificationDetails', 'notes',
   'characterizationData', 'tags',
 ];
@@ -152,7 +156,8 @@ const LOCK_SVG = `<svg class="lock-icon" viewBox="0 0 24 24">
 // 5. NAVIGATION BETWEEN VIEWS (main menu)
 // -------------------------------------------------------------
 
-const VIEWS = ['view-notebook', 'view-notebooks', 'view-search', 'view-discover', 'view-editor'];
+const VIEWS = ['view-notebook', 'view-notebooks', 'view-search', 'view-inventory',
+  'view-discover', 'view-editor'];
 let activeView = 'view-notebook';
 let previousView = 'view-notebook'; // where "← Back" returns to from the editor
 
@@ -188,6 +193,7 @@ function paintView(viewId) {
   if (viewId === 'view-notebook') paintNotebook();
   if (viewId === 'view-notebooks') paintNotebooks();
   if (viewId === 'view-search') paintSearch();
+  if (viewId === 'view-inventory') paintInventory(); // (inventory.js)
   if (viewId === 'view-discover') paintDiscover(); // (discover.js)
 }
 
@@ -202,6 +208,7 @@ for (const menu of [mainMenu, bottomNav]) {
 // After changing the language (i18n.js): redraw the texts written by
 // JavaScript. Unsaved changes in the editor are kept.
 function refreshTexts() {
+  paintReactionSuggestions(); // names of the reactions (reactions.js)
   paintTimers();    // (timers.js)
   paintSyncPanel(); // (sync.js)
   paintSidebar();   // (sidebar.js)
@@ -1131,7 +1138,10 @@ window.addEventListener('popstate', () => {
 // 16. START-UP
 // -------------------------------------------------------------
 prepareNotebooks(); // (notebooks.js)
+paintReactionSuggestions(); // the reactions it knows how to draw (reactions.js)
+document.getElementById('app-version').textContent = t('settings.version', { version: APP_VERSION });
 showView('view-notebook');
+startSplash(); // welcome screen (splash.js)
 startSync(); // account and synchronisation, if config.js is filled in (sync.js)
 openFromAddress();
 offerDraft();

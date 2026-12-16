@@ -56,12 +56,36 @@ async function pubchemSuggestions(text) {
   return data.dictionary_terms?.compound ?? [];
 }
 
+// -------------------------------------------------------------
+// CAS NUMBERS (e.g. 64-17-5 = ethanol)
+// Every chemical bottle has one on its label, and it is much safer to
+// type than a name: there is only one compound per CAS number.
+// PubChem understands them in the same search as the names.
+// -------------------------------------------------------------
+
+// Does this text look like a CAS number? 2-7 digits, 2 digits, 1 digit.
+// The last digit is a CHECK digit: it is calculated from the others, so a
+// typo ("64-17-6") is caught here instead of giving the wrong compound.
+//   Rule: multiply the digits from right to left by 1, 2, 3… add them up;
+//   the remainder of dividing by 10 must be the last digit.
+function looksLikeCas(text) {
+  const clean = (text ?? '').trim();
+  if (!/^\d{2,7}-\d{2}-\d$/.test(clean)) return false;
+  const digits = clean.replace(/-/g, '').split('').map(Number);
+  const check = digits.pop();
+  let sum = 0;
+  digits.reverse().forEach((digit, position) => { sum += digit * (position + 1); });
+  return sum % 10 === check;
+}
+
 // Looks up a compound by name and returns its properties:
 //   { cid: 240, formula: "C7H6O", mw: 106.12, smiles: "C1=CC=C(C=C1)C=O" }
 // Returns null if PubChem does not know it.
 // Without a connection it throws an error (caught with try/catch where it is used).
 async function pubchemProperties(name) {
-  const properties = 'MolecularFormula,MolecularWeight,SMILES';
+  // "Title" is the usual name of the compound ("Benzaldehyde"): it is what
+  // we write in the field when the search was made with a CAS number.
+  const properties = 'Title,MolecularFormula,MolecularWeight,SMILES';
   const searchedName = encodeURIComponent(nameForPubchem(name));
   const url = `${PUBCHEM_URL}/pug/compound/name/${searchedName}/property/${properties}/JSON`;
   const response = await fetch(url);
@@ -72,10 +96,44 @@ async function pubchemProperties(name) {
   const p = data.PropertyTable.Properties[0]; // the first result is the most relevant
   return {
     cid: p.CID,                          // identification number in PubChem
+    name: p.Title ?? '',                 // its usual name
     formula: p.MolecularFormula,
     mw: parseFloat(p.MolecularWeight),   // PubChem sends it as text: "106.12"
     smiles: p.SMILES,
   };
+}
+
+// The same, but starting from a STRUCTURE (SMILES) instead of a name.
+// Used to find out whether a predicted product is a known compound
+// (reactions.js) and to fill in an inventory entry drawn by hand.
+// Returns null if PubChem does not have that exact structure.
+async function pubchemFromSmiles(smiles) {
+  const properties = 'Title,MolecularFormula,MolecularWeight,SMILES';
+  const url = `${PUBCHEM_URL}/pug/compound/smiles/${encodeURIComponent(smiles)}/property/${properties}/JSON`;
+  const response = await fetch(url);
+  if (response.status === 404 || response.status === 400) return null;
+  if (!response.ok) throw new Error('PubChem is not responding');
+  const data = await response.json();
+  const p = data.PropertyTable?.Properties?.[0];
+  if (!p) return null;
+  return {
+    cid: p.CID,
+    name: p.Title ?? '',
+    formula: p.MolecularFormula,
+    mw: parseFloat(p.MolecularWeight),
+    smiles: p.SMILES,
+  };
+}
+
+// The CAS number of a compound, from its PubChem CID ('' if it has none).
+// PubChem keeps it among the "synonyms" of the compound, so we look for the
+// first synonym with the shape of a CAS number.
+async function pubchemCas(cid) {
+  const response = await fetch(`${PUBCHEM_URL}/pug/compound/cid/${cid}/synonyms/JSON`);
+  if (!response.ok) return '';
+  const data = await response.json();
+  const synonyms = data.InformationList?.Information?.[0]?.Synonym ?? [];
+  return synonyms.find(looksLikeCas) ?? '';
 }
 
 // Safety data (GHS) of a compound, from its CID:

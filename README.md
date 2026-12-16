@@ -24,9 +24,11 @@ Live version: https://romanforonda.github.io/ReacTrack/
   Filter the list by **status** or **tag**, and sort it by date or code..
 - **Reactions** with general data, **tags**, a **reaction scheme** drawn from SMILES,
   conditions, procedure, purification and notes.
-- **Reagents and solvents table**: one row per compound with MW, mass, mmol, eq,
-  volume, density, **concentration** (reagents in solution, e.g. n-BuLi 2.5 M) and
-  **role**. Type one of mass, mmol, eq or mL and the rest is calculated.
+- **Reagents and solvents table**: one row per compound with MW, **purity (%)**,
+  mass, mmol, eq, volume, density, **concentration** (reagents in solution, e.g.
+  n-BuLi 2.5 M) and **role** (reactant, **base**, catalyst, solvent, product).
+  Type one of mass, mmol, eq or mL and the rest is calculated. A compound can
+  be added by its name or by its **CAS number**.
   Products show their **yield** and the
   theoretical mass. ✎ opens a **structure editor** to draw with the finger.
 - **PubChem**: name suggestions, and MW, formula, SMILES and **GHS hazard pictograms**.
@@ -49,6 +51,11 @@ Live version: https://romanforonda.github.io/ReacTrack/
   **reproducibility reports**: whoever repeats a reaction says if it worked.
 - **Discover**: public notebooks whose finished reactions other researchers can
   find, repeat and rate (public profile, never the e-mail).
+- **Automatic product**: write the name of the reaction (Suzuki, amide coupling,
+  reductive amination…) and the app draws the product from the reactants.
+- **Inventory**: the reagents you have (name, CAS, structure, amount, place),
+  with filters by number of carbons, sp³/sp²/sp carbons and functional groups.
+- **Send feedback**: report a problem or ask for something from inside the app.
 
 ## Version history
 
@@ -115,6 +122,19 @@ Live version: https://romanforonda.github.io/ReacTrack/
   time** you type (`45 min`, `1h30`, `1:30`, `2 d`…). The editor tabs stay
   visible at the top while scrolling. **Captions** below each photo (TLC,
   setup, reaction after 1 h…).
+- **v0.18** – A short **welcome screen** with the logo when the app opens
+  (it can be switched off in ⚙️). Compounds can be added by typing their
+  **CAS number** (64-17-5): the app checks it and writes the name by itself.
+  In the compounds table, a new role **Base** and a **Purity (%)** column
+  (100 % unless you say otherwise): at 70 % the app tells you to weigh more.
+  **Automatic product**: write which reaction it is (Suzuki, amide coupling,
+  reductive amination… 33 of them) and the app draws the product from the
+  reactants, with its formula, its MW and its name if PubChem knows it.
+  New **Inventory** section: the reagents you have, with CAS, structure,
+  amount and place, and filters by **number of carbons**, by **sp³/sp²/sp
+  carbons** and by **functional groups** (with or without each one). And a
+  **Send feedback** button (⚙️ Settings, and the ⋯ menu of a reaction) to
+  report a problem without leaving the app.
 
 ## Cloud sync (one-time setup)
 
@@ -212,6 +232,49 @@ The app is open to anybody with an account, so the cloud protects itself:
   and set a minimum password length of at least 8.
 
 
+### Send feedback (one more step)
+
+7. **SQL Editor → New query**: paste all of `supabase-feedback.sql` and press
+   **Run**. It creates the `feedback` table where the messages of the button
+   **Send feedback** (⚙️ Settings, and the ⋯ menu of a reaction) arrive.
+
+Read them in **Table editor → feedback**. Anybody using the app may write a
+message (also without an account, so a problem can be reported before signing
+in), but **nobody can read them from the app**: only you, from Supabase.
+With the message travel only the version of the app, the language, the size of
+the screen and the browser — never notebooks or reactions. At most 20 messages
+per day and person. Until the file is run, the button says politely that
+sending feedback is not set up yet.
+
+### Automatic product (no setup)
+
+In the **Reaction scheme** section there is a field **Reaction type**. Write
+“Suzuki”, “acoplamiento amida”, “reductive amination”… and the app applies the
+rule of that reaction to the **reactants** of the table (they need a structure)
+and writes the product, with its formula, its MW and its name if PubChem knows
+it. It is a **suggestion**: side products, regiochemistry and stereochemistry
+are not predicted, so it is always checked by the chemist.
+
+The 33 reactions it knows are a list at the top of `reactions.js`. To add one
+of your own, copy a block, write the names people would type and its rule
+(a “reaction SMARTS”: `reactant1.reactant2 >> product`), and add its name to
+`i18n.js` (`reaction.<id>`). Nothing else has to be changed.
+
+### Inventory
+
+**Inventory** (in the menu) is the list of reagents you really have: name, CAS
+number, structure, amount left and place (cupboard, shelf, fridge…). Typing a
+CAS number and pressing **Look up in PubChem** fills in the rest.
+
+Besides searching by text, it filters by **structure**: number of carbon atoms,
+carbons by hybridisation (**sp³**, **sp²**, **sp**) and **functional groups**
+(tap a group once for “it must have it”, twice for “it must not have it”).
+Those numbers are worked out by the app with RDKit when the compound is saved,
+so filtering is instant and works offline.
+
+For now the inventory is saved **on the device** (and inside the full backup);
+sharing it with the group through the cloud is the next step.
+
 > Before storing unpublished results in the cloud, check your institution's
 > data policy (where the server is, who can access it).
 
@@ -236,6 +299,10 @@ The app is open to anybody with an account, so the cloud protects itself:
 | `sync.js`        | **Account and sync** between devices (Supabase)              |
 | `sharing.js`     | **Shared notebooks**: roles, invitations, comments           |
 | `discover.js`    | **Discover**: public reactions, researcher rating, public profile |
+| `reactions.js`   | The **automatic product**: library of reactions and their rules |
+| `inventory.js`   | The **inventory**: entries, filters by structure, functional groups |
+| `splash.js`      | The **welcome screen** when the app opens                    |
+| `feedback.js`    | **Send feedback**: report a problem or ask for something     |
 | `jsme.html`, `jsme-frame.js` | The structure editor in its own frame (security)  |
 | `tests/`         | **Automatic tests** (see `tests/README.md`)                  |
 | `config.js`      | Address and public key of your Supabase project              |
@@ -248,6 +315,7 @@ The app is open to anybody with an account, so the cloud protects itself:
 | `sw.js`, `manifest.webmanifest`, `icons/` | The **installable app** and offline mode |
 | `supabase-setup.sql` | Setup of the Supabase project (run once)                 |
 | `supabase-sharing.sql` | Shared notebooks in Supabase (run once, after the setup) |
+| `supabase-feedback.sql` | Table of the messages of "Send feedback" (run once)     |
 | `lib/`           | Third-party libraries: no need to touch them (see below)     |
 | `logo.svg`       | The **logo** (vector drawing, editable as text)              |
 
@@ -259,7 +327,7 @@ The app is open to anybody with an account, so the cloud protects itself:
 |---------|----------|---------|
 | SmilesDrawer 2.4.2 | Drawing structures | MIT |
 | JSME 2024.04.29 (`lib/jsme/`) | Structure editor | BSD-3 |
-| RDKit.js 2026.9.3 (`lib/rdkit/`) | Substructure search | BSD-3 |
+| RDKit.js 2026.9.3 (`lib/rdkit/`) | Substructure search, automatic product, inventory filters | BSD-3 |
 | qrcode-generator 2.0.4 | QR codes on labels | MIT |
 | supabase-js 2.120.0 | Account and sync | MIT |
 | GHS pictograms (`lib/ghs/`) | Hazard pictograms | GHS standard symbols (UNECE) |
@@ -293,4 +361,7 @@ If something fails, press **F12 → Console** in the browser: errors show up the
 - [x] Share a single reaction (read only) with someone outside the group.
 - [x] Reproducibility reports: others repeat a reaction and say if it worked.
 - [x] Discover: public notebooks, public profile and researcher rating.
-- [ ] **v1.0** – Inventory of chemicals; Play Store.
+- [x] Automatic product from the name of the reaction (Suzuki, amide coupling…).
+- [x] Inventory of chemicals with filters by structure (on the device).
+- [ ] Inventory shared with the group through the cloud.
+- [ ] **v1.0** – Play Store.

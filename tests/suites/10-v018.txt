@@ -1,0 +1,207 @@
+# width 390   (a phone-sized screen for this suite)
+A
+# v0.18: welcome screen, CAS, base and purity, automatic product, inventory, feedback
+# expect A sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-theme', 'light');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-1', name: 'Acoplamientos', prefix: 'ACO', description: '', created: now, modified: now }]));
+  // A Suzuki ready to be completed: the two reactants, no product yet
+  localStorage.setItem('reactrack-experiments', JSON.stringify([{ id: 'exp-1', notebookId: 'nb-1', code: 'ACO-001', title: 'Suzuki de prueba', date: '2026-12-16', status: 'planned',
+    components: [
+      { role: 'reactant', name: 'ácido fenilborónico', smiles: 'OB(O)c1ccccc1', mw: '121.93', mmol: '1', source: 'mmol', limiting: true },
+      { role: 'reactant', name: '4-bromotolueno', smiles: 'Brc1ccc(C)cc1', mw: '171.03', equiv: '1.1', source: 'equiv' },
+    ], attachments: [], created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-1');
+  setTimeout(() => location.reload(), 50);
+  return 'A sembrado';
+})()
+----
+A
+# The welcome screen is seen when opening, and goes away by itself
+# expect "visibleAtStart":true
+# expect "logo":true
+# expect "message":"Te damos la bienvenida
+# expect "goneAfter":true
+# expect "menuInventario":true
+(async () => {
+  await new Promise(r => setTimeout(r, 400));
+  const splash = document.getElementById('splash');
+  const visibleAtStart = !splash.hidden && getComputedStyle(splash).opacity > 0.5;
+  const message = document.getElementById('splash-message').textContent;
+  await new Promise(r => setTimeout(r, 2500));
+  return JSON.stringify({
+    visibleAtStart,
+    logo: !!splash.querySelector('.splash-logo'),
+    message,
+    goneAfter: splash.hidden,
+    menuInventario: [...document.querySelectorAll('#main-menu button')].some(b => b.dataset.view === 'view-inventory'),
+  });
+})()
+----
+A
+# A CAS number is recognised (and a wrong check digit is not)
+# expect "good":true
+# expect "bad":false
+# expect "notCas":false
+(async () => {
+  return JSON.stringify({
+    good: looksLikeCas('64-17-5'),        // ethanol
+    bad: looksLikeCas('64-17-6'),         // wrong last digit
+    notCas: looksLikeCas('bromobenceno'),
+  });
+})()
+----
+A
+# Purity: at 50 % you have to weigh twice as much, and the mmol do not change
+# expect "massPure":"121.93"
+# expect "massHalf":"243.86"
+# expect "mmol":"1"
+(async () => {
+  const base = { role: 'reactant', mw: '121.93', mmol: '1', source: 'mmol' };
+  const pure = calculateComponent(base, 1);
+  const half = calculateComponent({ ...base, purity: '50' }, 1);
+  return JSON.stringify({ massPure: pure.mass, massHalf: half.mass, mmol: half.mmol });
+})()
+----
+A
+# The "base" role exists and goes above the arrow of the scheme, not on the left
+# expect "roles":["reactant","base","catalyst","solvent","product"]
+# expect "aboveArrow":"K2CO3"
+(async () => {
+  const box = document.createElement('div');
+  document.body.append(box);
+  buildScheme(box, { components: [
+    { role: 'reactant', name: 'A', smiles: 'c1ccccc1' },
+    { role: 'base', name: 'K2CO3' },
+    { role: 'product', name: 'P', smiles: 'Cc1ccccc1' },
+  ] });
+  const above = box.querySelector('.arrow .arrow-text').textContent;
+  box.remove();
+  return JSON.stringify({ roles: ROLES, aboveArrow: above });
+})()
+----
+A
+# Automatic product: writing "Suzuki" draws 4-methylbiphenyl by itself
+# expect "template":"suzuki"
+# expect "productSmiles":"Cc1ccc(-c2ccccc2)cc1"
+# expect "formula":"C13H12"
+# expect "status":"Producto sugerido
+(async () => {
+  openEditor(structuredClone(experiments.find(e => e.id === 'exp-1')));
+  await new Promise(r => setTimeout(r, 600));
+  const template = findReactionTemplate('acoplamiento de suzuki');
+  form.elements.reactionType.value = 'Acoplamiento de Suzuki';
+  document.getElementById('btn-predict-product').click();
+  // RDKit is big: it is downloaded the first time it is used
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, 500));
+    if (/sugerido|no encaja|lista|motor/.test(document.getElementById('reaction-status').textContent)) break;
+  }
+  const productRow = [...document.querySelectorAll('#components-body tr')].find(r => r.dataset.role === 'product');
+  return JSON.stringify({
+    template: template?.id,
+    productSmiles: productRow?.querySelector('.c-smiles').value,
+    formula: productRow?.dataset.formula,
+    status: document.getElementById('reaction-status').textContent,
+  });
+})()
+----
+A
+# Inventory: a compound is saved with its place and the app counts its atoms
+# expect "cards":1
+# expect "name":"Tolueno"
+# expect "amount":"2 L"
+# expect "place":"armario B"
+# expect "carbons":7
+# expect "sp2":6
+# expect "sp3":1
+# expect "groups":["aromatic"]
+(async () => {
+  hasUnsavedChanges = false; // leaving the editor without the "are you sure?" window
+  document.querySelector('#main-menu button[data-view="view-inventory"]').click();
+  await new Promise(r => setTimeout(r, 300));
+  document.getElementById('btn-new-inventory').click();
+  const f = document.getElementById('inventory-form');
+  f.elements.name.value = 'Tolueno';
+  f.elements.cas.value = '108-88-3';
+  f.elements.smiles.value = 'Cc1ccccc1';
+  f.elements.amount.value = '2';
+  f.elements.unit.value = 'L';
+  f.elements.location.value = 'armario B, balda 2';
+  f.requestSubmit();
+  // the properties are worked out with RDKit (already loaded in the step before)
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 300));
+    if (inventory[0]?.properties?.carbons !== undefined) break;
+  }
+  paintInventory();
+  const card = document.querySelector('#inventory-list .card');
+  const item = inventory[0];
+  return JSON.stringify({
+    cards: document.querySelectorAll('#inventory-list .card').length,
+    name: item.name, amount: card.querySelector('.badge-amount').textContent,
+    place: card.innerText.includes('armario B') ? 'armario B' : card.innerText,
+    carbons: item.properties.carbons, sp2: item.properties.sp2, sp3: item.properties.sp3,
+    groups: item.properties.groups,
+    formula: item.formula,
+  });
+})()
+----
+A
+# The filters by structure really filter
+# expect "manyCarbons":0
+# expect "withRing":1
+# expect "withoutRing":0
+# expect "withAlcohol":0
+# expect "cleared":1
+(async () => {
+  const count = () => document.querySelectorAll('#inventory-list .card').length;
+  const chip = (name) => [...document.querySelectorAll('#inventory-groups .group-chip')]
+    .find(b => b.textContent.includes(name));
+  document.getElementById('filter-carbons-min').value = '10'; // toluene has 7
+  paintInventory();
+  const manyCarbons = count();
+  document.getElementById('filter-carbons-min').value = '';
+  chip('anillo de benceno').click();            // must have it
+  const withRing = count();
+  chip('anillo de benceno').click();            // must NOT have it
+  const withoutRing = count();
+  chip('anillo de benceno').click();            // off again
+  chip('alcohol').click();
+  const withAlcohol = count();
+  document.getElementById('btn-clear-inventory-filters').click();
+  return JSON.stringify({ manyCarbons, withRing, withoutRing, withAlcohol, cleared: count() });
+})()
+----
+A
+# Send feedback: the window opens, an empty message is refused and a real one is sent
+# expect "empty":"Escribe antes el mensaje."
+# expect "sent":"¡Gracias!
+# expect "inCloud":1
+# expect "kind":"bug"
+# expect "hasVersion":true
+# expect-not "reactrack-experiments"
+(async () => {
+  openFeedbackDialog('ACO-001');
+  document.getElementById('btn-send-feedback').click();
+  await new Promise(r => setTimeout(r, 200));
+  const empty = document.getElementById('feedback-status').textContent;
+  document.getElementById('feedback-kind').value = 'bug';
+  document.getElementById('feedback-text').value = 'El esquema no se ve bien en el móvil.';
+  document.getElementById('btn-send-feedback').click();
+  for (let i = 0; i < 20; i++) {
+    await new Promise(r => setTimeout(r, 200));
+    if (document.getElementById('feedback-status').textContent.includes('Gracias')) break;
+  }
+  const cloud = await (await fetch('/__cloud')).json();
+  const rows = cloud.feedback ?? [];
+  return JSON.stringify({
+    empty, sent: document.getElementById('feedback-status').textContent,
+    inCloud: rows.length, kind: rows[0]?.kind,
+    hasVersion: Boolean(rows[0]?.context?.version),
+    message: rows[0]?.message,
+  });
+})()

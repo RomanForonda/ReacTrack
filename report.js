@@ -30,6 +30,7 @@ function reportBlock(title, text) {
 // Conditions in one line: "0 °C → r.t., 16 h, N₂, 0.2 M"
 function conditionsText(exp) {
   return [
+    exp.reactionType, // the kind of reaction: "Suzuki coupling" (reactions.js)
     exp.temperature,
     exp.time ? `${exp.time} ${t('unit.' + (exp.timeUnit || 'h'))}` : '',
     ATMOSPHERE_LABELS[exp.atmosphere] ?? '',
@@ -42,16 +43,24 @@ function componentsTable(exp) {
   const components = exp.components ?? [];
   if (components.length === 0) return null;
   const withGhs = showGhs();
+  // The purity column is only printed if some compound is not pure: in a
+  // normal reaction the table stays as narrow as before.
+  const withPurity = components.some(c => purityFactor(c) < 1); // (components.js)
   const table = create('table', 'report-table');
   const header = create('tr');
   for (const key of ['components.compound', 'components.role']) header.append(create('th', '', t(key)));
-  for (const text of ['MW', 'mg', 'mmol', 'eq', 'mL']) header.append(create('th', '', text));
+  for (const text of ['MW', ...(withPurity ? ['%'] : []), 'mg', 'mmol', 'eq', 'mL']) {
+    header.append(create('th', '', text));
+  }
   if (withGhs) header.append(create('th', '', 'GHS'));
   table.append(header);
   for (const c of components) {
     const row = create('tr');
     row.append(create('td', '', c.name || c.smiles), create('td', '', t('role.' + c.role)));
-    for (const value of [c.mw, c.mass, c.mmol, c.equiv, c.volume]) row.append(create('td', 'number', value));
+    const purity = purityFactor(c) < 1 ? c.purity : '';
+    for (const value of [c.mw, ...(withPurity ? [purity] : []), c.mass, c.mmol, c.equiv, c.volume]) {
+      row.append(create('td', 'number', value));
+    }
     if (withGhs) {
       const cell = create('td', 'report-ghs');
       for (const code of c.ghs?.pictograms ?? []) cell.append(createPictogram(code)); // (components.js)

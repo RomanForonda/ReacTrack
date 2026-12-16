@@ -35,6 +35,17 @@
 </head>
 <body>
 
+  <!-- ===================== WELCOME SCREEN (splash.js) =====================
+       The first thing that is seen when the app opens: the logo and a short
+       message. It fades away on its own after a moment (tapping it closes it
+       straight away). It can be switched off in ⚙️ Settings. -->
+  <div id="splash" class="splash">
+    <img src="logo.svg" alt="" class="splash-logo">
+    <h1 class="splash-name">ReacTrack</h1>
+    <p class="splash-message" id="splash-message" data-i18n="splash.welcome">Welcome back</p>
+    <p class="splash-tagline" id="splash-tagline" data-i18n="splash.tagline">Your lab notebook</p>
+  </div>
+
   <!-- ===================== SIDE BAR (sidebar.js) =====================
        Computer: always on the left (it can be folded with ☰).
        Phone: hidden; ☰ slides it in from the left, on top of the page. -->
@@ -65,6 +76,11 @@
       <button type="button" data-view="view-search">
         <svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z M15.5 15.5L20 20"/></svg>
         <span data-i18n="menu.search">Search</span>
+      </button>
+      <!-- The reagents the group really has, and where they are (inventory.js) -->
+      <button type="button" data-view="view-inventory">
+        <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10"/></svg>
+        <span data-i18n="menu.inventory">Inventory</span>
       </button>
       <!-- Public reactions of other researchers (discover.js). Globe icon. -->
       <button type="button" data-view="view-discover">
@@ -246,6 +262,71 @@
       <ul class="card-list" id="search-results"></ul>
     </section>
 
+    <!-- ===================== VIEW: INVENTORY (inventory.js) =====================
+         The reagents the group has: name, CAS, structure, amount and place.
+         The filters below use the STRUCTURE (carbons, hybridisation and
+         functional groups), worked out by the app with RDKit. -->
+    <section id="view-inventory" hidden>
+      <div class="view-header">
+        <div>
+          <h2 data-i18n="inventory.title">Inventory</h2>
+          <p class="muted" data-i18n="inventory.explanation"></p>
+        </div>
+        <div class="view-header-buttons">
+          <button type="button" class="btn-primary" id="btn-new-inventory" data-i18n="inventory.new">+ Add compound</button>
+        </div>
+      </div>
+
+      <input type="search" id="inventory-search" data-i18n-placeholder="inventory.searchPlaceholder">
+
+      <!-- Filters by structure. Folded until they are needed. -->
+      <details class="substructure" id="inventory-filters">
+        <summary data-i18n="inventory.filters">Filter by structure</summary>
+
+        <p class="muted" data-i18n="inventory.countsHelp"></p>
+        <div class="range-grid">
+          <label><span data-i18n="inventory.carbons">Carbon atoms</span>
+            <span class="range-row">
+              <input id="filter-carbons-min" inputmode="numeric" data-i18n-placeholder="inventory.from">
+              <input id="filter-carbons-max" inputmode="numeric" data-i18n-placeholder="inventory.to">
+            </span>
+          </label>
+          <label><span data-i18n="inventory.sp3">sp³ carbons</span>
+            <span class="range-row">
+              <input id="filter-sp3-min" inputmode="numeric" data-i18n-placeholder="inventory.from">
+              <input id="filter-sp3-max" inputmode="numeric" data-i18n-placeholder="inventory.to">
+            </span>
+          </label>
+          <label><span data-i18n="inventory.sp2">sp² carbons</span>
+            <span class="range-row">
+              <input id="filter-sp2-min" inputmode="numeric" data-i18n-placeholder="inventory.from">
+              <input id="filter-sp2-max" inputmode="numeric" data-i18n-placeholder="inventory.to">
+            </span>
+          </label>
+          <label><span data-i18n="inventory.sp">sp carbons</span>
+            <span class="range-row">
+              <input id="filter-sp-min" inputmode="numeric" data-i18n-placeholder="inventory.from">
+              <input id="filter-sp-max" inputmode="numeric" data-i18n-placeholder="inventory.to">
+            </span>
+          </label>
+        </div>
+
+        <p class="muted" data-i18n="inventory.groupsHelp"></p>
+        <!-- inventory.js fills this with one button per functional group -->
+        <div class="group-chips" id="inventory-groups"></div>
+
+        <div class="actions-row">
+          <button type="button" id="btn-clear-inventory-filters" data-i18n="inventory.clearFilters">Clear filters</button>
+        </div>
+      </details>
+
+      <p class="muted" id="inventory-summary"></p>
+      <!-- inventory.js fills this list -->
+      <ul class="card-list" id="inventory-list"></ul>
+      <p class="muted" id="inventory-no-matches" hidden data-i18n="inventory.noMatches"></p>
+      <p class="muted" id="inventory-empty" data-i18n="inventory.empty"></p>
+    </section>
+
     <!-- ===================== VIEW: DISCOVER (discover.js) ===================== -->
     <section id="view-discover" hidden>
       <h2 data-i18n="discover.title">Discover</h2>
@@ -353,6 +434,26 @@
           <p class="muted keep-when-folded" id="no-scheme" data-i18n="scheme.empty">
             Add reactants and products with SMILES to see the scheme here.
           </p>
+
+          <!-- AUTOMATIC PRODUCT (reactions.js): write which reaction it is
+               (Suzuki, amide coupling…) and the app draws the product from
+               the reactants, so it does not have to be typed. -->
+          <div class="reaction-type-row">
+            <label class="reaction-type-field"><span data-i18n="reaction.type">Reaction type</span>
+              <input name="reactionType" id="reaction-type" list="reaction-suggestions"
+                autocomplete="off" data-i18n-placeholder="reaction.typePlaceholder">
+            </label>
+            <button type="button" id="btn-predict-product">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4 M12 17v4 M3 12h4 M17 12h4 M6.5 6.5l2.5 2.5 M15 15l2.5 2.5 M17.5 6.5L15 9 M9 15l-2.5 2.5"/></svg>
+              <span data-i18n="reaction.suggest">Suggest product</span>
+            </button>
+            <details class="help help-icon">
+              <summary data-i18n-title="reaction.helpTitle">?</summary>
+              <strong data-i18n="reaction.helpTitle">How is the product worked out?</strong>
+              <ul data-i18n-html="reaction.help"></ul>
+            </details>
+          </div>
+          <p class="muted" id="reaction-status" aria-live="polite"></p>
           <!-- Synthetic route: reactions before and after this one (route.js) -->
           <div class="route-box" id="route-box"></div>
         </fieldset>
@@ -545,6 +646,8 @@
               <button type="button" role="menuitem" id="btn-labels" data-i18n="editor.labels">Vial labels</button>
               <!-- Share this one reaction, read only, with someone outside (sharing.js) -->
               <button type="button" role="menuitem" id="btn-share-reaction" hidden data-i18n="reactionShare.button">Share reaction</button>
+              <!-- Report a problem of the app, from where it was noticed (feedback.js) -->
+              <button type="button" role="menuitem" id="btn-report-problem" data-i18n="feedback.reportHere">Report a problem</button>
               <!-- Last and in red, apart from the others -->
               <button type="button" role="menuitem" id="btn-delete" class="btn-danger" data-i18n="editor.delete">Delete experiment</button>
             </div>
@@ -615,6 +718,10 @@
       <svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z M15.5 15.5L20 20"/></svg>
       <span data-i18n="menu.search">Search</span>
     </button>
+    <button type="button" data-view="view-inventory">
+      <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10"/></svg>
+      <span data-i18n="nav.inventory">Stock</span>
+    </button>
     <button type="button" data-view="view-discover">
       <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M3 12h18 M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9 M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9"/></svg>
       <span data-i18n="menu.discover">Discover</span>
@@ -650,6 +757,92 @@
         <button type="button" id="btn-delete-notebook" class="btn-danger" data-i18n="notebookDialog.delete">Delete</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ===================== WINDOW: INVENTORY ENTRY (inventory.js) ===================== -->
+  <dialog id="inventory-dialog">
+    <form method="dialog" id="inventory-form">
+      <h2 id="inventory-dialog-title"></h2>
+      <div class="grid">
+        <label><span data-i18n="inventory.name">Name</span>
+          <input name="name" data-i18n-placeholder="inventory.namePlaceholder" autocomplete="off">
+        </label>
+        <label><span data-i18n="inventory.cas">CAS number</span>
+          <input name="cas" placeholder="64-17-5" autocomplete="off" inputmode="numeric">
+        </label>
+      </div>
+      <div class="actions-row">
+        <button type="button" id="btn-inventory-lookup" data-i18n="inventory.lookup">Look up in PubChem</button>
+        <button type="button" id="btn-inventory-draw">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h8 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+          <span data-i18n="inventory.draw">Draw structure</span>
+        </button>
+      </div>
+      <label><span>SMILES</span>
+        <input name="smiles" autocomplete="off" spellcheck="false" placeholder="CCO">
+      </label>
+      <div class="grid">
+        <label><span data-i18n="inventory.formula">Formula</span>
+          <input name="formula" autocomplete="off">
+        </label>
+        <label><span data-i18n="components.mwPlain">MW (g/mol)</span>
+          <input name="mw" inputmode="decimal" autocomplete="off">
+        </label>
+        <label><span data-i18n="inventory.amount">Amount left</span>
+          <span class="field-with-unit">
+            <input name="amount" inputmode="decimal" autocomplete="off">
+            <select name="unit">
+              <option value="g">g</option>
+              <option value="mg">mg</option>
+              <option value="kg">kg</option>
+              <option value="mL">mL</option>
+              <option value="L">L</option>
+              <option value="mol">mol</option>
+              <option value="mmol">mmol</option>
+              <option value="units" data-i18n="unit.units">units</option>
+            </select>
+          </span>
+        </label>
+        <label><span data-i18n="inventory.location">Place</span>
+          <input name="location" data-i18n-placeholder="inventory.locationPlaceholder" autocomplete="off">
+        </label>
+        <label><span data-i18n="inventory.supplier">Supplier / batch</span>
+          <input name="supplier" autocomplete="off">
+        </label>
+      </div>
+      <label><span data-i18n="notes.title">Notes</span>
+        <textarea name="notes" rows="2"></textarea>
+      </label>
+      <p class="muted" id="inventory-status"></p>
+      <div class="actions-row">
+        <button type="submit" class="btn-primary" data-i18n="editor.save">Save</button>
+        <button type="button" id="btn-cancel-inventory" data-i18n="notebookDialog.cancel">Cancel</button>
+        <button type="button" id="btn-delete-inventory" class="btn-danger" data-i18n="notebookDialog.delete">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===================== WINDOW: SEND FEEDBACK (feedback.js) ===================== -->
+  <dialog id="feedback-dialog">
+    <h2 data-i18n="feedback.title">Send feedback</h2>
+    <p class="muted" data-i18n="feedback.explanation"></p>
+    <label><span data-i18n="feedback.kind">What is it about?</span>
+      <select id="feedback-kind">
+        <option value="bug" data-i18n="feedback.bug">Something does not work</option>
+        <option value="idea" data-i18n="feedback.idea">An idea or a request</option>
+        <option value="other" data-i18n="feedback.other">Something else</option>
+      </select>
+    </label>
+    <textarea id="feedback-text" rows="5" maxlength="4000" data-i18n-placeholder="feedback.placeholder"></textarea>
+    <label><span data-i18n="feedback.email">Your e-mail (only if you want an answer)</span>
+      <input type="email" id="feedback-email" autocomplete="email">
+    </label>
+    <p class="muted" data-i18n="feedback.privacy"></p>
+    <p class="muted" id="feedback-status" aria-live="polite"></p>
+    <div class="actions-row dialog-close">
+      <button type="button" class="btn-primary" id="btn-send-feedback" data-i18n="feedback.send">Send</button>
+      <button type="button" id="btn-close-feedback" data-i18n="notebookDialog.cancel">Cancel</button>
+    </div>
   </dialog>
 
   <!-- ===================== WINDOW: SHARE NOTEBOOK (sharing.js) ===================== -->
@@ -725,6 +918,14 @@
         <option value="dark" data-i18n="settings.themeDark">Dark</option>
       </select>
     </label>
+    <!-- Welcome screen when the app opens (splash.js) -->
+    <label class="switch-row">
+      <input type="checkbox" id="setting-splash">
+      <span>
+        <span class="switch-title" data-i18n="settings.splash">Welcome screen when opening</span>
+        <small class="muted" data-i18n="settings.splashHint">The logo and a short greeting, for a moment.</small>
+      </span>
+    </label>
     <!-- Shown only when the browser offers installing the app (app.js) -->
     <button type="button" id="btn-install" hidden data-i18n="settings.install">Install app on this device</button>
     <p class="muted" id="install-hint" data-i18n="settings.installHint">
@@ -747,6 +948,14 @@
     <div id="sync-panel"></div>
     <!-- Public profile: the name strangers see in Discover (discover.js) -->
     <div id="profile-panel" hidden></div>
+
+    <!-- Group 4: help (feedback.js) -->
+    <h3 data-i18n="settings.groupHelp">Help</h3>
+    <button type="button" id="btn-feedback">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span data-i18n="feedback.button">Send feedback / report a problem</span>
+    </button>
+    <p class="muted" id="app-version"></p>
 
     <div class="actions-row dialog-close">
       <button type="button" id="btn-close-settings" class="btn-primary" data-i18n="settings.close">Close</button>
@@ -789,6 +998,9 @@
   <!-- Tags already used (app.js fills it) -->
   <datalist id="tag-suggestions"></datalist>
 
+  <!-- Reactions the app knows how to draw (reactions.js fills it) -->
+  <datalist id="reaction-suggestions"></datalist>
+
   <!-- Usual temperatures -->
   <datalist id="temperature-list">
     <option data-i18n-value="temperature.rt" value="r.t.">
@@ -816,6 +1028,8 @@
   <script src="notebooks.js"></script>
   <script src="search.js"></script>
   <script src="substructure.js"></script>
+  <script src="reactions.js"></script>
+  <script src="inventory.js"></script>
   <script src="route.js"></script>
   <script src="timers.js"></script>
   <script src="report.js"></script>
@@ -828,6 +1042,8 @@
   <script src="safety.js"></script>
   <script src="sections.js"></script>
   <script src="editor-bar.js"></script>
+  <script src="splash.js"></script>
+  <script src="feedback.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

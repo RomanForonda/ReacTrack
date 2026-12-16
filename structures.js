@@ -92,7 +92,8 @@ function buildScheme(container, data, scale = DRAWING_SCALE) {
   const products = withRole('product');
 
   const left = reactants.filter(r => r.smiles);
-  const aboveArrow = [...withRole('catalyst'), ...reactants.filter(r => !r.smiles)];
+  // Above the arrow: catalysts, bases and the reactants without a structure
+  const aboveArrow = [...withRole('catalyst'), ...withRole('base'), ...reactants.filter(r => !r.smiles)];
 
   const somethingToDraw = left.length > 0 || products.some(p => p.smiles);
   if (!somethingToDraw) return false;

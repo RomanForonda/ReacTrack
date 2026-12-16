@@ -18,6 +18,12 @@
 //  NEVER paste here the "service_role" / "secret" key.
 // =============================================================
 
+// Version of the app. It is shown in ⚙️ Settings and travels with every
+// message sent with the "Send feedback" button, so a problem can be
+// placed in the right version. Change it when you publish a new version
+// (and the VERSION of sw.js too).
+const APP_VERSION = 'v0.18';
+
 const SYNC_CONFIG = {
   url: 'https://ugbbdtnytynhrqqxwwvl.supabase.co', // (if you change it, change it also in the security line of index.html)
   anonKey: 'sb_publishable_tV1_UxxRMQk3RUSD-TwrWQ_nNZgX9Fs',
