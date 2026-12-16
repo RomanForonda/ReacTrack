@@ -13,7 +13,7 @@
 -- 1. TABLE --------------------------------------------------------
 create table if not exists public.items (
   user_id    uuid        not null default auth.uid() references auth.users on delete cascade,
-  kind       text        not null check (kind in ('notebook', 'experiment')),
+  kind       text        not null check (kind in ('notebook', 'experiment', 'inventory')),
   id         text        not null,
   data       jsonb,                          -- the notebook / experiment (null if deleted)
   deleted    boolean     not null default false,

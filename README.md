@@ -55,7 +55,10 @@ Live version: https://romanforonda.github.io/ReacTrack/
   reductive amination…) and the app draws the product from the reactants.
 - **Inventory**: the reagents you have (name, CAS, structure, amount, place),
   with filters by number of carbons, sp³/sp²/sp carbons and functional groups.
+  With an account it is the same on the computer and on the phone.
 - **Send feedback**: report a problem or ask for something from inside the app.
+- **Privacy**: a plain note in ⚙️ Settings saying what is kept, where and who
+  sees it, and a button to **erase the account and all its data**.
 
 ## Version history
 
@@ -142,6 +145,12 @@ Live version: https://romanforonda.github.io/ReacTrack/
   shorter, like a written page. More room under the logo of the side bar, and
   the **“?”** of the reaction type no longer lands on the little arrow that
   folds the section.
+- **v0.19** – The **inventory** now travels with the account: the same reagents
+  on the computer and on the phone. In ⚙️ Settings, a new **Privacy and data**
+  group: a note in plain words about what is kept, where (a server in the
+  European Union), who can see it and what is sent to PubChem, and a button
+  **“Delete my account and my data”** that really erases everything from the
+  cloud (it offers a backup first and asks you to type your e-mail).
 
 ## Cloud sync (one-time setup)
 
@@ -253,6 +262,19 @@ the screen and the browser — never notebooks or reactions. At most 20 messages
 per day and person. Until the file is run, the button says politely that
 sending feedback is not set up yet.
 
+### Inventory in the cloud and deleting an account (one more step)
+
+8. **SQL Editor → New query**: paste all of `supabase-inventory-and-account.sql`
+   and press **Run**. It does two things: it lets the **inventory** be saved in
+   the cloud (so it is the same on the computer and on the phone), and it adds
+   the function `delete_my_account()` behind the button **Delete my account and
+   my data** (⚙️ Settings → Privacy and data).
+
+That function always erases the account that is signed in, never another one,
+and with it go its notebooks, reactions, inventory, reports and files. Until
+the file is run the button says that it is not set up yet, and the inventory
+stays only in each device.
+
 ### Automatic product (no setup)
 
 In the **Reaction scheme** section there is a field **Reaction type**. Write
@@ -279,8 +301,10 @@ carbons by hybridisation (**sp³**, **sp²**, **sp**) and **functional groups**
 Those numbers are worked out by the app with RDKit when the compound is saved,
 so filtering is instant and works offline.
 
-For now the inventory is saved **on the device** (and inside the full backup);
-sharing it with the group through the cloud is the next step.
+Without an account the inventory stays **on the device** (and inside the full
+backup). With an account it goes up to the cloud like the notebooks, so the
+same list is on the computer and on the phone. It is **yours**, not the
+group's: sharing one inventory between several people is the next step.
 
 > Before storing unpublished results in the cloud, check your institution's
 > data policy (where the server is, who can access it).
@@ -310,6 +334,7 @@ sharing it with the group through the cloud is the next step.
 | `inventory.js`   | The **inventory**: entries, filters by structure, functional groups |
 | `splash.js`      | The **welcome screen** when the app opens                    |
 | `feedback.js`    | **Send feedback**: report a problem or ask for something     |
+| `account.js`     | **Privacy note** and **delete my account and my data**       |
 | `jsme.html`, `jsme-frame.js` | The structure editor in its own frame (security)  |
 | `tests/`         | **Automatic tests** (see `tests/README.md`)                  |
 | `config.js`      | Address and public key of your Supabase project              |
@@ -323,6 +348,7 @@ sharing it with the group through the cloud is the next step.
 | `supabase-setup.sql` | Setup of the Supabase project (run once)                 |
 | `supabase-sharing.sql` | Shared notebooks in Supabase (run once, after the setup) |
 | `supabase-feedback.sql` | Table of the messages of "Send feedback" (run once)     |
+| `supabase-inventory-and-account.sql` | The **inventory** in the cloud and the function that **erases an account** (run once) |
 | `lib/`           | Third-party libraries: no need to touch them (see below)     |
 | `logo.svg`       | The **logo** (vector drawing, editable as text)              |
 | `icons/icon-source.svg`, `tools/make-icons.ps1` | The **icon of the app** and the script that makes its `.png` (`pwsh tools/make-icons.ps1`) |
@@ -370,6 +396,7 @@ If something fails, press **F12 → Console** in the browser: errors show up the
 - [x] Reproducibility reports: others repeat a reaction and say if it worked.
 - [x] Discover: public notebooks, public profile and researcher rating.
 - [x] Automatic product from the name of the reaction (Suzuki, amide coupling…).
-- [x] Inventory of chemicals with filters by structure (on the device).
+- [x] Inventory of chemicals with filters by structure, synced between devices.
+- [x] Privacy note and "delete my account and my data" (GDPR).
 - [ ] Inventory shared with the group through the cloud.
 - [ ] **v1.0** – Play Store.

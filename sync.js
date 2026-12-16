@@ -124,10 +124,21 @@ const syncKey = (kind, id) => `${kind}:${id}`;
 // Each file is in the folder of the author of its reaction (mine by default)
 const filePath = (id, ownerId) => `${ownerId || syncUser.id}/${id}`;
 
-// The list of each kind
+// The three kinds of thing that travel to the cloud, and where each one
+// lives on this device. The inventory (v0.19) has no notebook: it belongs
+// to the account, so only its owner sees it.
+const SYNC_KINDS = ['notebook', 'experiment', 'inventory'];
+
 function listOf(kind) {
-  return kind === 'notebook' ? notebooks : experiments;
+  if (kind === 'notebook') return notebooks;
+  if (kind === 'inventory') return inventory; // (inventory.js)
+  return experiments;
 }
+
+// Where each kind is saved on this device (storage.js)
+const KEY_OF_KIND = {
+  notebook: NOTEBOOKS_KEY, experiment: EXPERIMENTS_KEY, inventory: INVENTORY_KEY,
+};
 
 // Runs a synchronisation (if one is already running, waits for that one).
 function synchronise() {
@@ -300,6 +311,7 @@ async function pullChanges(sharing) {
     // Save without calling scheduleSync again
     saveList(NOTEBOOKS_KEY, notebooks);
     saveList(EXPERIMENTS_KEY, experiments);
+    saveList(INVENTORY_KEY, inventory); // (inventory.js)
     prepareNotebooks();
   }
   saveSyncState();
@@ -345,13 +357,18 @@ async function pushChanges() {
   // The deletions sent now. A deletion made WHILE this is running stays in the
   // list for the next time (before, it was thrown away without being sent).
   const sent = [...syncState.deletions];
-  for (const kind of ['notebook', 'experiment']) {
+  for (const kind of SYNC_KINDS) {
     const rows = [];
     for (const item of listOf(kind)) {
       if (!item.modified) item.modified = item.created || new Date().toISOString(); // older data
       if (syncState.synced[syncKey(kind, item.id)] === item.modified) continue;
-      // Someone else's reaction that I may not change: it is not pushed (sharing.js)
-      if (kind === 'notebook' ? !canEditNotebook(item) : !canEdit(item)) continue;
+      // Someone else's reaction that I may not change: it is not pushed
+      // (sharing.js). An inventory entry has no notebook: only its own
+      // account writes it, so it is enough that it is mine.
+      const mayPush = kind === 'notebook' ? canEditNotebook(item)
+        : kind === 'inventory' ? isMine(item)
+        : canEdit(item);
+      if (!mayPush) continue;
       if (!item.ownerId) item.ownerId = syncUser.id; // created by me
       // and my e-mail, so the group still sees who wrote it if I leave the notebook
       if (item.ownerId === syncUser.id && !item.ownerEmail) item.ownerEmail = syncUser.email;
@@ -371,8 +388,8 @@ async function pushChanges() {
     await upsertRows(rows);
   }
   syncState.deletions = syncState.deletions.filter(d => !sent.includes(d));
-  saveList(NOTEBOOKS_KEY, notebooks); // in case "modified" or "ownerId" were added above
-  saveList(EXPERIMENTS_KEY, experiments);
+  // in case "modified" or "ownerId" were added above
+  for (const kind of SYNC_KINDS) saveList(KEY_OF_KIND[kind], listOf(kind));
   saveSyncState();
 }
 
@@ -492,6 +509,7 @@ function syncPanelButton(textKey, action, className = '') {
 function paintSyncPanel() {
   paintAccount(); // name in the side bar (sidebar.js)
   paintProfilePanel(); // public profile, under the account (discover.js)
+  paintAccountPanel(); // "Delete my account", only with an account (account.js)
   syncPanel.innerHTML = '';
 
   if (!syncClient) { // config.js not filled in

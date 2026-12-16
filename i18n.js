@@ -539,7 +539,7 @@ const TEXTS = {
     'menu.inventory': 'Inventory',
     'nav.inventory': 'Stock',
     'inventory.title': 'Inventory',
-    'inventory.explanation': 'The reagents you have, how much is left and where they are. Saved in this device and in the full backup.',
+    'inventory.explanation': 'The reagents you have, how much is left and where they are. With an account it travels between your devices; only you see it.',
     'inventory.new': '+ Add compound',
     'inventory.searchPlaceholder': 'Search by name, CAS, place…',
     'inventory.filters': 'Filter by structure',
@@ -681,6 +681,36 @@ const TEXTS = {
     'components.purity': 'Purity (%)',
     'components.mwPlain': 'MW (g/mol)',
     'components.searchingCas': 'Looking up the CAS number…',
+
+    // --- Privacy and end of the account (account.js) ---
+    'privacy.title': 'Privacy and data',
+    'privacy.summary': 'Where is my data and who can see it?',
+    'privacy.text':
+      '<li><strong>Without an account</strong>, everything stays in this browser, on this device. Nothing is sent anywhere. If you clear the browser data, it is lost: export a backup from time to time.</li>'
+      + '<li><strong>With an account</strong>, your notebooks, reactions, inventory and files are also copied to our server (Supabase, in the <strong>European Union</strong>), so you have them on the phone and on the computer.</li>'
+      + '<li>A <strong>private</strong> notebook is seen only by you. A <strong>shared</strong> one, by the people you invite, each with their role. A <strong>public</strong> one (Discover) shows only its reactions marked “Done”, and only to people with an account.</li>'
+      + '<li><strong>Papers (PDF) are never published</strong>, not even from a public notebook. Photos and spectra are, as part of the reaction.</li>'
+      + '<li>Your <strong>e-mail</strong> is used to sign in and to invite colleagues. Strangers never see it: in Discover only your public name appears, with the domain of your e-mail (“✔ dtu.dk”) if it is not a free one.</li>'
+      + '<li>When you look up a compound <strong>by name or CAS</strong>, that text is sent to <strong>PubChem</strong> (the public database of the NIH, in the USA) to bring back its structure and its hazards. Nothing else of your reaction is sent.</li>'
+      + '<li>A message sent with <strong>Send feedback</strong> carries the version of the app, the language, the size of the screen and the browser. Never your notebooks.</li>'
+      + '<li>There is <strong>no advertising and no tracking</strong>: nobody is told what you do in the app.</li>'
+      + '<li>You can <strong>take everything with you</strong> whenever you want (Notebooks → Export full backup) and <strong>erase everything</strong> with the button below.</li>',
+    'privacy.deleteAccount': 'Delete my account and my data',
+    'privacy.deleteWarning':
+      'This erases the account {email} and EVERYTHING that belongs to it: notebooks, reactions, inventory, papers, photos and spectra, in the cloud.\n\n'
+      + 'Careful: the reactions you created in a SHARED notebook also go away for the rest of the group.\n\n'
+      + 'It cannot be undone. Go on?',
+    'privacy.deleteBackupFirst': 'Do you want to export a full backup first? (last chance to keep your work)',
+    'privacy.deleteAfterBackup': 'Backup saved. Erase the account now?',
+    'privacy.deleteTypeEmail': 'To confirm, type your e-mail address:\n{email}',
+    'privacy.deleteEmailWrong': 'That is not the e-mail of this account. Nothing was erased.',
+    'privacy.deleting': 'Erasing the account…',
+    'privacy.deleted': 'The account and its data have been erased.',
+    'privacy.deleteCleanDevice':
+      'Account erased. Do you also want to erase the copy that is on THIS device?\n\n'
+      + '(Cancel = the notebooks stay here, without an account, as before signing in.)',
+    'privacy.deleteNotConfigured': 'Deleting the account is not set up in this app yet (supabase-inventory-and-account.sql).',
+    'privacy.deleteError': 'It could not be erased: {error}',
   },
 
   // -----------------------------------------------------------
@@ -1198,7 +1228,7 @@ const TEXTS = {
     'menu.inventory': 'Inventario',
     'nav.inventory': 'Inventario',
     'inventory.title': 'Inventario',
-    'inventory.explanation': 'Los reactivos que tienes, cuánto queda y dónde están. Se guarda en este dispositivo y en la copia de seguridad completa.',
+    'inventory.explanation': 'Los reactivos que tienes, cuánto queda y dónde están. Con cuenta viaja entre tus dispositivos; solo lo ves tú.',
     'inventory.new': '+ Añadir compuesto',
     'inventory.searchPlaceholder': 'Buscar por nombre, CAS, sitio…',
     'inventory.filters': 'Filtrar por estructura',
@@ -1340,6 +1370,36 @@ const TEXTS = {
     'components.purity': 'Pureza (%)',
     'components.mwPlain': 'PM (g/mol)',
     'components.searchingCas': 'Buscando el número CAS…',
+
+    // --- Privacidad y fin de la cuenta (account.js) ---
+    'privacy.title': 'Privacidad y datos',
+    'privacy.summary': '¿Dónde están mis datos y quién los ve?',
+    'privacy.text':
+      '<li><strong>Sin cuenta</strong>, todo se queda en este navegador, en este aparato. No se envía nada a ningún sitio. Si borras los datos del navegador, se pierde: exporta una copia de seguridad de vez en cuando.</li>'
+      + '<li><strong>Con cuenta</strong>, tus cuadernos, reacciones, inventario y archivos se copian además a nuestro servidor (Supabase, en la <strong>Unión Europea</strong>), para que los tengas en el móvil y en el ordenador.</li>'
+      + '<li>Un cuaderno <strong>privado</strong> solo lo ves tú. Uno <strong>compartido</strong>, las personas que invites, cada una con su papel. Uno <strong>público</strong> (Descubrir) enseña solo sus reacciones marcadas como «Hecha», y solo a gente con cuenta.</li>'
+      + '<li>Los <strong>artículos (PDF) nunca se publican</strong>, ni siquiera desde un cuaderno público. Las fotos y los espectros sí, como parte de la reacción.</li>'
+      + '<li>Tu <strong>correo</strong> sirve para entrar y para invitar a compañeros. Los desconocidos no lo ven: en Descubrir solo aparece tu nombre público, con el dominio de tu correo («✔ dtu.dk») si no es uno gratuito.</li>'
+      + '<li>Cuando buscas un compuesto <strong>por nombre o CAS</strong>, ese texto se envía a <strong>PubChem</strong> (la base de datos pública del NIH, en EE. UU.) para traer su estructura y sus peligros. No se envía nada más de tu reacción.</li>'
+      + '<li>Un mensaje enviado con <strong>Enviar comentarios</strong> lleva la versión de la app, el idioma, el tamaño de la pantalla y el navegador. Nunca tus cuadernos.</li>'
+      + '<li>No hay <strong>publicidad ni seguimiento</strong>: a nadie se le cuenta lo que haces en la app.</li>'
+      + '<li>Puedes <strong>llevarte todo</strong> cuando quieras (Cuadernos → Exportar copia completa) y <strong>borrarlo todo</strong> con el botón de abajo.</li>',
+    'privacy.deleteAccount': 'Borrar mi cuenta y mis datos',
+    'privacy.deleteWarning':
+      'Esto borra la cuenta {email} y TODO lo que es suyo: cuadernos, reacciones, inventario, artículos, fotos y espectros, en la nube.\n\n'
+      + 'Cuidado: las reacciones que creaste en un cuaderno COMPARTIDO también desaparecen para el resto del grupo.\n\n'
+      + 'No se puede deshacer. ¿Seguimos?',
+    'privacy.deleteBackupFirst': '¿Quieres exportar antes una copia completa? (última ocasión de guardar tu trabajo)',
+    'privacy.deleteAfterBackup': 'Copia guardada. ¿Borramos ya la cuenta?',
+    'privacy.deleteTypeEmail': 'Para confirmar, escribe tu correo:\n{email}',
+    'privacy.deleteEmailWrong': 'Ese no es el correo de esta cuenta. No se ha borrado nada.',
+    'privacy.deleting': 'Borrando la cuenta…',
+    'privacy.deleted': 'La cuenta y sus datos se han borrado.',
+    'privacy.deleteCleanDevice':
+      'Cuenta borrada. ¿Quieres borrar también la copia que hay en ESTE aparato?\n\n'
+      + '(Cancelar = los cuadernos se quedan aquí, sin cuenta, como antes de entrar.)',
+    'privacy.deleteNotConfigured': 'Borrar la cuenta todavía no está configurado en esta app (supabase-inventory-and-account.sql).',
+    'privacy.deleteError': 'No se ha podido borrar: {error}',
   },
 };
 

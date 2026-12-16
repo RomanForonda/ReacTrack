@@ -1,0 +1,171 @@
+A
+# v0.19: the inventory travels between devices, privacy note, delete my account
+# expect A sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ana', email: 'ana@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-splash', 'no');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-ana', name: 'Mi cuaderno', prefix: 'ANA', description: '', created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-ana');
+  // One reagent in the inventory of the computer
+  localStorage.setItem('reactrack-inventory', JSON.stringify([
+    { id: 'inv-1', name: 'Yodobenceno', cas: '591-50-4', smiles: 'Ic1ccccc1', formula: 'C6H5I', mw: '204.01', amount: '25', unit: 'g', location: 'Armario A, balda 2', supplier: 'Sigma', notes: '', created: now, modified: now },
+  ]));
+  setTimeout(() => location.reload(), 50);
+  return 'A sembrado';
+})()
+----
+A
+# The inventory of the computer goes up to the cloud
+# expect "cloud":["inventory:inv-1:u-ana"]
+# expect "error":""
+(async () => {
+  await new Promise(r => setTimeout(r, 3000));
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({
+    cloud: cloud.items.filter(i => i.kind === 'inventory').map(i => i.kind + ':' + i.id + ':' + i.user_id),
+    error: syncError,
+  });
+})()
+----
+B
+# The same person, now on the phone: it starts with nothing
+# expect B sembrado
+(async () => {
+  localStorage.clear();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ana', email: 'ana@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-splash', 'no');
+  setTimeout(() => location.reload(), 50);
+  return 'B sembrado';
+})()
+----
+B
+# The phone receives the inventory, with its place and its amount
+# expect "names":["Yodobenceno"]
+# expect "location":"Armario A, balda 2"
+# expect "shown":"Yodobenceno
+# expect "amount":"25
+(async () => {
+  await new Promise(r => setTimeout(r, 3500));
+  showView('view-inventory');
+  await new Promise(r => setTimeout(r, 600));
+  return JSON.stringify({
+    names: inventory.map(i => i.name),
+    location: inventory[0]?.location ?? '',
+    amount: document.getElementById('inventory-list').innerText.match(/25[^\n]*/)?.[0] ?? '',
+    shown: document.getElementById('inventory-list').innerText.trim(),
+  });
+})()
+----
+B
+# A reagent added on the phone, and another one taken away
+# expect "mine":["Tolueno"]
+(async () => {
+  const now = new Date().toISOString();
+  inventory.push({ id: 'inv-2', name: 'Tolueno', cas: '108-88-3', smiles: 'Cc1ccccc1', formula: 'C7H8', mw: '92.14', amount: '1', unit: 'L', location: 'Disolventes', supplier: '', notes: '', created: now, modified: now });
+  inventory.splice(inventory.findIndex(i => i.id === 'inv-1'), 1);
+  recordDeletion('inventory', 'inv-1', { id: 'inv-1' });
+  saveInventory();
+  paintInventory();
+  await new Promise(r => setTimeout(r, 3000));
+  return JSON.stringify({ mine: inventory.map(i => i.name) });
+})()
+----
+A
+# The computer sees the change of the phone
+# expect "names":["Tolueno"]
+(async () => {
+  await new Promise(r => setTimeout(r, 4000));
+  showView('view-inventory');
+  await new Promise(r => setTimeout(r, 600));
+  return JSON.stringify({ names: inventory.map(i => i.name), list: document.getElementById('inventory-list').innerText.trim() });
+})()
+----
+A
+# Settings: the privacy note is explained and the delete button is there
+# expect "rawKey":false
+# expect "points":9
+# expect "pubchem":true
+# expect "deleteVisible":true
+# expect "deleteText":"Borrar mi cuenta y mis datos"
+(async () => {
+  document.getElementById('btn-settings').click();
+  await new Promise(r => setTimeout(r, 600));
+  const note = document.querySelector('[data-i18n-html="privacy.text"]');
+  const button = document.getElementById('btn-delete-account');
+  return JSON.stringify({
+    rawKey: document.getElementById('settings-dialog').innerText.includes('privacy.'),
+    points: note.querySelectorAll('li').length,
+    pubchem: note.textContent.includes('PubChem'),
+    deleteVisible: !button.hidden,
+    deleteText: button.textContent.trim(),
+  });
+})()
+----
+A
+# Without the function in Supabase it says so, and nothing is erased
+# expect "status":"Borrar la cuenta todavía no está configurado
+# expect "stillThere":1
+(async () => {
+  localStorage.setItem('mock-noaccountdelete', '1');
+  const answers = [true, false]; // yes to erase, no to the backup
+  const oldConfirm = window.confirm; const oldPrompt = window.prompt;
+  window.confirm = () => answers.shift() ?? false;
+  window.prompt = () => 'ana@lab.dk';
+  await deleteMyAccount();
+  window.confirm = oldConfirm; window.prompt = oldPrompt;
+  localStorage.removeItem('mock-noaccountdelete');
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({
+    status: document.getElementById('account-status').textContent,
+    stillThere: cloud.items.filter(i => i.kind === 'inventory' && !i.deleted).length,
+  });
+})()
+----
+A
+# A wrong e-mail erases nothing
+# expect "status":"Ese no es el correo
+# expect "stillThere":1
+(async () => {
+  const oldConfirm = window.confirm; const oldPrompt = window.prompt; const oldAlert = window.alert;
+  let said = '';
+  window.confirm = () => true;
+  window.prompt = () => 'otra@persona.com';
+  window.alert = (text) => { said = text; };
+  await deleteMyAccount();
+  window.confirm = oldConfirm; window.prompt = oldPrompt; window.alert = oldAlert;
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ status: said, stillThere: cloud.items.filter(i => i.kind === 'inventory' && !i.deleted).length });
+})()
+----
+A
+# Erasing for real: nothing of that account is left in the cloud, and it signs out
+# expect "said":"La cuenta y sus datos se han borrado
+# expect "mine":0
+# expect "files":0
+# expect "signedOut":true
+# expect "deleteVisible":false
+# expect "notebooksHere":["Mi cuaderno"]
+(async () => {
+  const answers = [true, false, false]; // erase, no backup, do not clean this device
+  const oldConfirm = window.confirm; const oldPrompt = window.prompt; const oldAlert = window.alert;
+  let said = '';
+  window.confirm = () => answers.shift() ?? false;
+  window.prompt = () => 'ana@lab.dk';
+  window.alert = (text) => { said = text; };
+  await deleteMyAccount();
+  window.confirm = oldConfirm; window.prompt = oldPrompt; window.alert = oldAlert;
+  await new Promise(r => setTimeout(r, 1500));
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({
+    said,
+    mine: cloud.items.filter(i => i.user_id === 'u-ana').length,
+    files: Object.keys(cloud.files).filter(p => p.startsWith('u-ana/')).length,
+    signedOut: !syncUser,
+    deleteVisible: !document.getElementById('btn-delete-account').hidden,
+    notebooksHere: notebooks.map(n => n.name),
+  });
+})()

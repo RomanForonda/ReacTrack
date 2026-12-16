@@ -62,3 +62,9 @@ function readFile(id) {
 function deleteFile(id) {
   return fileOperation('readwrite', store => store.delete(id));
 }
+
+// Deletes EVERY file saved in this browser. Only used when somebody
+// erases their account and asks to clean this device too (account.js).
+function deleteAllFiles() {
+  return fileOperation('readwrite', store => store.clear());
+}

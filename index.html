@@ -949,7 +949,19 @@
     <!-- Public profile: the name strangers see in Discover (discover.js) -->
     <div id="profile-panel" hidden></div>
 
-    <!-- Group 4: help (feedback.js) -->
+    <!-- Group 4: privacy and end of the account (account.js) -->
+    <h3 data-i18n="privacy.title">Privacy and data</h3>
+    <details class="help">
+      <summary data-i18n="privacy.summary">Where is my data and who can see it?</summary>
+      <!-- The whole text is in i18n.js (privacy.text) -->
+      <ul data-i18n-html="privacy.text"></ul>
+    </details>
+    <!-- Only with an account (account.js shows it) -->
+    <button type="button" id="btn-delete-account" class="btn-danger" hidden
+      data-i18n="privacy.deleteAccount">Delete my account and my data</button>
+    <p class="muted" id="account-status" aria-live="polite"></p>
+
+    <!-- Group 5: help (feedback.js) -->
     <h3 data-i18n="settings.groupHelp">Help</h3>
     <button type="button" id="btn-feedback">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -1044,6 +1056,7 @@
   <script src="editor-bar.js"></script>
   <script src="splash.js"></script>
   <script src="feedback.js"></script>
+  <script src="account.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

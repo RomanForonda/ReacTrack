@@ -20,10 +20,12 @@
 //   - carbons by hybridisation: sp³, sp² and sp (from … to …)
 //   - functional groups: with (+) or without (−) each one
 //
-//  WHERE IT IS SAVED: in this device, like the notebooks were before the
-//  accounts (localStorage, key "reactrack-inventory"), and inside the
-//  full backup. Sharing it with the group through the cloud is the next
-//  step (it needs a change in Supabase).
+//  WHERE IT IS SAVED: in this device (localStorage, key
+//  "reactrack-inventory"), inside the full backup and, with an account,
+//  in the cloud as well: the bottles written down on the phone are on the
+//  computer too (v0.19; it needs supabase-inventory-and-account.sql).
+//  The inventory belongs to the ACCOUNT, not to a notebook: nobody else
+//  sees it. Sharing one inventory with the whole group is the next step.
 // =============================================================
 
 const INVENTORY_KEY = 'reactrack-inventory';
@@ -31,6 +33,7 @@ let inventory = loadList(INVENTORY_KEY);
 
 function saveInventory() {
   saveList(INVENTORY_KEY, inventory);
+  scheduleSync(); // copy to the cloud in a few seconds, if signed in (sync.js)
 }
 
 // Units offered for the amount (their names are in i18n.js: unit.g…)
@@ -410,7 +413,10 @@ document.getElementById('btn-cancel-inventory').addEventListener('click', () => 
 document.getElementById('btn-delete-inventory').addEventListener('click', () => {
   if (!editingInventoryItem) return;
   if (!confirm(t('inventory.confirmDelete', { name: editingInventoryItem.name || '' }))) return;
-  inventory = inventory.filter(item => item !== editingInventoryItem);
+  // splice and not "inventory = inventory.filter(…)": the synchronisation
+  // holds this same list, so it must stay the same list (sync.js)
+  inventory.splice(inventory.indexOf(editingInventoryItem), 1);
+  recordDeletion('inventory', editingInventoryItem.id, editingInventoryItem); // also on the other devices (sync.js)
   saveInventory();
   inventoryDialog.close();
   paintInventory();

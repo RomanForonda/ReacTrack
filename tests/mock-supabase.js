@@ -196,6 +196,24 @@
       if (localStorage.getItem('mock-nodiscover')) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
       return rpcDiscover(name, args, c, uid);
     }
+    // delete_my_account() of supabase-inventory-and-account.sql
+    if (name === 'delete_my_account') {
+      if (!uid) return { data: null, error: deny };
+      if (localStorage.getItem('mock-noaccountdelete')) {
+        return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.delete_my_account' } };
+      }
+      c.items = c.items.filter(i => i.user_id !== uid);          // everything of mine
+      c.members = c.members.filter(m => m.user_id !== uid);      // my place in other groups
+      c.invitations = c.invitations.filter(i => i.email !== email);
+      c.reports = c.reports.filter(r => r.author_id !== uid);
+      c.reaction_shares = c.reaction_shares.filter(s2 => s2.email !== email);
+      c.comments = c.comments.filter(x => x.user_id !== uid);
+      c.profiles = c.profiles.filter(p => p.user_id !== uid);
+      for (const f of c.feedback) if (f.user_id === uid) f.user_id = null; // kept, but anonymous
+      save(c);
+      session = null;
+      return { data: null, error: null };
+    }
     if (name === 'share_notebook') {
       if (!c.items.some(x => x.kind === 'notebook' && x.id === nb && x.user_id === uid && !x.deleted)) {
         return { error: { message: 'Only the owner of a notebook can share it (synchronise it first)' } };
@@ -286,6 +304,13 @@
           const [head, base64] = url.split(',');
           const bytes = Uint8Array.from(atob(base64), ch => ch.charCodeAt(0));
           return { data: new Blob([bytes], { type: head.slice(5).split(';')[0] }), error: null };
+        },
+        async list(folder) {
+          const c = load();
+          const names = Object.keys(c.files)
+            .filter(p => p.split('/')[0] === folder && folder === session?.user.id)
+            .map(p => ({ name: p.split('/').slice(1).join('/') }));
+          return { data: names, error: null };
         },
         async remove(paths) {
           const c = load();
