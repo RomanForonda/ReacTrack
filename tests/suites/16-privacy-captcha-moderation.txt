@@ -42,9 +42,19 @@ A
 # expect "signUp":"signUp captcha=none"
 # expect "settingsLink":"privacy.html"
 # expect "csp":true
-# expect "noScript":true
+# expect "noNewScript":true
 (async () => {
   await new Promise(r => setTimeout(r, 800));
+  // How many Cloudflare scripts there are BEFORE: with the captcha off no
+  // new one may be asked for (if the real key is in config.js, the page
+  // already loaded one when it opened, and that one does not count)
+  const scriptsBefore = document.querySelectorAll('script[src*="cloudflare"]').length;
+  // The captcha is switched OFF here on purpose: this step checks what
+  // happens WITHOUT a site key, whatever is written in config.js (whoever
+  // manages the app may already have put the real key there).
+  CAPTCHA_CONFIG.siteKey = '';
+  paintSyncPanel();
+  await new Promise(r => setTimeout(r, 200));
   const panel = document.getElementById('sync-panel');
   const link = panel.querySelector('a[href^="privacy.html"]');
   const [email, password] = panel.querySelectorAll('input');
@@ -58,7 +68,8 @@ A
     signUp: window.__mockLog.find(l => l.startsWith('signUp')),
     settingsLink: document.getElementById('privacy-policy-link').getAttribute('href'),
     csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]').content.includes('script-src \'self\' \'wasm-unsafe-eval\' https://challenges.cloudflare.com'),
-    noScript: !document.querySelector('script[src*="cloudflare"]'), // not downloaded while it is off
+    // nothing is downloaded from Cloudflare while the captcha is off
+    noNewScript: document.querySelectorAll('script[src*="cloudflare"]').length === scriptsBefore,
   });
 })()
 ----
