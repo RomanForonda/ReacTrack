@@ -165,6 +165,14 @@ Live version: https://romanforonda.github.io/ReacTrack/
   And every empty list (notebook, inventory, search) now has an **empty
   screen** that says what that place is for and offers the button that fills
   it, instead of one grey line.
+- **v0.21** – **Where to keep each bottle**: from the CAS number or the name,
+  the app asks PubChem for the GHS codes and the storage conditions and
+  recommends a place (fridge, freezer, dry place, under inert gas,
+  moisture-sensitive, flammables cabinet, corrosives, locked cabinet…; the
+  rules are in `storage-advice.js`). The **structure** is drawn on the right
+  of each entry and in its window. And the inventory has **four views**, like
+  the file explorer of Windows: narrow rows, wide rows, grid and details
+  (a table); the one chosen is remembered.
 
 ## Cloud sync (one-time setup)
 

@@ -330,7 +330,25 @@
         </div>
       </details>
 
-      <p class="muted" id="inventory-summary"></p>
+      <!-- (v0.21) "3 of 10 compounds" and, on the right, how the list is
+           shown — like "View" in the file explorer of Windows -->
+      <div class="inventory-toolbar">
+        <p class="muted" id="inventory-summary"></p>
+        <div class="view-switch" id="inventory-views" role="group" data-i18n-title="inventory.view.label">
+          <button type="button" data-view="compact">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16 M4 10h16 M4 14h16 M4 18h16"/></svg>
+          </button>
+          <button type="button" data-view="cards">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M5 13h14a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"/></svg>
+          </button>
+          <button type="button" data-view="grid">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"/></svg>
+          </button>
+          <button type="button" data-view="details">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z M4 10h16 M4 15h16 M10 5v14"/></svg>
+          </button>
+        </div>
+      </div>
       <!-- inventory.js fills this list -->
       <ul class="card-list" id="inventory-list"></ul>
       <!-- (v0.20) empty.js fills these two -->
@@ -795,9 +813,22 @@
           <span data-i18n="inventory.draw">Draw structure</span>
         </button>
       </div>
-      <label><span>SMILES</span>
-        <input name="smiles" autocomplete="off" spellcheck="false" placeholder="CCO">
-      </label>
+      <!-- (v0.21) SMILES on the left, its drawing on the right -->
+      <div class="inventory-smiles-row">
+        <label><span>SMILES</span>
+          <input name="smiles" autocomplete="off" spellcheck="false" placeholder="CCO">
+        </label>
+        <div class="inv-structure inv-structure-big" id="inventory-structure-preview" hidden></div>
+      </div>
+      <!-- (v0.21) Where to keep it, worked out from PubChem (storage-advice.js) -->
+      <div class="storage-advice">
+        <div class="storage-advice-head">
+          <strong data-i18n="storage.title">Where to keep it</strong>
+          <button type="button" id="btn-inventory-storage" data-i18n="storage.recommend">Recommend</button>
+        </div>
+        <div id="inventory-storage-chips"></div>
+        <p class="muted small" id="inventory-storage-note"></p>
+      </div>
       <div class="grid">
         <label><span data-i18n="inventory.formula">Formula</span>
           <input name="formula" autocomplete="off">
@@ -1063,6 +1094,7 @@
   <script src="search.js"></script>
   <script src="substructure.js"></script>
   <script src="reactions.js"></script>
+  <script src="storage-advice.js"></script>
   <script src="inventory.js"></script>
   <script src="route.js"></script>
   <script src="timers.js"></script>

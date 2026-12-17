@@ -36,6 +36,17 @@
 //  RUNNING OUT (v0.20): each entry may have a "minAmount". When what is
 //  left goes to or below it, the card shows "running out" and the view
 //  says how many bottles are in that state.
+//
+//  WHERE TO KEEP IT (v0.21): each entry may have a "storage" with the
+//  recommendation worked out from PubChem (storage-advice.js): fridge,
+//  dry place, flammables cabinet… It is asked for when "Look up in
+//  PubChem" is used, with the button "Recommend", and by itself when an
+//  entry without it is opened.
+//
+//  HOW THE LIST LOOKS (v0.21): like the file explorer of Windows, four
+//  views — narrow rows, wide rows (cards), grid and details (a table).
+//  The structure is drawn on the right of each entry (or on top, in the
+//  grid). The view chosen is remembered on this device.
 // =============================================================
 
 const INVENTORY_KEY = 'reactrack-inventory';
@@ -295,7 +306,9 @@ function matchesInventoryFilters(item) {
   if (lowStockOnly && !isLowStock(item)) return false;
   const text = inventorySearch.value.trim().toLowerCase();
   if (text) {
-    const haystack = [item.name, item.cas, item.location, item.formula, item.supplier, item.notes]
+    // (v0.21) also the storage labels: "fridge" finds what goes in the fridge
+    const storageWords = (item.storage?.tags ?? []).map(tag => t('storage.' + tag));
+    const haystack = [item.name, item.cas, item.location, item.formula, item.supplier, item.notes, ...storageWords]
       .filter(Boolean).join(' ').toLowerCase();
     if (!haystack.includes(text)) return false;
   }
@@ -378,10 +391,15 @@ function paintInventory() {
     .filter(matchesInventoryFilters)
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
 
+  // (v0.21) The list is drawn in the view chosen with the buttons
+  paintInventoryViewButtons();
+  inventoryList.dataset.view = inventoryView; // styles.css lays it out
   inventoryList.innerHTML = '';
+  if (inventoryView === 'details' && found.length) inventoryList.append(createInventoryTableHeader());
   for (const item of found) {
-    inventoryList.append(createInventoryCard(item));
+    inventoryList.append(INVENTORY_VIEWS[inventoryView](item));
   }
+  trimInventoryStructures();
 
   // A reader of a shared notebook only looks at it
   document.getElementById('btn-new-inventory').hidden = !canAddInventoryHere();
@@ -408,15 +426,82 @@ document.getElementById('inventory-low-notice').addEventListener('click', () => 
   paintInventory();
 });
 
-function createInventoryCard(item) {
-  const header = create('div', 'card-header');
-  header.append(create('strong', '', item.name || t('inventory.noName')));
+// -------------------------------------------------------------
+// THE STRUCTURE ON THE RIGHT OF EACH ENTRY  (v0.21)
+// -------------------------------------------------------------
+
+// Drawing a molecule takes a few milliseconds, and the list is redrawn
+// while typing in the search box: each drawing is kept (smiles → the SVG)
+// and the same drawing is moved to the new list instead of drawn again.
+const structureDrawings = new Map();
+
+// A box with the drawing of the structure (or empty, without a structure)
+function structureThumb(smiles) {
+  const box = create('div', 'inv-structure');
+  if (!smiles) {
+    box.classList.add('inv-structure-empty');
+    return box;
+  }
+  let svg = structureDrawings.get(smiles);
+  if (svg && svg.isConnected) svg = svg.cloneNode(true); // the same compound twice in the list
+  if (!svg) {
+    svg = drawMolecule(smiles)?.svg ?? null; // (structures.js)
+    if (!svg) {
+      box.classList.add('inv-structure-empty');
+      return box;
+    }
+    structureDrawings.set(smiles, svg);
+  }
+  box.append(svg);
+  return box;
+}
+
+// The library draws inside a square with white gaps around: once the
+// drawings are on the screen, they are cropped to the molecule (only
+// once each; structures.js)
+function trimInventoryStructures() {
+  requestAnimationFrame(() => {
+    for (const svg of inventoryList.querySelectorAll('.inv-structure svg:not([data-trimmed])')) {
+      trimMolecule(svg);
+      if (svg.getBBox().width > 0) svg.dataset.trimmed = '1';
+    }
+  });
+}
+
+
+// -------------------------------------------------------------
+// THE FOUR VIEWS OF THE LIST  (v0.21)
+//   compact  → narrow rows: one line per bottle
+//   cards    → wide rows: everything (as before), structure on the right
+//   grid     → tiles with a big structure
+//   details  → a table with columns
+// -------------------------------------------------------------
+
+const INVENTORY_VIEW_KEY = 'reactrack-inventory-view';
+let inventoryView = localStorage.getItem(INVENTORY_VIEW_KEY) ?? 'cards';
+
+// The badges of the top right: amount and "running out"
+function inventoryBadges(item) {
   const badges = create('span', 'card-status');
   const amount = amountText(item);
   if (amount) badges.append(create('span', 'status-badge badge-amount', amount));
   // Running out (v0.20): the amount left is at or below the minimum written
   if (isLowStock(item)) badges.append(create('span', 'status-badge badge-low', t('inventory.low')));
-  header.append(badges);
+  return badges;
+}
+
+// An entry of the list: it opens the window when tapped
+function inventoryEntry(item, className) {
+  const entry = create('li', 'card ' + className);
+  entry.dataset.id = item.id;
+  onCardActivate(entry, () => openInventoryDialog(item)); // (app.js)
+  return entry;
+}
+
+// Wide rows (the card of always) with the structure on the right
+function createInventoryCard(item) {
+  const header = create('div', 'card-header');
+  header.append(create('strong', '', item.name || t('inventory.noName')), inventoryBadges(item));
 
   // Second line: place, CAS and formula
   const details = [];
@@ -429,8 +514,12 @@ function createInventoryCard(item) {
     details.push(t('inventory.addedBy', { who: authorLabel(item) })); // (sharing.js)
   }
 
-  const card = create('li', 'card');
-  card.append(header, joinParts(create('div', 'muted'), details));
+  // Left: the texts. Right: the structure.
+  const body = create('div', 'inv-body');
+  body.append(header, joinParts(create('div', 'muted'), details));
+
+  // (v0.21) Where to keep it
+  if (item.storage?.tags?.length) body.append(storageChips(item.storage)); // (storage-advice.js)
 
   // What the app worked out from the structure (only if it is known)
   const properties = item.properties;
@@ -440,19 +529,105 @@ function createInventoryCard(item) {
       carbons: properties.carbons, sp3: properties.sp3 ?? 0,
       sp2: properties.sp2 ?? 0, sp: properties.sp ?? 0,
     });
-    card.append(line);
+    body.append(line);
     if (properties.groups?.length) {
       const groupLine = create('div', 'tag-line');
       for (const group of properties.groups) {
         groupLine.append(create('span', 'tag', t('group.' + group)));
       }
-      card.append(groupLine);
+      body.append(groupLine);
     }
   }
-  if (item.notes) card.append(create('div', 'muted small', item.notes));
+  if (item.notes) body.append(create('div', 'muted small', item.notes));
 
-  onCardActivate(card, () => openInventoryDialog(item)); // (app.js)
+  const card = inventoryEntry(item, 'inv-card');
+  card.append(body, structureThumb(item.smiles));
   return card;
+}
+
+// Narrow rows: small structure · name · place · storage · amount
+function createInventoryRow(item) {
+  const row = inventoryEntry(item, 'inv-row');
+  const name = create('strong', 'inv-name', item.name || t('inventory.noName'));
+  const place = create('span', 'muted inv-place', item.location || '');
+  const storage = item.storage?.tags?.length ? storageChips(item.storage, true) : create('span');
+  row.append(structureThumb(item.smiles), name, place, storage, inventoryBadges(item));
+  return row;
+}
+
+// Grid: a tile with the structure big and the name under it
+function createInventoryTile(item) {
+  const tile = inventoryEntry(item, 'inv-tile');
+  tile.append(structureThumb(item.smiles), create('strong', 'inv-name', item.name || t('inventory.noName')));
+  const line = joinParts(create('div', 'muted small'), [amountText(item), item.location]);
+  tile.append(line);
+  if (isLowStock(item)) tile.append(create('span', 'status-badge badge-low', t('inventory.low')));
+  if (item.storage?.tags?.length) tile.append(storageChips(item.storage, true));
+  return tile;
+}
+
+// Details: a table. The columns are the same in the header and in each row.
+const INVENTORY_COLUMNS = ['structure', 'name', 'cas', 'amount', 'location', 'storage'];
+
+function createInventoryTableHeader() {
+  const header = create('li', 'inv-table-row inv-table-header');
+  header.setAttribute('aria-hidden', 'true'); // only the look of a table: each row says it all
+  for (const column of INVENTORY_COLUMNS) {
+    header.append(create('span', 'inv-col inv-col-' + column, column === 'structure' ? '' : t('inventory.col.' + column)));
+  }
+  return header;
+}
+
+function createInventoryTableRow(item) {
+  const row = inventoryEntry(item, 'inv-table-row');
+  const cell = (column, content) => {
+    const element = create('span', 'inv-col inv-col-' + column);
+    if (content instanceof Node) element.append(content);
+    else if (content) element.textContent = content;
+    return element;
+  };
+  const amount = create('span');
+  amount.append(amountText(item));
+  if (isLowStock(item)) amount.append(' ', create('span', 'status-badge badge-low', t('inventory.low')));
+  row.append(
+    cell('structure', structureThumb(item.smiles)),
+    cell('name', create('strong', '', item.name || t('inventory.noName'))),
+    cell('cas', item.cas),
+    cell('amount', amount),
+    cell('location', item.location),
+    cell('storage', item.storage?.tags?.length ? storageChips(item.storage, true) : ''),
+  );
+  return row;
+}
+
+// Each view → the function that draws one entry
+const INVENTORY_VIEWS = {
+  compact: createInventoryRow,
+  cards: createInventoryCard,
+  grid: createInventoryTile,
+  details: createInventoryTableRow,
+};
+if (!INVENTORY_VIEWS[inventoryView]) inventoryView = 'cards';
+
+// The four buttons of the view (like "View" in the file explorer)
+function paintInventoryViewButtons() {
+  for (const button of document.querySelectorAll('#inventory-views button')) {
+    const chosen = button.dataset.view === inventoryView;
+    button.setAttribute('aria-pressed', String(chosen));
+    button.title = t('inventory.view.' + button.dataset.view);
+    button.setAttribute('aria-label', button.title);
+  }
+}
+
+function setInventoryView(view) {
+  if (!INVENTORY_VIEWS[view]) return;
+  inventoryView = view;
+  localStorage.setItem(INVENTORY_VIEW_KEY, view);
+  paintInventory();
+}
+
+for (const button of document.querySelectorAll('#inventory-views button')) {
+  button.addEventListener('click', () => setInventoryView(button.dataset.view));
 }
 
 
@@ -487,8 +662,95 @@ function openInventoryDialog(item = null) {
   if (mayEdit) inventoryForm.elements.notebookId.disabled = Boolean(item) && !isMine(item);
   document.getElementById('btn-delete-inventory').hidden = !item || !mayEdit;
   inventoryStatus.textContent = mayEdit ? '' : t('inventory.readOnly');
+
+  // (v0.21) Structure on the right and where to keep it
+  paintDialogStructure();
+  dialogStorage = item?.storage ?? null;
+  lastFoundCid = item?.storage?.cid ?? null;
+  paintDialogStorage();
   inventoryDialog.showModal();
+  // An entry with a name or a CAS but without a recommendation: it is
+  // asked for now, quietly (it is saved only if "Save" is pressed)
+  if (item && !dialogStorage && (item.cas || item.name)) recommendStorage(true);
 }
+
+
+// -------------------------------------------------------------
+// THE WINDOW: STRUCTURE AND WHERE TO KEEP IT  (v0.21)
+// -------------------------------------------------------------
+
+// The recommendation shown in the window (saved with the entry on "Save")
+let dialogStorage = null;
+// The PubChem number of the compound found last, so it is not looked up twice
+let lastFoundCid = null;
+// Each request gets a number: an answer that arrives after the window was
+// closed or opened for another bottle is thrown away
+let storageRequest = 0;
+
+const dialogStructure = document.getElementById('inventory-structure-preview');
+const storageChipsBox = document.getElementById('inventory-storage-chips');
+const storageNote = document.getElementById('inventory-storage-note');
+
+// The drawing of the SMILES written in the window
+function paintDialogStructure() {
+  dialogStructure.innerHTML = '';
+  const smiles = inventoryForm.elements.smiles.value.trim();
+  const molecule = smiles ? drawMolecule(smiles) : null; // (structures.js)
+  dialogStructure.hidden = !molecule;
+  if (!molecule) return;
+  dialogStructure.append(molecule.svg);
+  requestAnimationFrame(() => trimMolecule(molecule.svg));
+}
+
+function paintDialogStorage(note = '') {
+  storageChipsBox.innerHTML = '';
+  if (dialogStorage?.tags?.length) {
+    storageChipsBox.append(storageChips(dialogStorage)); // (storage-advice.js)
+    // Why each label was given, written out (on the phone there is no "hover")
+    const reasons = dialogStorage.tags
+      .filter(tag => dialogStorage.why?.[tag])
+      .map(tag => `${t('storage.' + tag)}: ${dialogStorage.why[tag]}`);
+    if (reasons.length) storageChipsBox.append(create('p', 'muted small storage-why', reasons.join(' — ')));
+  }
+  storageNote.textContent = note || (dialogStorage ? t('storage.disclaimer') : t('storage.none'));
+}
+
+// "Recommend": finds the compound in PubChem (by CAS or by name, unless it
+// was just found) and works out where to keep it.
+// quiet = true → when the window opens by itself: no "write a name" message.
+async function recommendStorage(quiet = false) {
+  const typed = inventoryForm.elements.cas.value.trim() || inventoryForm.elements.name.value.trim();
+  if (!typed && !lastFoundCid) {
+    if (!quiet) paintDialogStorage(t('inventory.typeNameOrCas'));
+    return;
+  }
+  const request = ++storageRequest;
+  paintDialogStorage(t('storage.searching'));
+  try {
+    let cid = lastFoundCid;
+    if (!cid) cid = (await pubchemProperties(typed))?.cid ?? null; // (pubchem.js)
+    if (request !== storageRequest) return;
+    if (!cid) {
+      paintDialogStorage(t('components.notFound'));
+      return;
+    }
+    const advice = await storageAdviceForCid(cid); // (storage-advice.js)
+    if (request !== storageRequest || !inventoryDialog.open) return;
+    lastFoundCid = cid;
+    dialogStorage = advice;
+    paintDialogStorage();
+  } catch (error) {
+    if (request === storageRequest) paintDialogStorage(t('storage.offline'));
+  }
+}
+
+document.getElementById('btn-inventory-storage').addEventListener('click', () => recommendStorage());
+inventoryForm.elements.smiles.addEventListener('input', paintDialogStructure);
+// Another compound typed: the PubChem number found before is no longer valid
+for (const field of ['name', 'cas']) {
+  inventoryForm.elements[field].addEventListener('input', () => { lastFoundCid = null; });
+}
+inventoryDialog.addEventListener('close', () => { storageRequest++; });
 
 // Looking without touching: the fields are locked and Save disappears
 function setInventoryFormReadOnly(readOnly) {
@@ -524,12 +786,17 @@ async function lookUpInventoryCompound() {
     inventoryForm.elements.formula.value = compound.formula ?? '';
     inventoryForm.elements.mw.value = compound.mw ?? '';
     inventoryStatus.textContent = t('inventory.found', { name: compound.name || typed });
+    paintDialogStructure(); // (v0.21) its drawing, on the right
     // The CAS number, if it was not typed, is looked up as well: it is the
     // safest way to find the bottle again
     if (!inventoryForm.elements.cas.value.trim()) {
       const cas = await pubchemCas(compound.cid);
       if (cas) inventoryForm.elements.cas.value = cas;
     }
+    // (v0.21) and where to keep it (after the CAS: typing it above
+    // forgets the number found, so it is written here)
+    lastFoundCid = compound.cid;
+    recommendStorage();
   } catch (error) {
     inventoryStatus.textContent = t('components.offline');
   }
@@ -545,6 +812,8 @@ function saveInventoryItem() {
   const belongsTo = inventoryForm.elements.notebookId.value;
   if (belongsTo) data.notebookId = belongsTo;
   else if (editingInventoryItem) delete editingInventoryItem.notebookId;
+  // (v0.21) Where to keep it, if it was worked out in the window
+  if (dialogStorage) data.storage = dialogStorage;
   if (!data.name && !data.cas && !data.smiles) {
     inventoryStatus.textContent = t('inventory.needsSomething');
     return false;
@@ -603,6 +872,7 @@ document.getElementById('btn-inventory-draw').addEventListener('click', async ()
   const smiles = await openStructureEditor(inventoryForm.elements.smiles.value.trim());
   if (smiles === null) return;
   inventoryForm.elements.smiles.value = smiles;
+  paintDialogStructure();
   const molecule = drawMolecule(smiles);
   if (molecule) {
     inventoryForm.elements.formula.value = molecule.formula;

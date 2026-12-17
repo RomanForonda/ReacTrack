@@ -1,0 +1,230 @@
+A
+# v0.21: an inventory with three bottles (one already with its storage advice)
+# expect A sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-splash', 'no');
+  localStorage.setItem('reactrack-inventory', JSON.stringify([
+    { id: 'inv-etoh', name: 'Etanol', cas: '64-17-5', smiles: 'CCO', amount: '1', unit: 'L', location: 'Disolventes', created: now, modified: now,
+      storage: { tags: ['flammable', 'ventilated'], why: { flammable: 'H225', ventilated: 'P403' }, cid: 702, checked: now } },
+    { id: 'inv-boro', name: 'Ácido fenilborónico', cas: '98-80-6', smiles: 'OB(O)c1ccccc1', amount: '5', unit: 'g', minAmount: '10', location: 'Armario A', created: now, modified: now },
+    { id: 'inv-nada', name: 'Sin estructura', amount: '3', unit: 'units', location: 'Cajón', created: now, modified: now },
+  ]));
+  setTimeout(() => location.reload(), 50);
+  return 'A sembrado';
+})()
+----
+A
+# The rules: ethanol (GHS codes + text of PubChem) → flammables, ventilated, cool, dry
+# expect "etoh":["cool","dry","ventilated","flammable"]
+# expect "why":"P235"
+# expect "fridge":["fridge","moisture"]
+# expect "freezer":["freezer","inert","light"]
+# expect "nothing":["shelf"]
+# expect "noFreeze":["shelf"]
+# expect "noData":["unknown"]
+(async () => {
+  const etoh = storageAdvice({
+    codes: ['H225', 'H319', 'P210', 'P233', 'P403', 'P235', 'P501'],
+    text: 'Keep container tightly closed in a dry and well-ventilated place. Hygroscopic.',
+  });
+  // "Hygroscopic" gives "moisture-sensitive"; it hides "dry place"… let us check without it too
+  const etohPlain = storageAdvice({
+    codes: ['H225', 'H319', 'P210', 'P233', 'P403', 'P235', 'P501'],
+    text: 'Keep container tightly closed in a dry and well-ventilated place.',
+  });
+  return JSON.stringify({
+    etoh: etohPlain.tags, why: etohPlain.why.cool, withHygroscopic: etoh.tags,
+    fridge: storageAdvice({ codes: ['P232'], text: 'Store at 2-8 °C. Keep cool.' }).tags,
+    freezer: storageAdvice({ codes: ['P231', 'P410'], text: 'Store in freezer at -20 °C' }).tags,
+    nothing: storageAdvice({ codes: ['P280'], text: '' }).tags,
+    noFreeze: storageAdvice({ codes: [], text: 'Do not freeze.' }).tags,
+    noData: storageAdvice({ codes: [], text: '' }).tags,
+  });
+})()
+----
+A
+# Wide rows (as before): structure drawn on the right, storage labels on the card
+# expect "view":"cards"
+# expect "cards":3
+# expect "drawings":2
+# expect "chips":["Armario de inflamables","Lugar ventilado"]
+# expect "rightOfText":true
+(async () => {
+  await new Promise(r => setTimeout(r, 800));
+  document.querySelector('#main-menu button[data-view="view-inventory"]').click();
+  await new Promise(r => setTimeout(r, 400));
+  const list = document.getElementById('inventory-list');
+  const etoh = list.querySelector('[data-id="inv-etoh"]');
+  const body = etoh.querySelector('.inv-body').getBoundingClientRect();
+  const drawing = etoh.querySelector('.inv-structure').getBoundingClientRect();
+  return JSON.stringify({
+    view: list.dataset.view,
+    cards: list.querySelectorAll('.card').length,
+    drawings: list.querySelectorAll('.inv-structure svg').length,
+    chips: [...etoh.querySelectorAll('.storage-chip')].map(c => c.textContent),
+    rightOfText: drawing.left >= body.right - 1,
+  });
+})()
+----
+A
+# Narrow rows, grid and details: same bottles, other look; the table has a header
+# expect "compact":{"view":"compact","rows":3,"drawings":2,"pressed":"compact"
+# expect "grid":{"view":"grid","rows":3,"drawings":2,"pressed":"grid"
+# expect "details":{"view":"details","rows":3,"drawings":2,"pressed":"details"
+# expect "header":["","Nombre","CAS","Queda","Lugar","Guardar en"]
+# expect "lowInTable":1
+# expect "gridColumns":true
+# expect "oneLine":true
+(async () => {
+  const list = document.getElementById('inventory-list');
+  const look = (view) => {
+    document.querySelector(`#inventory-views button[data-view="${view}"]`).click();
+    return {
+      view: list.dataset.view,
+      rows: list.querySelectorAll('.card').length,
+      drawings: list.querySelectorAll('.inv-structure svg').length,
+      pressed: document.querySelector('#inventory-views button[aria-pressed="true"]').dataset.view,
+    };
+  };
+  const compact = look('compact');
+  const rowHeight = list.querySelector('.inv-row').getBoundingClientRect().height;
+  const grid = look('grid');
+  const gridColumns = getComputedStyle(list).display === 'grid';
+  const details = look('details');
+  const header = [...list.querySelectorAll('.inv-table-header .inv-col')].map(c => c.textContent);
+  return JSON.stringify({
+    compact, grid, details, header, gridColumns,
+    oneLine: rowHeight < 60,
+    lowInTable: list.querySelectorAll('.inv-table-row .badge-low').length,
+    saved: localStorage.getItem('reactrack-inventory-view'),
+  });
+})()
+----
+A
+# The view chosen is remembered after closing the app
+# expect recargando
+(async () => {
+  setTimeout(() => location.reload(), 50);
+  return 'recargando';
+})()
+----
+A
+# (after reloading)
+# expect "view":"details"
+# expect "header":1
+(async () => {
+  await new Promise(r => setTimeout(r, 1000));
+  document.querySelector('#main-menu button[data-view="view-inventory"]').click();
+  await new Promise(r => setTimeout(r, 400));
+  const list = document.getElementById('inventory-list');
+  return JSON.stringify({ view: list.dataset.view, header: list.querySelectorAll('.inv-table-header').length });
+})()
+----
+A
+# Opening a bottle without advice asks PubChem by itself (PubChem imitated here); "Save" keeps it
+# expect "chips":["Frigorífico (2–8 °C)","Sensible a la humedad"]
+# expect "asked":["name","GHS Classification","Storage Conditions"]
+# expect "saved":["fridge","moisture"]
+# expect "cid":7004
+# expect "preview":true
+# expect "searchFridge":["Ácido fenilborónico"]
+(async () => {
+  const asked = [];
+  const realFetch = window.fetch;
+  const answer = (data) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  window.fetch = async (url) => {
+    url = String(url);
+    if (url.includes('/compound/name/')) {
+      asked.push('name');
+      return answer({ PropertyTable: { Properties: [{ CID: 7004, Title: 'Phenylboronic acid', MolecularFormula: 'C6H7BO2', MolecularWeight: '121.93', SMILES: 'B(C1=CC=CC=C1)(O)O' }] } });
+    }
+    if (url.includes('GHS%20Classification') || url.includes('GHS+Classification')) {
+      asked.push('GHS Classification');
+      return answer({ Record: { Section: [{ Information: [
+        { Name: 'GHS Hazard Statements', Value: { StringWithMarkup: [{ String: 'H302: Harmful if swallowed' }] } },
+        { Name: 'Precautionary Statement Codes', Value: { StringWithMarkup: [{ String: 'P264, P270, P301+P317, P330, and P501' }] } },
+      ] }] } });
+    }
+    if (url.includes('Storage%20Conditions') || url.includes('Storage+Conditions')) {
+      asked.push('Storage Conditions');
+      return answer({ Record: { Section: [{ Information: [
+        { Name: 'Storage', Value: { StringWithMarkup: [{ String: 'Keep refrigerated. Moisture sensitive. Store in a dry place.' }] } },
+      ] }] } });
+    }
+    return new Response('', { status: 404 });
+  };
+  try {
+    document.querySelector('#inventory-views button[data-view="cards"]').click();
+    document.querySelector('#inventory-list [data-id="inv-boro"]').click();
+    for (let i = 0; i < 30; i++) {
+      await new Promise(r => setTimeout(r, 100));
+      if (document.querySelectorAll('#inventory-storage-chips .storage-chip').length) break;
+    }
+    const chips = [...document.querySelectorAll('#inventory-storage-chips .storage-chip')].map(c => c.textContent);
+    const preview = Boolean(document.querySelector('#inventory-structure-preview svg'))
+      && !document.getElementById('inventory-structure-preview').hidden;
+    document.getElementById('inventory-form').requestSubmit();
+    await new Promise(r => setTimeout(r, 200));
+    const item = inventory.find(i => i.id === 'inv-boro');
+    // Searching for the label finds the bottle
+    document.getElementById('inventory-search').value = 'frigorífico';
+    paintInventory();
+    const searchFridge = [...document.querySelectorAll('#inventory-list .card-header strong')].map(e => e.textContent);
+    document.getElementById('inventory-search').value = '';
+    paintInventory();
+    return JSON.stringify({ chips, asked: [...new Set(asked)], saved: item.storage?.tags, cid: item.storage?.cid, preview, searchFridge });
+  } finally {
+    window.fetch = realFetch;
+  }
+})()
+----
+A
+# Without a connection: a clear message, and the bottle keeps what it had
+# expect "note":"Sin conexión con PubChem: inténtalo
+# expect "kept":["flammable","ventilated"]
+(async () => {
+  const realFetch = window.fetch;
+  window.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  try {
+    document.querySelector('#inventory-list [data-id="inv-etoh"]').click();
+    await new Promise(r => setTimeout(r, 100));
+    document.getElementById('btn-inventory-storage').click();
+    await new Promise(r => setTimeout(r, 300));
+    const note = document.getElementById('inventory-storage-note').textContent;
+    document.getElementById('btn-cancel-inventory').click();
+    return JSON.stringify({ note, kept: inventory.find(i => i.id === 'inv-etoh').storage.tags });
+  } finally {
+    window.fetch = realFetch;
+  }
+})()
+----
+A
+# Phone screen: the narrow rows hide the place, the table hides CAS and storage
+# expect "placeHidden":true
+# expect "casHidden":true
+# expect "noOverflow":true
+(async () => {
+  // A narrow window imitated with an iframe of 390 px of the same app
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width:390px;height:700px;position:fixed;top:0;left:0;border:0';
+  frame.src = location.href;
+  document.body.append(frame);
+  await new Promise(r => frame.addEventListener('load', r));
+  await new Promise(r => setTimeout(r, 1200));
+  const w = frame.contentWindow;
+  const d = frame.contentDocument;
+  d.querySelector('#main-menu button[data-view="view-inventory"]').click();
+  await new Promise(r => setTimeout(r, 300));
+  d.querySelector('#inventory-views button[data-view="compact"]').click();
+  const place = d.querySelector('.inv-row .inv-place');
+  const placeHidden = w.getComputedStyle(place).display === 'none';
+  d.querySelector('#inventory-views button[data-view="details"]').click();
+  const cas = d.querySelector('.inv-table-row .inv-col-cas');
+  const casHidden = w.getComputedStyle(cas).display === 'none';
+  const noOverflow = d.documentElement.scrollWidth <= 390;
+  frame.remove();
+  return JSON.stringify({ placeHidden, casHidden, noOverflow });
+})()
