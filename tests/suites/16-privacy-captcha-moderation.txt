@@ -1,0 +1,314 @@
+A
+# v0.22: a cloud with public reactions of Ana and Carla; one of Ana's already has 2 reports
+# expect A sembrado
+(async () => {
+  localStorage.clear();
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-theme', 'light');
+  localStorage.setItem('reactrack-splash', 'no');
+  const at = '2026-12-10T10:00:00.000Z';
+  const notebook = (user, id, name) => ({ user_id: user, kind: 'notebook', id, deleted: false, updated_at: at,
+    data: { id, name, prefix: 'PUB', description: '', visibility: 'public', created: at, modified: at } });
+  const reaction = (user, nb, id, code, title) => ({ user_id: user, kind: 'experiment', id, deleted: false, updated_at: at,
+    data: { id, notebookId: nb, code, title, date: '2026-12-10', status: 'done', components: [], attachments: [], created: at, modified: at } });
+  const cloud = {
+    items: [
+      notebook('u-ana', 'nb-ana', 'Abierto de Ana'),
+      reaction('u-ana', 'nb-ana', 'exp-ok', 'ANA-001', 'Suzuki limpio'),
+      reaction('u-ana', 'nb-ana', 'exp-spam', 'ANA-002', 'Compra mis pastillas'),
+      notebook('u-carla', 'nb-carla', 'Abierto de Carla'),
+      reaction('u-carla', 'nb-carla', 'exp-carla', 'CAR-001', 'Reacción de Carla'),
+    ],
+    profiles: [
+      { user_id: 'u-ana', display_name: 'Ana Ruiz', institution: 'DTU', email_domain: 'lab.dk' },
+      { user_id: 'u-carla', display_name: 'Carla Gómez', institution: 'UAM', email_domain: null },
+      { user_id: 'u-ben', display_name: 'Ben Smith', institution: '', email_domain: null },
+    ],
+    flags: [
+      { id: 1, user_id: 'u-x1', owner_id: 'u-ana', experiment_id: 'exp-spam', reason: 'spam', message: null, verdict: null, created_at: at },
+      { id: 2, user_id: 'u-x2', owner_id: 'u-ana', experiment_id: 'exp-spam', reason: 'spam', message: null, verdict: null, created_at: at },
+    ],
+  };
+  await fetch('/__cloud', { method: 'PUT', body: JSON.stringify(cloud) });
+  setTimeout(() => location.reload(), 50);
+  return 'A sembrado';
+})()
+----
+A
+# Without an account: the sign-in panel links the privacy policy, and with the captcha OFF nothing changes
+# expect "policyLink":"privacy.html?lang=es"
+# expect "policyText":"Al crear una cuenta aceptas la política de privacidad."
+# expect "captchaShown":false
+# expect "signUp":"signUp captcha=none"
+# expect "settingsLink":"privacy.html"
+# expect "csp":true
+# expect "noScript":true
+(async () => {
+  await new Promise(r => setTimeout(r, 800));
+  const panel = document.getElementById('sync-panel');
+  const link = panel.querySelector('a[href^="privacy.html"]');
+  const [email, password] = panel.querySelectorAll('input');
+  email.value = 'nuevo@lab.dk'; password.value = 'contraseña-larga';
+  [...panel.querySelectorAll('button')].find(b => b.textContent === 'Crear cuenta').click();
+  await new Promise(r => setTimeout(r, 300));
+  return JSON.stringify({
+    policyLink: link?.getAttribute('href'),
+    policyText: link?.parentElement.textContent,
+    captchaShown: !panel.querySelector('.captcha-box').hidden,
+    signUp: window.__mockLog.find(l => l.startsWith('signUp')),
+    settingsLink: document.getElementById('privacy-policy-link').getAttribute('href'),
+    csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]').content.includes('script-src \'self\' \'wasm-unsafe-eval\' https://challenges.cloudflare.com'),
+    noScript: !document.querySelector('script[src*="cloudflare"]'), // not downloaded while it is off
+  });
+})()
+----
+A
+# Captcha ON (Turnstile imitated): the ticket travels with "Create account" and "Sign in", and is renewed after each try
+# expect "rendered":"test-site-key"
+# expect "signUp":"signUp captcha=ticket-1"
+# expect "signIn":"signIn captcha=ticket-1"
+# expect "resets":2
+# expect "waitMessage":"Un momento: la comprobación contra robots aún no ha terminado
+# expect "noSignInWithoutTicket":true
+(async () => {
+  let resets = 0;
+  let giveTicket = true;
+  let rendered = '';
+  window.turnstile = {
+    render(box, options) {
+      rendered = options.sitekey;
+      if (giveTicket) setTimeout(() => options.callback('ticket-1'), 10);
+      return 'widget-1';
+    },
+    reset() { resets++; },
+    remove() {},
+  };
+  CAPTCHA_CONFIG.siteKey = 'test-site-key';
+  try {
+    paintSyncPanel();
+    await new Promise(r => setTimeout(r, 100));
+    const panel = document.getElementById('sync-panel');
+    const fill = () => {
+      const [email, password] = panel.querySelectorAll('input');
+      email.value = 'nuevo@lab.dk'; password.value = 'contraseña-larga';
+    };
+    const press = (text) => [...panel.querySelectorAll('button')].find(b => b.textContent === text).click();
+    fill();
+    press('Crear cuenta');
+    await new Promise(r => setTimeout(r, 200));
+    const signUp = window.__mockLog.filter(l => l.startsWith('signUp')).pop();
+
+    // A robot check that never finishes: no ticket → nothing is sent
+    giveTicket = false;
+    paintSyncPanel();
+    await new Promise(r => setTimeout(r, 100));
+    const before = window.__mockLog.filter(l => l.startsWith('signIn')).length;
+    fill();
+    press('Iniciar sesión');
+    await new Promise(r => setTimeout(r, 200));
+    const panelNow = document.getElementById('sync-panel');
+    const waitMessage = [...panelNow.querySelectorAll('p')].map(p => p.textContent).find(x => x.startsWith('Un momento')) ?? '';
+    const noSignInWithoutTicket = window.__mockLog.filter(l => l.startsWith('signIn')).length === before;
+
+    // and with a ticket, signing in carries it
+    giveTicket = true;
+    paintSyncPanel();
+    await new Promise(r => setTimeout(r, 100));
+    fill();
+    press('Iniciar sesión');
+    await new Promise(r => setTimeout(r, 300));
+    const signIn = window.__mockLog.filter(l => l.startsWith('signIn')).pop();
+    return JSON.stringify({ rendered, signUp, signIn, resets: Math.min(resets, 2), waitMessage, noSignInWithoutTicket });
+  } finally {
+    CAPTCHA_CONFIG.siteKey = '';
+  }
+})()
+----
+A
+# The privacy page: in the language asked for, with what really happens to the data
+# expect "es":{"shown":"es","title":"ReacTrack · Política de privacidad"
+# expect "en":{"shown":"en","title":"ReacTrack · Privacy policy"
+# expect "mentions":[true,true,true,true,true]
+(async () => {
+  const look = async (lang) => {
+    const frame = document.createElement('iframe');
+    frame.src = 'privacy.html?lang=' + lang;
+    document.body.append(frame);
+    await new Promise(r => frame.addEventListener('load', r));
+    const d = frame.contentDocument;
+    const shown = [...d.querySelectorAll('article')].filter(a => !a.hidden).map(a => a.lang).join(',');
+    const text = d.querySelector('article:not([hidden])').textContent;
+    const result = { shown, title: d.title, text };
+    frame.remove();
+    return result;
+  };
+  const es = await look('es');
+  const en = await look('en');
+  const mentions = ['Unión Europea', 'PubChem', 'Cloudflare Turnstile', 'Borrar mi cuenta y mis datos', 'denuncia'].map(word => es.text.includes(word));
+  return JSON.stringify({ es: { shown: es.shown, title: es.title }, en: { shown: en.shown, title: en.title }, mentions });
+})()
+----
+B
+# Ben, another researcher with an account
+# expect Ben
+(async () => {
+  localStorage.clear();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ben', email: 'ben@otro.es' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-theme', 'light');
+  localStorage.setItem('reactrack-splash', 'no');
+  setTimeout(() => location.reload(), 50);
+  return 'Ben';
+})()
+----
+B
+# In Discover every card of somebody else has a small "Report" flag (2 reports are not enough to hide)
+# expect "titles":["Compra mis pastillas","Reacción de Carla","Suzuki limpio"]
+# expect "flags":3
+(async () => {
+  await new Promise(r => setTimeout(r, 1500));
+  document.querySelector('#main-menu button[data-view="view-discover"]').click();
+  await new Promise(r => setTimeout(r, 800));
+  const cards = [...document.querySelectorAll('#discover-list .card')];
+  return JSON.stringify({
+    titles: cards.map(c => c.children[1].textContent).sort(),
+    flags: document.querySelectorAll('#discover-list .flag-button').length,
+  });
+})()
+----
+B
+# Ben reports the spam: the 3rd report. It disappears from his Discover, and the cloud keeps who and why
+# expect "what":"Reacción «Compra mis pastillas», de Ana Ruiz"
+# expect "reasons":6
+# expect "thanks":"Gracias. La denuncia se ha enviado
+# expect "titles":["Reacción de Carla","Suzuki limpio"]
+# expect "cloudFlag":{"user_id":"u-ben","owner_id":"u-ana","experiment_id":"exp-spam","reason":"spam","message":"Publicidad de pastillas","verdict":null}
+# expect "flagsForSpam":3
+# expect "again":"duplicate"
+(async () => {
+  let thanks = '';
+  window.alert = (text) => { thanks = text; };
+  const card = [...document.querySelectorAll('#discover-list .card')].find(c => c.textContent.includes('Compra mis pastillas'));
+  card.querySelector('.flag-button').click();
+  const form = document.getElementById('flag-form');
+  const what = document.getElementById('flag-what').textContent;
+  const reasons = form.elements.reason.options.length;
+  form.elements.reason.value = 'spam';
+  form.elements.message.value = 'Publicidad de pastillas';
+  form.requestSubmit();
+  await new Promise(r => setTimeout(r, 800));
+  const titles = [...document.querySelectorAll('#discover-list .card')].map(c => c.children[1].textContent).sort();
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  const mine = cloud.flags.find(f => f.user_id === 'u-ben');
+  // The same report twice: the cloud refuses it, the app takes it as done
+  const { error } = await syncClient.from('flags').insert({ owner_id: 'u-ana', experiment_id: 'exp-spam', reason: 'other' });
+  return JSON.stringify({
+    what, reasons, thanks, titles, open: document.getElementById('flag-dialog').open,
+    cloudFlag: { user_id: mine.user_id, owner_id: mine.owner_id, experiment_id: mine.experiment_id, reason: mine.reason, message: mine.message, verdict: mine.verdict },
+    flagsForSpam: cloud.flags.filter(f => f.experiment_id === 'exp-spam').length,
+    again: error?.message.includes('duplicate') ? 'duplicate' : String(error?.message),
+  });
+})()
+----
+B
+# The cloud protects the reports: nobody reads them from the app, nobody writes a verdict, nobody reports a private thing
+# expect "read":0
+# expect "verdict":"row-level security"
+# expect "notPublic":"row-level security"
+# expect "himself":"row-level security"
+(async () => {
+  const { data } = await syncClient.from('flags').select('*');
+  const verdict = await syncClient.from('flags').insert({ owner_id: 'u-carla', experiment_id: 'exp-carla', reason: 'spam', verdict: 'keep' });
+  const notPublic = await syncClient.from('flags').insert({ owner_id: 'u-carla', experiment_id: 'exp-que-no-existe', reason: 'spam' });
+  const himself = await syncClient.from('flags').insert({ owner_id: 'u-ben', experiment_id: '', reason: 'spam' });
+  const short = (r) => r.error?.message.includes('row-level security') ? 'row-level security' : String(r.error?.message);
+  return JSON.stringify({ read: (data ?? []).length, verdict: short(verdict), notPublic: short(notPublic), himself: short(himself) });
+})()
+----
+A
+# Ana (signed in now): with 3 reports, the spam is hidden for EVERYBODY, but stays in her notebook
+# expect Ana
+(async () => {
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ana', email: 'ana@lab.dk' } }));
+  setTimeout(() => location.reload(), 50);
+  return 'Ana';
+})()
+----
+A
+# (after reloading)
+# expect "titles":["Reacción de Carla","Suzuki limpio"]
+# expect "ownCardsFlags":0
+# expect "stillInCloud":true
+(async () => {
+  await new Promise(r => setTimeout(r, 1500));
+  document.querySelector('#main-menu button[data-view="view-discover"]').click();
+  await new Promise(r => setTimeout(r, 800));
+  const cards = [...document.querySelectorAll('#discover-list .card')];
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({
+    titles: cards.map(c => c.children[1].textContent).sort(),
+    ownCardsFlags: cards.filter(c => c.textContent.includes('Suzuki limpio')).map(c => c.querySelectorAll('.flag-button').length)[0],
+    stillInCloud: cloud.items.some(i => i.id === 'exp-spam' && !i.deleted),
+  });
+})()
+----
+A
+# The manager decides in Supabase: "keep" brings the reaction back; "hide" on a person hides all of theirs
+# expect "afterKeep":["Compra mis pastillas","Reacción de Carla","Suzuki limpio"]
+# expect "afterHideCarla":["Compra mis pastillas","Suzuki limpio"]
+(async () => {
+  const titles = () => [...document.querySelectorAll('#discover-list .card')].map(c => c.children[1].textContent).sort();
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  cloud.flags.find(f => f.id === 1).verdict = 'keep';
+  await fetch('/__cloud', { method: 'PUT', body: JSON.stringify(cloud) });
+  await runDiscover();
+  const afterKeep = titles();
+  cloud.flags.push({ id: 99, user_id: 'u-x3', owner_id: 'u-carla', experiment_id: '', reason: 'offensive', message: null, verdict: 'hide', created_at: new Date().toISOString() });
+  await fetch('/__cloud', { method: 'PUT', body: JSON.stringify(cloud) });
+  await runDiscover();
+  const afterHideCarla = titles();
+  // back as it was, for the next steps of Ben
+  cloud.flags = cloud.flags.filter(f => f.id !== 99);
+  await fetch('/__cloud', { method: 'PUT', body: JSON.stringify(cloud) });
+  return JSON.stringify({ afterKeep, afterHideCarla });
+})()
+----
+B
+# Ben blocks Carla from her box: her reactions vanish from HIS Discover only; Settings lists her, and "Unblock" undoes it
+# expect "buttons":["Denunciar a esta persona","Bloquear"]
+# expect "afterBlock":["Suzuki limpio"]
+# expect "listed":"Carla Gómez"
+# expect "afterUnblock":["Reacción de Carla","Suzuki limpio"]
+# expect "ownBox":[]
+(async () => {
+  window.confirm = () => true;
+  const titles = () => [...document.querySelectorAll('#discover-list .card')].map(c => c.children[1].textContent).sort();
+  await runDiscover();
+  const carlaCard = [...document.querySelectorAll('#discover-list .card')].find(c => c.textContent.includes('Reacción de Carla'));
+  carlaCard.querySelector('.author-link').click();
+  await new Promise(r => setTimeout(r, 600));
+  const box = document.getElementById('discover-author');
+  const buttons = [...box.querySelectorAll('.actions-row button')].map(b => b.textContent);
+  [...box.querySelectorAll('.actions-row button')].find(b => b.textContent === 'Bloquear').click();
+  await new Promise(r => setTimeout(r, 600));
+  const afterBlock = titles();
+  const listed = document.querySelector('#blocked-people li span')?.textContent;
+  document.querySelector('#blocked-people li button').click();
+  await runDiscover();
+  const afterUnblock = titles();
+  // My own box: no "report" nor "block" for myself
+  showDiscoverAuthor({ id: 'u-ben', name: 'Ben Smith' });
+  await new Promise(r => setTimeout(r, 600));
+  const ownBox = [...document.querySelectorAll('#discover-author .actions-row button')].map(b => b.textContent);
+  showDiscoverAuthor(null);
+  return JSON.stringify({ buttons, afterBlock, listed, afterUnblock, ownBox, blockedHidden: document.getElementById('blocked-people').hidden });
+})()
+----
+B
+# Deleting the account also deletes the reports written by Ben (and the ones about him)
+# expect "benFlags":0
+(async () => {
+  await syncClient.rpc('delete_my_account');
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ benFlags: cloud.flags.filter(f => f.user_id === 'u-ben' || f.owner_id === 'u-ben').length });
+})()

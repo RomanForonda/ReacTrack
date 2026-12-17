@@ -22,9 +22,17 @@
 // message sent with the "Send feedback" button, so a problem can be
 // placed in the right version. Change it when you publish a new version
 // (and the VERSION of sw.js too).
-const APP_VERSION = 'v0.21';
+const APP_VERSION = 'v0.22';
 
 const SYNC_CONFIG = {
   url: 'https://ugbbdtnytynhrqqxwwvl.supabase.co', // (if you change it, change it also in the security line of index.html)
   anonKey: 'sb_publishable_tV1_UxxRMQk3RUSD-TwrWQ_nNZgX9Fs',
+};
+
+// CAPTCHA against robots (v0.22, captcha.js). Empty = switched off.
+// To switch it on, follow "Captcha" in README.md: the SITE key of
+// Cloudflare Turnstile goes here (it is public, like the anon key), and
+// its SECRET key goes ONLY into Supabase, never here.
+const CAPTCHA_CONFIG = {
+  siteKey: '0x4AAAAAAG0Q7c73_1bZir-T',
 };

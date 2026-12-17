@@ -57,9 +57,11 @@ async function runDiscover() {
     return;
   }
   await paintDiscoverAuthor(turn);
+  // (v0.22) Without the people I blocked and what I reported (moderation.js)
+  const rows = data.filter(shownInDiscover);
   discoverList.innerHTML = '';
-  for (const row of data) discoverList.append(createDiscoverCard(row));
-  discoverStatus.textContent = data.length ? t('discover.count', { count: data.length }) : t('discover.none');
+  for (const row of rows) discoverList.append(createDiscoverCard(row));
+  discoverStatus.textContent = rows.length ? t('discover.count', { count: rows.length }) : t('discover.none');
 }
 
 // Card of a public reaction: code, title, scheme, author, reproducibility
@@ -85,6 +87,8 @@ function createDiscoverCard(row) {
   if (row.author_domain) byLine.append(' ', domainBadge(row.author_domain)); // "(tick) dtu.dk"
   const details = [row.institution, exp.date].filter(Boolean).join(' · ');
   if (details) byLine.append(document.createTextNode(' · ' + details));
+  // (v0.22) "Report" — not on my own reactions (moderation.js)
+  if (row.owner_id !== syncUser?.id) byLine.append(flagButton(row));
 
   const miniScheme = create('div', 'scheme compact');
   const card = create('li', 'card');
@@ -140,8 +144,8 @@ async function paintDiscoverAuthor(turn) {
   discoverAuthorBox.append(head);
   if (discoverAuthor.domain) discoverAuthorBox.append(domainBadge(discoverAuthor.domain));
   if (discoverAuthor.institution) discoverAuthorBox.append(create('div', 'muted', discoverAuthor.institution));
-  if (error || !stats) return;
-  discoverAuthorBox.append(joinParts(create('p', 'author-rating'), ratingParts(stats))); // (app.js)
+  if (!error && stats) discoverAuthorBox.append(joinParts(create('p', 'author-rating'), ratingParts(stats))); // (app.js)
+  discoverAuthorBox.append(authorModerationButtons(discoverAuthor)); // (v0.22) report / block (moderation.js)
 }
 
 // "8 public reactions · 3 repeated by others · (tick) 4 · (~) 1 · (cross) 1 · 75 % success"

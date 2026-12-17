@@ -173,6 +173,14 @@ Live version: https://romanforonda.github.io/ReacTrack/
   of each entry and in its window. And the inventory has **four views**, like
   the file explorer of Windows: narrow rows, wide rows, grid and details
   (a table); the one chosen is remembered.
+- **v0.22** – Ready for people you do not know. A **captcha** against robots
+  on “Sign in” and “Create account” (Cloudflare Turnstile, invisible for most
+  people; off until it is set up, see “Captcha” below). A **privacy policy**
+  of its own (`privacy.html`, Spanish and English), linked from Settings and
+  from the sign-up panel. **Moderation in Discover**: a small flag on each
+  card to report a reaction, and “Report this person” / “Block” in the box of
+  a researcher. Something reported by 3 people is hidden until the manager
+  looks at it; blocking hides a person only for you (undo in Settings).
 
 ## Cloud sync (one-time setup)
 
@@ -307,6 +315,39 @@ stays only in each device.
 
 Reactions are **not** affected: a member still edits only the reactions he or
 she wrote. Only `kind = 'inventory'` has this wider rule.
+
+### Captcha against robots (recommended before sharing the app widely)
+
+Without it, a program could create hundreds of accounts. It uses Cloudflare
+**Turnstile** (free). Steps 11 and 12 go **together**: with only one of them,
+nobody can sign in.
+
+10. At [dash.cloudflare.com](https://dash.cloudflare.com) (free account) →
+    **Turnstile → Add widget**: any name, hostname `romanforonda.github.io`,
+    mode **Managed**. It gives two keys: a **Site key** and a **Secret key**.
+11. Supabase → **Authentication → Attack Protection → Enable Captcha
+    protection**: provider **Turnstile**, paste the **Secret key**, Save.
+12. Paste the **Site key** in `config.js` (`CAPTCHA_CONFIG.siteKey`), then
+    commit and push.
+
+To switch it off again: empty `siteKey` **and** disable it in Supabase.
+
+### Moderation of Discover (run supabase-sharing.sql again)
+
+13. **SQL Editor → New query**: paste all of `supabase-sharing.sql` again and
+    press **Run** (it is safe to run it again). It adds the table `flags`.
+
+Reports are read **only by you**, in Supabase → **Table editor**:
+- `moderation_queue`: one line per reaction or person reported, with how many
+  reports, the reasons and whether it is hidden now.
+- `flags`: every report. To decide, write in the column **verdict** of any
+  report of that reaction (or person — `experiment_id` empty):
+  - `hide` → hidden from Discover for good;
+  - `keep` → you looked and it is fine: it comes back, and new reports do not
+    hide it again.
+
+Something reported by **3 different people** is hidden by itself until you
+decide. Nothing is ever deleted from the notebook of its owner.
 
 ### Automatic product (no setup)
 

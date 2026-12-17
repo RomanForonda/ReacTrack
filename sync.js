@@ -511,6 +511,7 @@ function paintSyncPanel() {
   paintAccount(); // name in the side bar (sidebar.js)
   paintProfilePanel(); // public profile, under the account (discover.js)
   paintAccountPanel(); // "Delete my account", only with an account (account.js)
+  paintBlockedList(); // (v0.22) people blocked in Discover (moderation.js)
   syncPanel.innerHTML = '';
 
   if (!syncClient) { // config.js not filled in
@@ -552,6 +553,8 @@ function paintSyncPanel() {
       message.textContent = await action(email.value.trim(), password.value);
     } catch (error) {
       message.textContent = error.message || String(error);
+    } finally {
+      resetCaptcha(); // (captcha.js) each attempt needs a new ticket
     }
   };
 
@@ -560,11 +563,24 @@ function paintSyncPanel() {
     syncPanelButton('sync.signIn', () => run(signIn), 'btn-primary'),
     syncPanelButton('sync.createAccount', () => run(createAccount)),
   );
-  syncPanel.append(email, password, buttons, message);
+  // (v0.22) The check against robots (captcha.js; only if it is switched on)
+  const captchaBox = create('div', 'captcha-box');
+  captchaBox.hidden = true;
+  // (v0.22) Creating an account = accepting the privacy policy (privacy.html)
+  const policy = create('p', 'muted small');
+  const link = create('a', '', t('privacy.policyLink'));
+  link.href = 'privacy.html?lang=' + language;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  policy.append(t('privacy.acceptBefore'), link, t('privacy.acceptAfter'));
+  syncPanel.append(email, password, captchaBox, buttons, message, policy);
+  showCaptcha(captchaBox);
 }
 
 async function signIn(email, password) {
-  const { error } = await syncClient.auth.signInWithPassword({ email, password });
+  const { error } = await syncClient.auth.signInWithPassword({
+    email, password, options: captchaOptions(), // (captcha.js)
+  });
   if (error) throw error;
   return ''; // onAuthStateChange repaints the panel
 }
@@ -573,8 +589,11 @@ async function createAccount(email, password) {
   if (password.length < 8) return t('sync.passwordShort');
   const { data, error } = await syncClient.auth.signUp({
     email, password,
-    // the confirmation e-mail brings the user back to this same page
-    options: { emailRedirectTo: location.href.split('#')[0] },
+    options: {
+      // the confirmation e-mail brings the user back to this same page
+      emailRedirectTo: location.href.split('#')[0],
+      ...captchaOptions(), // (captcha.js) the "I am a person" ticket, if it is on
+    },
   });
   if (error) throw error;
   return data.session ? '' : t('sync.checkEmail', { email });

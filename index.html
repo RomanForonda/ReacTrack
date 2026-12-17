@@ -23,7 +23,7 @@
        Even if someone managed to hide code in a shared reaction, the browser
        would not run it nor let it send data elsewhere.
        If you change the Supabase project in config.js, change its address here too. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' blob:; connect-src 'self' https://ugbbdtnytynhrqqxwwvl.supabase.co wss://ugbbdtnytynhrqqxwwvl.supabase.co https://pubchem.ncbi.nlm.nih.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' blob: https://challenges.cloudflare.com; connect-src 'self' https://ugbbdtnytynhrqqxwwvl.supabase.co wss://ugbbdtnytynhrqqxwwvl.supabase.co https://pubchem.ncbi.nlm.nih.gov; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>ReacTrack · Lab notebook</title>
   <link rel="stylesheet" href="styles.css">
   <!-- Browser tab icon -->
@@ -875,6 +875,29 @@
     </form>
   </dialog>
 
+  <!-- ===================== WINDOW: REPORT CONTENT OF DISCOVER (moderation.js, v0.22) ===================== -->
+  <dialog id="flag-dialog">
+    <form id="flag-form">
+      <h2 data-i18n="moderation.title">Report</h2>
+      <p id="flag-what"></p>
+      <label><span data-i18n="moderation.reasonLabel">What is wrong?</span>
+        <select name="reason"></select>
+      </label>
+      <label><span data-i18n="moderation.messageLabel">A few words (optional)</span>
+        <textarea name="message" rows="3" maxlength="1000"></textarea>
+      </label>
+      <label class="checkbox-line"><input type="checkbox" name="block">
+        <span data-i18n="moderation.alsoBlock">Also block this person (I will not see their reactions)</span>
+      </label>
+      <p class="muted small" data-i18n="moderation.explanation"></p>
+      <p class="muted" id="flag-status" aria-live="polite"></p>
+      <div class="actions-row">
+        <button type="submit" class="btn-primary" data-i18n="moderation.send">Send report</button>
+        <button type="button" id="btn-cancel-flag" data-i18n="notebookDialog.cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ===================== WINDOW: SEND FEEDBACK (feedback.js) ===================== -->
   <dialog id="feedback-dialog">
     <h2 data-i18n="feedback.title">Send feedback</h2>
@@ -1009,10 +1032,14 @@
       <!-- The whole text is in i18n.js (privacy.text) -->
       <ul data-i18n-html="privacy.text"></ul>
     </details>
+    <!-- (v0.22) The full policy, a page of its own (privacy.html) -->
+    <p><a id="privacy-policy-link" href="privacy.html" target="_blank" rel="noopener" data-i18n="privacy.policyFull">Read the full privacy policy</a></p>
     <!-- Only with an account (account.js shows it) -->
     <button type="button" id="btn-delete-account" class="btn-danger" hidden
       data-i18n="privacy.deleteAccount">Delete my account and my data</button>
     <p class="muted" id="account-status" aria-live="polite"></p>
+    <!-- (v0.22) People blocked in Discover, with "Unblock" (moderation.js) -->
+    <div id="blocked-people" hidden></div>
 
     <!-- Group 5: help (feedback.js) -->
     <h3 data-i18n="settings.groupHelp">Help</h3>
@@ -1100,9 +1127,11 @@
   <script src="timers.js"></script>
   <script src="report.js"></script>
   <script src="backup.js"></script>
+  <script src="captcha.js"></script>
   <script src="sync.js"></script>
   <script src="sharing.js"></script>
   <script src="discover.js"></script>
+  <script src="moderation.js"></script>
   <script src="sidebar.js"></script>
   <script src="decimal.js"></script>
   <script src="safety.js"></script>

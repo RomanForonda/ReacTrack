@@ -7,7 +7,7 @@
   const load = () => {
     const x = new XMLHttpRequest(); x.open('GET', '/__cloud?t=' + Date.now() + Math.random(), false); x.send();
     const c = x.responseText ? JSON.parse(x.responseText) : {};
-    return { items: [], members: [], invitations: [], comments: [], reaction_shares: [], reports: [], profiles: [], feedback: [], files: {}, clock: 0, ...c };
+    return { items: [], members: [], invitations: [], comments: [], reaction_shares: [], reports: [], profiles: [], feedback: [], flags: [], files: {}, clock: 0, ...c };
   };
   const save = (c) => { const x = new XMLHttpRequest(); x.open('PUT', '/__cloud', false); x.send(JSON.stringify(c)); };
   const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -63,6 +63,7 @@
       reports: r => H.seesReaction(r.experiment_id, r.author_id) || H.isPublic(r.experiment_id, r.author_id),
       profiles: () => true,
       feedback: () => false, // nobody reads them from the app
+      flags: () => false,    // (v0.22) nor the reports of content
     }[table];
     const matches = r => visible(r) && s.filters.every(f => f(r, value));
     const rows = c[table];
@@ -136,6 +137,17 @@
             return { error: { code: 'P0001', message: 'daily limit reached (20 messages per day)' } };
           }
           rows.push({ id: crypto.randomUUID(), user_id: uid, handled: false, created_at: new Date().toISOString(), ...p });
+        } else if (table === 'flags') {
+          // (v0.22) supabase-sharing.sql, moderation: a public reaction or a
+          // person with a profile; nobody reports himself; one per thing;
+          // 20 per day; "verdict" is not written from the app
+          const exp = p.experiment_id ?? '';
+          const target = exp ? H.isPublic(exp, p.owner_id) : c.profiles.some(x => x.user_id === p.owner_id);
+          if (p.owner_id === uid || !target || 'verdict' in p || 'user_id' in p) return { error: deny };
+          if (!['spam', 'offensive', 'dangerous', 'copyright', 'personal', 'other'].includes(p.reason)) return { error: { code: '23514', message: 'violates check constraint' } };
+          if (rows.some(r => r.user_id === uid && r.owner_id === p.owner_id && r.experiment_id === exp)) return { error: { code: '23505', message: 'duplicate key (mock)' } };
+          if (rows.filter(r => r.user_id === uid && Date.now() - new Date(r.created_at) < 864e5).length >= 20) return { error: { code: 'P0001', message: 'daily limit reached (20 per day)' } };
+          rows.push({ id: rows.length + 1, user_id: uid, verdict: null, created_at: new Date().toISOString(), ...p, experiment_id: exp });
         } else {
           return { error: deny };
         }
@@ -213,6 +225,7 @@
       c.reaction_shares = c.reaction_shares.filter(s2 => s2.email !== email);
       c.comments = c.comments.filter(x => x.user_id !== uid);
       c.profiles = c.profiles.filter(p => p.user_id !== uid);
+      c.flags = c.flags.filter(f => f.user_id !== uid && f.owner_id !== uid); // (v0.22) on delete cascade
       for (const f of c.feedback) if (f.user_id === uid) f.user_id = null; // kept, but anonymous
       save(c);
       session = null;
@@ -245,7 +258,13 @@
       const rs = c.reports.filter(r => r.experiment_id === exp && r.author_id === owner);
       return { reproduced: rs.filter(r => r.outcome === 'reproduced').length, partial: rs.filter(r => r.outcome === 'partial').length, failed: rs.filter(r => r.outcome === 'failed').length };
     };
+    // (v0.22) is_hidden() of the moderation: "hide", or 3 reports without "keep"
+    const hidden = (exp, owner) => [exp, ''].some(target => {
+      const fs = c.flags.filter(f => f.owner_id === owner && f.experiment_id === target);
+      return fs.some(f => f.verdict === 'hide') || (!fs.some(f => f.verdict === 'keep') && fs.filter(f => !f.verdict).length >= 3);
+    });
     const publics = c.items.filter(i => i.kind === 'experiment' && H.isPublic(i.id, i.user_id));
+    const visibleOnes = publics.filter(i => !hidden(i.id, i.user_id));
     if (name === 'user_stats') {
       const mine = publics.filter(i => i.user_id === args.uid);
       const all = mine.map(i => counts(i.id, i.user_id));
@@ -253,7 +272,7 @@
       return { data: { reactions: mine.length, tested: all.filter(x => x.reproduced + x.partial + x.failed > 0).length, reproduced: sum('reproduced'), partial: sum('partial'), failed: sum('failed') }, error: null };
     }
     const q = (args.search || '').toLowerCase();
-    const rows = publics.filter(i => !args.author || i.user_id === args.author).map(i => {
+    const rows = visibleOnes.filter(i => !args.author || i.user_id === args.author).map(i => {
       const p = c.profiles.find(x => x.user_id === i.user_id);
       const d = clone(i.data);
       delete d.ownerEmail; delete d.sharedBy; delete d.history;
@@ -280,11 +299,16 @@
   const client = {
     auth: {
       onAuthStateChange(cb) { listeners.push(cb); setTimeout(() => cb('INITIAL_SESSION', session), 0); return { data: {} }; },
-      async signInWithPassword({ email }) {
+      async signInWithPassword({ email, options = {} }) {
+        window.__mockLog.push('signIn captcha=' + (options.captchaToken ?? 'none'));
         session = { user: { id: 'u-' + email.split('@')[0], email } };
         localStorage.setItem('mock-session', JSON.stringify(session));
         listeners.forEach(cb => cb('SIGNED_IN', session));
         return { error: null };
+      },
+      async signUp({ email, options = {} }) {
+        window.__mockLog.push('signUp captcha=' + (options.captchaToken ?? 'none'));
+        return { data: { session: null, user: { email } }, error: null };
       },
       async signOut() { session = null; localStorage.removeItem('mock-session'); listeners.forEach(cb => cb('SIGNED_OUT', null)); return { error: null }; },
     },

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<!--
+  ReacTrack · privacy.html   (v0.22)
+  The PRIVACY POLICY: a page of its own, so it has a fixed address that
+  can be given to anybody (and to the Play Store, which asks for one).
+  It is opened from ⚙️ Settings → Privacy and data, and from the sign-in
+  panel ("By creating an account you accept…").
+
+  Two languages in the same page: privacy.js shows the one of the app
+  (?lang=es / ?lang=en, or the one saved by the app on this device).
+
+  TO CHANGE IT: write the change in BOTH languages and update the date.
+  Look for "CONTACT" to put your contact e-mail (in both languages).
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>ReacTrack · Privacy policy</title>
+  <link rel="icon" href="logo.svg">
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.6;
+           max-width: 46rem; margin: 0 auto; padding: 1.5rem 1.2rem 4rem; color: #0f172a; background: #fff; }
+    h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+    h2 { font-size: 1.1rem; margin-top: 2rem; }
+    .muted { color: #64748b; font-size: 0.9rem; }
+    .languages { float: right; }
+    .languages a { margin-left: 0.6rem; }
+    a { color: #2563eb; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+    th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.5rem; border-bottom: 1px solid #e5e7eb; }
+    [hidden] { display: none !important; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1b1d22; color: #e5e7eb; }
+      .muted { color: #9ca3af; }
+      a { color: #60a5fa; }
+      th, td { border-color: #374151; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="languages muted"><a href="?lang=es">Español</a><a href="?lang=en">English</a></nav>
+
+  <!-- ======================= ESPAÑOL ======================= -->
+  <article lang="es" data-language="es" hidden>
+    <h1>Política de privacidad de ReacTrack</h1>
+    <p class="muted">Última actualización: 17 de diciembre de 2026 · <a href="./">Volver a la app</a></p>
+
+    <p>ReacTrack es un cuaderno de laboratorio electrónico para química orgánica. Esta página explica,
+    sin letra pequeña, qué datos guarda la app, dónde, quién puede verlos y cómo borrarlos.</p>
+
+    <h2>1. Quién es responsable</h2>
+    <p>ReacTrack es un proyecto personal en fase de prueba (beta), desarrollado por Roman Foronda.
+    Para cualquier pregunta sobre tus datos: <strong>roforond@gmail.com</strong>, o el botón
+    <em>Enviar comentarios</em> de la app.</p>
+
+    <h2>2. Sin cuenta: nada sale de tu aparato</h2>
+    <p>Si usas la app sin cuenta, tus cuadernos, reacciones, inventario y archivos se guardan solo en
+    el almacenamiento de tu navegador, en ese aparato. No se envían a ningún servidor. Si borras los
+    datos del navegador, se pierden: exporta una copia de seguridad de vez en cuando.</p>
+
+    <h2>3. Con cuenta: qué se guarda y dónde</h2>
+    <table>
+      <tr><th>Dato</th><th>Para qué</th></tr>
+      <tr><td>Tu correo electrónico y tu contraseña (cifrada)</td><td>Entrar en tu cuenta e invitarte a cuadernos compartidos.</td></tr>
+      <tr><td>Tus cuadernos, reacciones, inventario y archivos (espectros, fotos, artículos)</td><td>Tenerlos en todos tus aparatos y compartirlos con quien tú decidas.</td></tr>
+      <tr><td>Tu perfil público (nombre e institución, si lo rellenas)</td><td>Que otros investigadores te reconozcan en «Descubrir».</td></tr>
+      <tr><td>Comentarios, informes de reproducibilidad y denuncias que escribas</td><td>Funcionar como se espera en grupos y en «Descubrir».</td></tr>
+    </table>
+    <p>Todo se guarda en <strong>Supabase</strong>, en un servidor de la <strong>Unión Europea</strong>.
+    Las reglas de seguridad del servidor hacen que cada persona solo pueda leer lo suyo y lo que le
+    han compartido.</p>
+
+    <h2>4. Quién puede ver tus datos</h2>
+    <ul>
+      <li>Un cuaderno <strong>privado</strong>: solo tú.</li>
+      <li>Un cuaderno <strong>compartido</strong>: las personas que invites, cada una con su papel (miembro o lector).</li>
+      <li>Un cuaderno <strong>público</strong>: sus reacciones marcadas como «Hecha» aparecen en «Descubrir», solo para personas con cuenta. Se ven las fotos y los espectros, pero <strong>nunca los artículos (PDF) ni tu correo</strong>. Junto a tu nombre público aparece el dominio de tu correo (por ejemplo «dtu.dk») si no es un correo gratuito.</li>
+      <li>El responsable de la app puede acceder a la base de datos para mantenerla, revisar denuncias y resolver problemas. No la mira por otros motivos.</li>
+    </ul>
+
+    <h2>5. Servicios externos</h2>
+    <ul>
+      <li><strong>PubChem</strong> (NIH, EE. UU.): cuando buscas un compuesto por nombre, CAS o estructura, ese texto se envía a PubChem para traer su estructura, sus peligros y cómo almacenarlo. No se envía nada más de tu reacción ni de ti.</li>
+      <li><strong>Cloudflare Turnstile</strong>: al entrar o crear una cuenta, una comprobación contra robots analiza tu navegador (sin cookies de publicidad) para frenar cuentas falsas.</li>
+      <li><strong>GitHub Pages</strong>: sirve los archivos de la app y, como cualquier web, registra las direcciones IP de las visitas en sus propios registros técnicos.</li>
+    </ul>
+    <p>No hay <strong>publicidad, ni analítica, ni seguimiento</strong>. Nadie vende ni recibe datos sobre lo que haces en la app.</p>
+
+    <h2>6. Comentarios y denuncias</h2>
+    <p>Un mensaje enviado con <em>Enviar comentarios</em> lleva la versión de la app, el idioma, el
+    tamaño de la pantalla y el navegador; nunca tus cuadernos. Una <strong>denuncia</strong> de contenido de
+    «Descubrir» la lee solo el responsable de la app: la persona denunciada no sabe quién la denunció.
+    Un contenido con varias denuncias se oculta de «Descubrir» hasta que se revisa.</p>
+
+    <h2>7. Cuánto tiempo se guardan</h2>
+    <p>Mientras tengas la cuenta. Si la borras, tus datos se eliminan en ese momento de la base de
+    datos; los mensajes de <em>Enviar comentarios</em> se conservan, pero sin relación con tu cuenta.
+    Las copias de seguridad automáticas del servidor, si las hay, se renuevan en pocos días.</p>
+
+    <h2>8. Tus derechos</h2>
+    <p>Según el Reglamento General de Protección de Datos (RGPD) puedes:</p>
+    <ul>
+      <li><strong>Llevarte todo</strong>: Cuadernos → Exportar copia completa (un archivo que es tuyo).</li>
+      <li><strong>Corregir</strong> cualquier dato desde la propia app.</li>
+      <li><strong>Borrarlo todo</strong>: Ajustes → Privacidad y datos → Borrar mi cuenta y mis datos.</li>
+      <li>Pedir información u oponerte a un uso escribiendo al contacto del punto 1, y reclamar ante la autoridad de protección de datos de tu país.</li>
+    </ul>
+    <p>La base para tratar tus datos es tu decisión de crear una cuenta y usar sus funciones.</p>
+
+    <h2>9. Edad</h2>
+    <p>ReacTrack está pensada para investigadores y estudiantes universitarios. No está dirigida a menores de 16 años.</p>
+
+    <h2>10. Cambios</h2>
+    <p>Si esta política cambia de forma importante, la app lo avisará. La fecha de arriba indica la última versión.</p>
+  </article>
+
+  <!-- ======================= ENGLISH ======================= -->
+  <article lang="en" data-language="en" hidden>
+    <h1>ReacTrack privacy policy</h1>
+    <p class="muted">Last updated: 17 December 2026 · <a href="./">Back to the app</a></p>
+
+    <p>ReacTrack is an electronic lab notebook for organic chemistry. This page explains, without
+    small print, what data the app keeps, where, who can see it and how to delete it.</p>
+
+    <h2>1. Who is responsible</h2>
+    <p>ReacTrack is a personal project in a test (beta) phase, developed by Roman Foronda.
+    For any question about your data: <strong>roforond@gmail.com</strong>, or the <em>Send feedback</em>
+    button in the app.</p>
+
+    <h2>2. Without an account: nothing leaves your device</h2>
+    <p>If you use the app without an account, your notebooks, reactions, inventory and files are kept
+    only in your browser's storage, on that device. They are not sent to any server. If you clear the
+    browser's data, they are lost: export a backup from time to time.</p>
+
+    <h2>3. With an account: what is kept and where</h2>
+    <table>
+      <tr><th>Data</th><th>What for</th></tr>
+      <tr><td>Your e-mail address and your password (encrypted)</td><td>Signing in, and being invited to shared notebooks.</td></tr>
+      <tr><td>Your notebooks, reactions, inventory and files (spectra, photos, papers)</td><td>Having them on all your devices, and sharing them with whoever you choose.</td></tr>
+      <tr><td>Your public profile (name and institution, if you fill it in)</td><td>Letting other researchers recognise you in “Discover”.</td></tr>
+      <tr><td>Comments, reproducibility reports and reports of content you write</td><td>Working as expected in groups and in “Discover”.</td></tr>
+    </table>
+    <p>Everything is stored with <strong>Supabase</strong>, on a server in the <strong>European Union</strong>.
+    The security rules of the server let each person read only their own data and what has been
+    shared with them.</p>
+
+    <h2>4. Who can see your data</h2>
+    <ul>
+      <li>A <strong>private</strong> notebook: only you.</li>
+      <li>A <strong>shared</strong> notebook: the people you invite, each with their role (member or reader).</li>
+      <li>A <strong>public</strong> notebook: its reactions marked “Done” appear in “Discover”, only to people with an account. Photos and spectra are shown, but <strong>never the papers (PDF) nor your e-mail</strong>. Next to your public name, the domain of your e-mail is shown (e.g. “dtu.dk”) unless it is a free e-mail service.</li>
+      <li>The person responsible for the app can access the database to maintain it, review reports and solve problems. They do not look at it for any other reason.</li>
+    </ul>
+
+    <h2>5. Outside services</h2>
+    <ul>
+      <li><strong>PubChem</strong> (NIH, USA): when you look up a compound by name, CAS number or structure, that text is sent to PubChem to bring its structure, its hazards and how to store it. Nothing else about your reaction or about you is sent.</li>
+      <li><strong>Cloudflare Turnstile</strong>: when signing in or creating an account, a check against robots looks at your browser (without advertising cookies) to stop fake accounts.</li>
+      <li><strong>GitHub Pages</strong>: serves the files of the app and, like any website, records the IP addresses of visits in its own technical logs.</li>
+    </ul>
+    <p>There is <strong>no advertising, no analytics and no tracking</strong>. Nobody sells or receives data about what you do in the app.</p>
+
+    <h2>6. Feedback and reports</h2>
+    <p>A message sent with <em>Send feedback</em> carries the version of the app, the language, the
+    screen size and the browser; never your notebooks. A <strong>report</strong> about content in
+    “Discover” is read only by the person responsible for the app: the person reported does not learn
+    who reported them. Content with several reports is hidden from “Discover” until it is reviewed.</p>
+
+    <h2>7. How long it is kept</h2>
+    <p>As long as you keep the account. If you delete it, your data is removed from the database at
+    that moment; messages sent with <em>Send feedback</em> are kept, but no longer linked to your
+    account. Automatic backups of the server, if any, are replaced within a few days.</p>
+
+    <h2>8. Your rights</h2>
+    <p>Under the General Data Protection Regulation (GDPR) you can:</p>
+    <ul>
+      <li><strong>Take everything with you</strong>: Notebooks → Export full backup (a file that is yours).</li>
+      <li><strong>Correct</strong> any data from within the app.</li>
+      <li><strong>Erase everything</strong>: Settings → Privacy and data → Delete my account and my data.</li>
+      <li>Ask for information or object to a use by writing to the contact in point 1, and complain to the data protection authority of your country.</li>
+    </ul>
+    <p>The basis for processing your data is your decision to create an account and use its features.</p>
+
+    <h2>9. Age</h2>
+    <p>ReacTrack is meant for researchers and university students. It is not directed at anyone under 16.</p>
+
+    <h2>10. Changes</h2>
+    <p>If this policy changes in an important way, the app will say so. The date at the top shows the latest version.</p>
+  </article>
+
+  <script src="privacy.js"></script>
+</body>
+</html>

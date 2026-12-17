@@ -16,6 +16,7 @@
 --      "reports": reproducibility reports (someone repeated it: did it work?),
 --   5. new security rules for "items" and for the files.
 --   9. PUBLIC notebooks: "profiles" (public name), and the "Discover" search,
+--      and (v0.22) "flags": reports of content in Discover, for moderation,
 --  10. limits against abuse (sizes, reports and comments per day).
 --  (v0.12 added reaction_shares and reports, v0.13 public notebooks: if you
 --   had run an older copy of this file, just run the whole file again.
@@ -542,6 +543,81 @@ create policy "profiles: own" on public.profiles
   for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- MODERATION OF "DISCOVER" (v0.22) ----------------------------------
+-- Anybody with an account may REPORT a public reaction, or a person (their
+-- public profile and all their public reactions). Reports are read ONLY by
+-- you, the manager, in Supabase → Table editor → "flags" (or the summary
+-- "moderation_queue"); the person reported never learns who reported them.
+--
+-- WHAT HAPPENS BY ITSELF: something reported by 3 different people is
+-- hidden from Discover until you look at it (it is not deleted).
+--
+-- WHAT YOU DO: in the table "flags", write in the column "verdict" of any
+-- report of that reaction or person:
+--     hide → hidden from Discover for good (whatever the number of reports)
+--     keep → you looked and it is fine: it comes back, and new reports
+--            do not hide it again (to hide it later, write "hide")
+-- Nothing is ever deleted from the notebook of its owner.
+
+create table if not exists public.flags (
+  id            bigint      generated always as identity primary key,
+  created_at    timestamptz not null default now(),
+  user_id       uuid        not null default auth.uid() references auth.users on delete cascade, -- who reports
+  owner_id      uuid        not null references auth.users on delete cascade,                    -- whose content
+  experiment_id text        not null default '',  -- the reaction; '' = the person as a whole
+  reason        text        not null check (reason in ('spam', 'offensive', 'dangerous', 'copyright', 'personal', 'other')),
+  message       text        check (char_length(message) <= 1000),
+  verdict       text        check (verdict in ('hide', 'keep')),  -- written only by you, in Supabase
+  unique (user_id, owner_id, experiment_id)       -- one report per person and thing
+);
+
+-- From the app: only WRITE (and only these columns: not "verdict", not
+-- somebody else's "user_id"). Nobody reads them from the app.
+revoke all on public.flags from anon, authenticated;
+grant insert (owner_id, experiment_id, reason, message) on public.flags to authenticated;
+alter table public.flags enable row level security;
+
+drop policy if exists "flags: report" on public.flags;
+create policy "flags: report" on public.flags
+  for insert to authenticated
+  with check (
+    user_id = auth.uid() and owner_id <> auth.uid()          -- nobody reports himself
+    and (
+      (experiment_id <> '' and public.is_public_reaction(experiment_id, owner_id))  -- a public reaction
+      or (experiment_id = '' and exists (select 1 from public.profiles p where p.user_id = owner_id))  -- a person
+    ));
+
+-- Is this reaction hidden from Discover? (the reaction itself, or its author)
+create or replace function public.is_hidden(exp text, owner uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.flags f
+    where f.owner_id = owner and f.experiment_id in (exp, '')
+    group by f.experiment_id
+    having bool_or(f.verdict = 'hide')
+        or (not coalesce(bool_or(f.verdict = 'keep'), false)
+            and count(*) filter (where f.verdict is null) >= 3)   -- ← the "3 people" of above
+  )
+$$;
+revoke execute on function public.is_hidden(text, uuid) from public, anon, authenticated;
+
+-- Summary for you: one line per reaction or person reported, the newest
+-- first. Only visible in the Supabase panel (not from the app).
+create or replace view public.moderation_queue as
+  select f.owner_id, p.display_name as author, f.experiment_id,
+         (select i.data ->> 'title' from public.items i
+           where i.kind = 'experiment' and i.id = f.experiment_id and i.user_id = f.owner_id) as reaction,
+         count(*) as reports,
+         string_agg(distinct f.reason, ', ') as reasons,
+         max(f.verdict) as verdict,
+         public.is_hidden(coalesce(nullif(f.experiment_id, ''), '-'), f.owner_id) as hidden_now,
+         max(f.created_at) as last_report
+  from public.flags f
+  left join public.profiles p on p.user_id = f.owner_id
+  group by f.owner_id, p.display_name, f.experiment_id
+  order by max(f.created_at) desc;
+revoke all on public.moderation_queue from anon, authenticated;
+
 -- Search of public reactions. "search" looks in code, title, tags, procedure,
 -- compounds (name and SMILES) and the public name / institution of the author.
 -- "author" (optional) = only the reactions of that person.
@@ -568,6 +644,7 @@ language sql stable security definer set search_path = public as $$
   where auth.uid() is not null                       -- only with an account
     and i.kind = 'experiment' and not i.deleted and i.data ->> 'status' = 'done'
     and (author is null or i.user_id = author)
+    and not public.is_hidden(i.id, i.user_id)          -- (v0.22) moderation
     and (coalesce(btrim(search), '') = '' or position(lower(btrim(search)) in lower(concat_ws(' ',
           i.data ->> 'code', i.data ->> 'title', i.data ->> 'tags', i.data ->> 'procedure',
           p.display_name, p.institution,
@@ -658,6 +735,9 @@ revoke execute on function public.daily_limit() from public, anon, authenticated
 
 drop trigger if exists reports_daily on public.reports;
 create trigger reports_daily before insert on public.reports
+  for each row execute function public.daily_limit('20', 'user_id', 'uid');
+drop trigger if exists flags_daily on public.flags;            -- (v0.22) reports of content
+create trigger flags_daily before insert on public.flags
   for each row execute function public.daily_limit('20', 'user_id', 'uid');
 drop trigger if exists comments_daily on public.comments;
 create trigger comments_daily before insert on public.comments
