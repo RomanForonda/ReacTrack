@@ -748,9 +748,11 @@ td input {
 .arrow-line {
   position: relative;
   align-self: stretch;
-  height: 2px;
+  height: 0;
   margin: 0.3rem 8px 0.3rem 0;
-  background: var(--color-text);
+  /* A border, not a background: browsers leave backgrounds out when
+     printing, and the PDF showed only the head of the arrow */
+  border-top: 2px solid var(--color-text);
 }
 
 /* The arrow head: a triangle made with borders */
@@ -758,7 +760,7 @@ td input {
   content: "";
   position: absolute;
   right: -8px;
-  top: -5px;
+  top: -7px; /* centred on the 2 px line */
   border-left: 9px solid var(--color-text);
   border-top: 6px solid transparent;
   border-bottom: 6px solid transparent;
@@ -1452,9 +1454,19 @@ dialog {
   border-bottom: 1px solid #e5e7eb;
 }
 
+.report-table th {
+  text-align: left;
+}
+
 .report-table .number {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Yield of a product, below its name */
+.report-yield {
+  font-size: 0.75rem;
+  color: #15803d;
 }
 
 /* Vial labels: 6 × 3 cm, as many as fit on an A4 page */

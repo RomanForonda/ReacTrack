@@ -1,0 +1,196 @@
+A
+# v0.23: the library of reactions of the automatic product (reactions.js).
+# Every rule is applied to example reactants and the structure it gives is
+# compared with the one a chemist would draw.
+# expect limpio
+(() => {
+  localStorage.clear();
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-splash', 'no');
+  setTimeout(() => location.reload(), 50);
+  return 'limpio';
+})()
+----
+A
+# Multicomponent, radical and carbohydrate reactions
+# expect "wrong":[]
+# expect "checked":28
+(async () => {
+  await new Promise(r => setTimeout(r, 2500));
+  window.__check = async (cases) => {
+    const RDKit = await loadRDKit();
+    const same = (a, b) => {
+      const x = RDKit.get_mol(a), y = RDKit.get_mol(b);
+      const equal = x && y && x.is_valid() && y.is_valid() && x.get_smiles() === y.get_smiles();
+      x?.delete?.(); y?.delete?.();
+      return equal;
+    };
+    const wrong = [];
+    for (const [id, reactants, expected] of cases) {
+      const template = REACTION_TEMPLATES.find(x => x.id === id);
+      if (!template) { wrong.push(id + ': the rule is not in the library'); continue; }
+      let products = [];
+      try { products = await predictProducts(template, reactants); }
+      catch (error) { wrong.push(id + ': ' + error.message); continue; }
+      if (!products.length) { wrong.push(id + ': no product'); continue; }
+      if (!same(products[0], expected)) wrong.push(id + ': ' + products[0]);
+    }
+    return JSON.stringify({ wrong, checked: cases.length });
+  };
+  return window.__check([
+    ['knoevenagel', ['O=Cc1ccccc1', 'CC(=O)CC(=O)OCC'], 'CCOC(=O)C(=Cc1ccccc1)C(C)=O'],
+    ['ugi', ['CC(C)C=O', 'NCc1ccccc1', 'CC(C)C(=O)O', 'CC(C)(C)[N+]#[C-]'],
+      'CC(C)C(=O)N(Cc1ccccc1)C(C(=O)NC(C)(C)C)C(C)C'],
+    ['passerini', ['CC(C)C=O', 'CC(C)C(=O)O', 'CC(C)(C)[N+]#[C-]'],
+      'CC(C)C(=O)OC(C(=O)NC(C)(C)C)C(C)C'],
+    ['biginelli', ['O=Cc1ccccc1', 'CCOC(=O)CC(C)=O', 'NC(N)=O'], 'CCOC(=O)C1=C(C)NC(=O)NC1c1ccccc1'],
+    ['mannich', ['O=Cc1ccccc1', 'NCc1ccccc1', 'CC(=O)CC'], 'CC(=O)C(C)C(NCc1ccccc1)c1ccccc1'],
+    ['strecker', ['O=Cc1ccccc1', 'NCc1ccccc1', 'C[Si](C)(C)C#N'], 'N#CC(NCc1ccccc1)c1ccccc1'],
+    ['a3coupling', ['O=Cc1ccccc1', 'NCc1ccccc1', 'C#Cc1ccccc1'], 'C(#CC(NCc1ccccc1)c1ccccc1)c1ccccc1'],
+    ['petasis', ['O=Cc1ccccc1', 'NCc1ccccc1', 'OB(O)c1ccccc1'], 'c1ccc(CNC(c2ccccc2)c2ccccc2)cc1'],
+    ['kabachnik', ['O=Cc1ccccc1', 'NCc1ccccc1', 'COP(=O)OC'], 'COP(=O)(OC)C(NCc1ccccc1)c1ccccc1'],
+    ['gbb', ['Nc1ccccn1', 'O=Cc1ccccc1', 'CC(C)(C)[N+]#[C-]'], 'CC(C)(C)Nc1c(-c2ccccc2)nc2ccccn12'],
+    ['povarov', ['Nc1ccccc1', 'O=Cc1ccccc1', 'C=COCC'], 'CCOC1CC(c2ccccc2)Nc2ccccc21'],
+    ['hantzschThiazole', ['CC(=O)CBr', 'NC(=S)c1ccccc1'], 'Cc1csc(-c2ccccc2)n1'],
+    ['minisci', ['c1ccc2ncccc2c1', 'CC(C)C(=O)O'], 'CC(C)c1ccc2ccccc2n1'],
+    ['bartonMcCombie', ['CCCCO'], 'CCCC'],
+    ['bartonDecarboxylation', ['CC(C)C(=O)O'], 'CCC'],
+    ['atra', ['C=CCCCC', 'CCCCI'], 'CCCCCC(I)CCCC'],
+    ['benzylicBromination', ['Cc1ccccc1'], 'BrCc1ccccc1'],
+    ['glycosylation', ['CC(=O)OCC1OC(OC(=N)C(Cl)(Cl)Cl)C(O)C(O)C1O', 'CCCCO'],
+      'CCCCOC1OC(COC(C)=O)C(O)C(O)C1O'],
+    ['acetylation', ['OCC(O)C(O)CO'], 'CC(=O)OCC(OC(C)=O)C(COC(C)=O)OC(C)=O'],
+    ['zemplen', ['CCCCOC(C)=O'], 'CCCCO'],
+    ['benzylidene', ['OCC(O)C(O)CO', 'O=Cc1ccccc1'], 'OCC1OC(c2ccccc2)OCC1O'],
+    ['acetonide', ['OCC(O)CCC', 'CC(C)=O'], 'CCCC1COC(C)(C)O1'],
+    ['benzylProtection', ['CCCCO'], 'CCCCOCc1ccccc1'],
+    ['debenzylation', ['CCCCOCc1ccccc1'], 'CCCCO'],
+    ['silylProtection', ['CCCCO'], 'CCCCO[Si](C)(C)C(C)(C)C'],
+    ['silylDeprotection', ['CCCCO[Si](C)(C)C(C)(C)C'], 'CCCCO'],
+    ['vorbruggen', ['CC(=O)OCC1OC(OC(C)=O)C(O)C(O)C1O', 'O=c1cc[nH]c(=O)[nH]1'],
+      'CC(=O)OCC1OC(n2ccc(=O)[nH]c2=O)C(O)C(O)C1O'],
+    ['nativeLigation', ['CC(=O)SCCC(=O)O', 'NC(CS)C(=O)O'], 'CC(=O)NC(CS)C(=O)O'],
+  ]);
+})()
+----
+A
+# Ethers, thiols, boron and phosphorus
+# expect "wrong":[]
+# expect "checked":28
+(async () => window.__check([
+  ['williamson', ['Oc1ccccc1', 'CCCCBr'], 'CCCCOc1ccccc1'],
+  ['epoxidation', ['C=CCCCC'], 'CCCCC1CO1'],
+  ['epoxideOpening', ['C1OC1CCC', 'NCc1ccccc1'], 'CCCC(O)CNCc1ccccc1'],
+  ['appel', ['CCCCO'], 'CCCCBr'],
+  ['tosylation', ['CCCCO'], 'CCCCOS(=O)(=O)c1ccc(C)cc1'],
+  ['thioether', ['SCc1ccccc1', 'CCCCBr'], 'CCCCSCc1ccccc1'],
+  ['thiolFromHalide', ['CCCCBr'], 'CCCCS'],
+  ['thiolEne', ['SCc1ccccc1', 'C=CCCCC'], 'CCCCCCSCc1ccccc1'],
+  ['thiolMichael', ['SCc1ccccc1', 'C=CC(C)=O'], 'CC(=O)CCSCc1ccccc1'],
+  ['maleimide', ['SCc1ccccc1', 'O=C1NC(=O)C=C1'], 'O=C1CC(SCc2ccccc2)C(=O)N1'],
+  ['disulfide', ['SCc1ccccc1', 'SCCO'], 'OCCSSCc1ccccc1'],
+  ['thioacetateHydrolysis', ['CC(=O)SCCCC'], 'CCCCS'],
+  ['sulfideOxidation', ['CSCc1ccccc1'], 'CS(=O)Cc1ccccc1'],
+  ['miyauraBorylation', ['Brc1ccc(C)cc1'], 'Cc1ccc(B2OC(C)(C)C(C)(C)O2)cc1'],
+  ['chBorylation', ['Cc1ccccc1'], 'Cc1cccc(B2OC(C)(C)C(C)(C)O2)c1'],
+  ['hydroboration', ['C=CCCCC'], 'CCCCCCB1OC(C)(C)C(C)(C)O1'],
+  ['chanLam', ['OB(O)c1ccccc1', 'NCc1ccccc1'], 'c1ccc(CNc2ccccc2)cc1'],
+  ['matteson', ['CC1(C)OB(c2ccccc2)OC1(C)C'], 'CC1(C)OB(Cc2ccccc2)OC1(C)C'],
+  ['boronOxidation', ['OB(O)c1ccccc1'], 'Oc1ccccc1'],
+  ['trifluoroborate', ['OB(O)c1ccccc1'], 'F[B-](F)(F)c1ccccc1'],
+  ['pinacolEster', ['OB(O)c1ccccc1'], 'CC1(C)OB(c2ccccc2)OC1(C)C'],
+  ['amiditeCoupling', ['CCOP(OCCC#N)N(C(C)C)C(C)C', 'CCCCO'], 'CCCCOP(OCC)OCCC#N'],
+  ['phosphiteOxidation', ['CCOP(OCC)OCC'], 'CCOP(=O)(OCC)OCC'],
+  ['cyanoethylRemoval', ['CCOP(=O)(OCC)OCCC#N'], 'CCOP(=O)(O)OCC'],
+  ['phosphorylation', ['CCCCO'], 'CCCCOP(=O)(O)O'],
+  ['arbuzov', ['CCCCBr', 'CCOP(OCC)OCC'], 'CCCCP(=O)(OCC)OCC'],
+  ['michaelisBecker', ['COP(=O)OC', 'CCCCBr'], 'CCCCP(=O)(OC)OC'],
+  ['pudovik', ['COP(=O)OC', 'O=Cc1ccccc1'], 'COP(=O)(OC)C(O)c1ccccc1'],
+]))()
+----
+A
+# Peptides, nucleotides, SuFEx, bioorthogonal and skeletal editing
+# expect "wrong":[]
+# expect "checked":22
+(async () => window.__check([
+  ['fmocProtection', ['NCc1ccccc1'], 'O=C(NCc1ccccc1)OCC1c2ccccc2-c2ccccc21'],
+  ['fmocDeprotection', ['O=C(OCC1c2ccccc2-c2ccccc21)NCc1ccccc1'], 'NCc1ccccc1'],
+  ['cbzProtection', ['NCc1ccccc1'], 'O=C(NCc1ccccc1)OCc1ccccc1'],
+  ['cbzDeprotection', ['O=C(OCc1ccccc1)NCc1ccccc1'], 'NCc1ccccc1'],
+  ['dmtProtection', ['CCCCO'], 'CCCCOC(c1ccccc1)(c1ccc(OC)cc1)c1ccc(OC)cc1'],
+  ['dmtDeprotection', ['COc1ccc(C(OCCCC)(c2ccccc2)c2ccc(OC)cc2)cc1'], 'CCCCO'],
+  ['phosphoniumSalt', ['CCCCBr', 'c1ccc(P(c2ccccc2)c2ccccc2)cc1'],
+    'CCCC[P+](c1ccccc1)(c1ccccc1)c1ccccc1'],
+  ['phosphineOxideReduction', ['O=P(c1ccccc1)(c1ccccc1)c1ccccc1'],
+    'c1ccc(P(c2ccccc2)c2ccccc2)cc1'],
+  ['sufex', ['O=S(=O)(F)c1ccccc1', 'Oc1ccccc1'], 'O=S(=O)(Oc1ccccc1)c1ccccc1'],
+  ['fluorosulfate', ['Oc1ccccc1'], 'O=S(=O)(F)Oc1ccccc1'],
+  ['sulfonamide', ['O=S(=O)(Cl)c1ccccc1', 'NCc1ccccc1'], 'O=S(=O)(NCc1ccccc1)c1ccccc1'],
+  ['sulfonylFluoride', ['O=S(=O)(Cl)c1ccccc1'], 'O=S(=O)(F)c1ccccc1'],
+  ['spaac', ['CCCN=[N+]=[N-]', 'C1CCCC#CCC1'], 'CCCn1nnc2c1CCCCCC2'],
+  ['iedda', ['c1ccc(-c2nnc(-c3ccccc3)nn2)cc1', 'C1CCC=CCCC1'],
+    'c1ccc(C2=NN=C(c3ccccc3)C3CCCCCCC23)cc1'],
+  ['staudingerLigation', ['CCCN=[N+]=[N-]', 'CC(=O)SCCC(=O)O'], 'CCCNC(C)=O'],
+  ['oximeLigation', ['O=Cc1ccccc1', 'NOCc1ccccc1'], 'C(=NOCc1ccccc1)c1ccccc1'],
+  ['hydrazoneLigation', ['O=Cc1ccccc1', 'NNC(=O)c1ccccc1'], 'O=C(NN=Cc1ccccc1)c1ccccc1'],
+  ['nitrogenDeletion', ['CCCNCc1ccccc1'], 'CCCCc1ccccc1'],
+  ['nitrogenInsertion', ['CC(=O)CC'], 'CCNC(C)=O'],
+  ['carbonInsertion', ['c1cc[nH]c1'], 'c1ccncc1'],
+  ['carbonDeletion', ['c1ccncc1'], 'c1cc[nH]c1'],
+  ['oxygenToNitrogen', ['c1ccoc1', 'NCc1ccccc1'], 'c1ccc(Cn2cccc2)cc1'],
+]))()
+----
+A
+# Every rule of the library has its name in both languages and a rule that
+# RDKit understands
+# expect "untranslated":[]
+# expect "broken":[]
+# expect "repeated":[]
+(async () => {
+  const RDKit = await loadRDKit();
+  const untranslated = [], broken = [], repeated = [], seen = new Map();
+  for (const template of REACTION_TEMPLATES) {
+    if (t('reaction.' + template.id) === 'reaction.' + template.id) untranslated.push(template.id);
+    for (const smarts of template.smarts) {
+      let rxn = null;
+      try { rxn = RDKit.get_rxn(smarts); } catch (error) { rxn = null; }
+      if (!rxn) broken.push(template.id);
+      rxn?.delete?.();
+    }
+    for (const name of [...template.names.en, ...template.names.es]) {
+      const other = seen.get(name);
+      if (other && other !== template.id) repeated.push(name + ': ' + other + '/' + template.id);
+      seen.set(name, template.id);
+    }
+  }
+  return JSON.stringify({ untranslated, broken, repeated, total: REACTION_TEMPLATES.length });
+})()
+----
+A
+# In the editor: writing "Ugi" and pressing the button writes the product
+# expect "productSmiles":"CC(C)C(=O)N(Cc1ccccc1)C(C(=O)NC(C)(C)C)C(C)C"
+# expect "status":"Producto sugerido"
+(async () => {
+  pubchemFromSmiles = async () => null; // no internet in the tests
+  document.querySelector('.sidebar-new').click();
+  await new Promise(r => setTimeout(r, 600));
+  componentsBody.innerHTML = '';
+  for (const smiles of ['CC(C)C=O', 'NCc1ccccc1', 'CC(C)C(=O)O', 'CC(C)(C)[N+]#[C-]']) {
+    const row = addComponentRow({ role: 'reactant', smiles });
+    updateFromSmiles(row);
+  }
+  const box = document.querySelector('fieldset[data-section="scheme"]');
+  if (box.classList.contains('folded')) box.querySelector('.section-toggle').click();
+  form.elements.reactionType.value = 'Ugi';
+  document.getElementById('btn-predict-product').click();
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 300));
+    if (!document.getElementById('btn-predict-product').disabled) break;
+  }
+  const product = [...componentsBody.rows].find(r => r.dataset.role === 'product');
+  return JSON.stringify({
+    productSmiles: product?.querySelector('.c-smiles').value,
+    mw: product?.querySelector('.c-mw').value,
+    status: document.getElementById('reaction-status').textContent.slice(0, 17),
+  });
+})()

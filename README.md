@@ -51,7 +51,7 @@
 | 📓 | **Notebooks** | One notebook per project, each with its own code (`LIG-001`, `LIG-002`…). You can filter them by status or tag. |
 | ⚗️ | **Reactions** | Each reaction has its scheme, conditions, procedure, purification and notes. Timers with an alarm can write the time straight into the procedure. |
 | 🧪 | **Reagents table** | Add a compound by name or CAS number, and PubChem fills in the MW, formula, structure and GHS pictograms. Type one quantity and the rest is calculated, including purity, density and solution concentration. Products show their yield. |
-| ✏️ | **Structures** | Draw molecules with your finger or mouse. Type the name of the reaction (Suzuki, amide coupling…) and the app suggests the product. |
+| ✏️ | **Structures** | Draw molecules with your finger or mouse. Type the name of the reaction and the app suggests the product: it knows more than 100, from Suzuki and amide couplings to multicomponent, carbohydrate, peptide, nucleotide, boron, phosphorus, SuFEx, bioorthogonal and skeletal-editing reactions. |
 | 📈 | **Characterization** | Attach NMR, IR, MS and HPLC spectra, ChemDraw files, papers and photos. Raw NMR folders are packed automatically. |
 | 🔗 | **Synthetic route** | Reactions are linked when the product of one is the reactant of the next, and you can start the next step with one tap. |
 | 🔍 | **Search** | Search all your notebooks by text or **substructure**, either drawn or as SMILES/SMARTS. |

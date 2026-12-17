@@ -22,7 +22,7 @@
 // message sent with the "Send feedback" button, so a problem can be
 // placed in the right version. Change it when you publish a new version
 // (and the VERSION of sw.js too).
-const APP_VERSION = 'v0.22';
+const APP_VERSION = 'v0.23';
 
 const SYNC_CONFIG = {
   url: 'https://ugbbdtnytynhrqqxwwvl.supabase.co', // (if you change it, change it also in the security line of index.html)

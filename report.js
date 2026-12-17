@@ -50,13 +50,25 @@ function componentsTable(exp) {
   const header = create('tr');
   for (const key of ['components.compound', 'components.role']) header.append(create('th', '', t(key)));
   for (const text of ['MW', ...(withPurity ? ['%'] : []), 'mg', 'mmol', 'eq', 'mL']) {
-    header.append(create('th', '', text));
+    // class "number" on the title too: right-aligned above its values
+    header.append(create('th', 'number', text));
   }
   if (withGhs) header.append(create('th', '', 'GHS'));
   table.append(header);
   for (const c of components) {
     const row = create('tr');
-    row.append(create('td', '', c.name || c.smiles), create('td', '', t('role.' + c.role)));
+    const nameCell = create('td', '', c.name || c.smiles);
+    // Products: yield and theoretical mass below the name, as in the
+    // editor ("Yield 86.8 % · theor. 168.2 mg")
+    if (c.role === 'product') {
+      const yieldPercent = componentYield(c); // (components.js)
+      const theory = theoreticalMass(c, parseFloat(exp.scale));
+      const texts = [];
+      if (Number.isFinite(yieldPercent)) texts.push(t('components.yield', { value: yieldPercent.toFixed(1) }));
+      if (Number.isFinite(theory)) texts.push(t('components.theory', { value: formatNumber(theory, 1) }));
+      if (texts.length) nameCell.append(create('div', 'report-yield', texts.join(' · ')));
+    }
+    row.append(nameCell, create('td', '', t('role.' + c.role)));
     const purity = purityFactor(c) < 1 ? c.purity : '';
     for (const value of [c.mw, ...(withPurity ? [purity] : []), c.mass, c.mmol, c.equiv, c.volume]) {
       row.append(create('td', 'number', value));

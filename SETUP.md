@@ -169,6 +169,46 @@ Reports are read **only by you**, in Supabase → **Table editor**:
 Something reported by **3 different people** is hidden by itself until you
 decide. Nothing is ever deleted from the notebook of its owner.
 
+### The automatic product (no setup)
+
+In the **Reaction scheme** section there is a field **Reaction type**. Write
+“Suzuki”, “acoplamiento amida”, “Ugi”, “glicosilación”… and the app applies
+the rule of that reaction to the **reactants** of the table (they need a
+structure) and writes the product, with its formula, its MW and its name if
+PubChem knows it. It is a **suggestion**: side products, regiochemistry and
+stereochemistry are not predicted, so it is always checked by the chemist.
+
+The app knows **more than 100 reactions**, in these families: cross-couplings,
+amides and esters, oxidations and reductions, cycloadditions, rearrangements,
+**multicomponent** (Ugi, Passerini, Biginelli, Mannich, Strecker, A3, Petasis,
+Kabachnik-Fields, Groebke-Blackburn-Bienaymé, Povarov, Hantzsch), **radical**
+(Giese, Minisci, Barton-McCombie, ATRA, NBS), **carbohydrates** (glycosylation
+with four kinds of donor, acetylation, Zemplén, benzylidene, acetonide, benzyl
+and silyl protection), **ethers and epoxides**, **thiols and thioethers**,
+**organoboron** (Miyaura, C–H borylation, hydroboration, Chan-Lam, Matteson),
+**peptides** (Fmoc, Cbz, native chemical ligation), **nucleosides and
+nucleotides** (Vorbrüggen, DMT, phosphoramidite, oxidation with I₂),
+**organophosphorus** (Arbuzov, Michaelis-Becker, Pudovik, phosphonium salts),
+**SuFEx** and sulfonamides, **bioorthogonal** (SPAAC, tetrazine/IEDDA,
+Staudinger, oxime and hydrazone ligation) and **skeletal editing** (deleting
+or inserting one nitrogen or one carbon, O → N swap).
+
+They are a list at the top of `reactions.js`. To add one of your own, copy a
+block, write the names people would type (English and Spanish) and its rule
+(a “reaction SMARTS”: `reactant1.reactant2 >> product`), and add its name to
+`i18n.js` (`reaction.<id>`). Two things to remember when writing a rule:
+
+- Whatever the rule **writes down on the left is taken away** unless it also
+  appears on the right. That is how a group is removed; but it also means that
+  the methyls of an acetone, if they are written, disappear from the product.
+  To ask for them without writing them down, use `$(…)`: `[CX3;$(C([CH3])[CH3]):5]`.
+- `repeat: true` applies the rule again to its own product until nothing
+  changes: that is how a reagent that touches **every** group works
+  (acetylating all the OH of a sugar, taking off all the silyls…).
+
+The suite `tests/suites/17-reaction-library.txt` checks every rule against the
+structure a chemist would draw. Add yours there too.
+
 ## How the code is organized
 
 | File             | What it contains                                             |
