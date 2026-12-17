@@ -28,6 +28,7 @@ const ICON_PATHS = {
   partial: 'M3 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0',   // partly (a wave "~")
   cross:   'M6 6l12 12 M18 6L6 18',               // it did not work
   pin:     'M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z M12 7a3 3 0 1 1 0 6a3 3 0 1 1 0-6z', // place (inventory)
+  search:  'M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14z M20 20l-4-4',            // search / empty screens
 };
 
 // The SVG of an icon as HTML text (only for templates written by us)

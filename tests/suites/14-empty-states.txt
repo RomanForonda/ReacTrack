@@ -1,0 +1,120 @@
+A
+# v0.20: a brand new app, with nothing inside
+# expect A sembrado
+(async () => {
+  localStorage.clear();
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-splash', 'no');
+  setTimeout(() => location.reload(), 50);
+  return 'A sembrado';
+})()
+----
+A
+# The empty notebook explains what a reaction keeps, and offers the button
+# expect "title":"Aquí irán tus reacciones"
+# expect "button":"+ Nueva reacción"
+# expect "icon":true
+# expect "opensEditor":"view-editor"
+(async () => {
+  await new Promise(r => setTimeout(r, 1200));
+  const box = document.getElementById('empty-message');
+  const visible = !box.hidden;
+  const title = box.querySelector('h3').textContent;
+  const text = box.querySelector('p').textContent;
+  const button = box.querySelector('button').textContent;
+  box.querySelector('button').click();
+  await new Promise(r => setTimeout(r, 600));
+  const opensEditor = activeView;
+  document.getElementById('btn-back').click();
+  await new Promise(r => setTimeout(r, 400));
+  return JSON.stringify({ visible, title, textLength: text.length, button, icon: Boolean(box.querySelector('svg')), opensEditor });
+})()
+----
+A
+# The inventory, empty: it tells you what it is for and how it is filtered
+# expect "title":"Lo que tienes en la estantería"
+# expect "button":"+ Añadir compuesto"
+# expect "aminaExample":true
+(async () => {
+  showView('view-inventory');
+  await new Promise(r => setTimeout(r, 600));
+  const box = document.getElementById('inventory-empty');
+  return JSON.stringify({
+    visible: !box.hidden,
+    title: box.querySelector('h3').textContent,
+    button: box.querySelector('button').textContent,
+    aminaExample: box.querySelector('p').textContent.includes('amina'),
+    noMatchesHidden: document.getElementById('inventory-no-matches').hidden,
+  });
+})()
+----
+A
+# The search, before typing: it says that it also searches by structure
+# expect "title":"Busca en todos los cuadernos"
+# expect "substructure":true
+# expect "noButton":true
+(async () => {
+  showView('view-search');
+  await new Promise(r => setTimeout(r, 700));
+  const box = document.getElementById('search-empty');
+  return JSON.stringify({
+    visible: !box.hidden,
+    title: box.querySelector('h3').textContent,
+    substructure: box.querySelector('p').textContent.includes('subestructura'),
+    noButton: box.querySelector('button') === null,
+  });
+})()
+----
+A
+# With a reaction inside: the empty screens go away, and the filters find nothing
+# expect "emptyGone":true
+# expect "searchEmptyGone":true
+# expect "noMatchesTitle":"Nada con estos filtros"
+# expect "backToAll":1
+(async () => {
+  const now = new Date().toISOString();
+  experiments.push({ id: 'exp-1', notebookId: currentNotebook().id, code: 'EXP-001', title: 'Prueba', date: '2026-12-16', status: 'running', components: [], attachments: [], created: now, modified: now });
+  saveExperiments();
+  showView('view-notebook');
+  await new Promise(r => setTimeout(r, 500));
+  const emptyGone = document.getElementById('empty-message').hidden;
+  // a filter that nothing matches
+  document.getElementById('notebook-filter-status').value = 'done';
+  document.getElementById('notebook-filter-status').dispatchEvent(new Event('change'));
+  await new Promise(r => setTimeout(r, 400));
+  const box = document.getElementById('no-matches');
+  const noMatchesTitle = box.querySelector('h3').textContent;
+  const cardsWhileFiltering = document.querySelectorAll('#experiment-list .card').length;
+  box.querySelector('button').click(); // "Show them all"
+  await new Promise(r => setTimeout(r, 400));
+  showView('view-search');
+  await new Promise(r => setTimeout(r, 700));
+  return JSON.stringify({
+    emptyGone, noMatchesTitle, cardsWhileFiltering,
+    backToAll: document.querySelectorAll('#experiment-list .card').length,
+    searchEmptyGone: document.getElementById('search-empty').hidden,
+  });
+})()
+----
+A
+# In English too (the texts are in i18n.js, not written into the page)
+# expect "title":"Your reactions go here"
+# expect "inventory":"What you have on the shelf"
+(async () => {
+  document.getElementById('language-select').value = 'en';
+  document.getElementById('language-select').dispatchEvent(new Event('change'));
+  await new Promise(r => setTimeout(r, 600));
+  showView('view-inventory');
+  await new Promise(r => setTimeout(r, 400));
+  const inventory = document.getElementById('inventory-empty').querySelector('h3').textContent;
+  showView('view-notebook');
+  await new Promise(r => setTimeout(r, 400));
+  document.getElementById('notebook-filter-status').value = 'done';
+  document.getElementById('notebook-filter-status').dispatchEvent(new Event('change'));
+  await new Promise(r => setTimeout(r, 400));
+  return JSON.stringify({
+    inventory,
+    noMatches: document.getElementById('no-matches').querySelector('h3').textContent,
+    title: document.getElementById('empty-message').querySelector('h3').textContent,
+  });
+})()

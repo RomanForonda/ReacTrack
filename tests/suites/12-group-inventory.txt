@@ -1,0 +1,202 @@
+A
+# v0.20: Ana, owner of a shared notebook, with a bottle in the group inventory
+# expect A sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ana', email: 'ana@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-splash', 'no');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-grupo', name: 'Grupo Suzuki', prefix: 'SUZ', description: '', created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-grupo');
+  localStorage.setItem('reactrack-inventory', JSON.stringify([
+    // of the group: it carries the id of the shared notebook
+    { id: 'inv-tol', notebookId: 'nb-grupo', name: 'Tolueno', cas: '108-88-3', smiles: 'Cc1ccccc1', formula: 'C7H8', mw: '92.14', amount: '150', minAmount: '200', unit: 'mL', location: 'Disolventes', created: now, modified: now },
+    // mine alone
+    { id: 'inv-mio', name: 'Mi catalizador secreto', smiles: 'CC(C)P(C(C)C)C(C)C', amount: '2', unit: 'g', location: 'Mi cajón', created: now, modified: now },
+  ]));
+  setTimeout(() => location.reload(), 50);
+  return 'A sembrado';
+})()
+----
+A
+# Ana shares the notebook with Ben as member
+# expect "members":1
+# expect "error":""
+(async () => {
+  await new Promise(r => setTimeout(r, 3000));
+  openShareDialog(findNotebook('nb-grupo'));
+  await new Promise(r => setTimeout(r, 500));
+  document.getElementById('invite-email').value = 'ben@lab.dk';
+  document.getElementById('invite-role').value = 'member';
+  document.getElementById('btn-invite').click();
+  await new Promise(r => setTimeout(r, 2500));
+  document.getElementById('btn-close-share').click();
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ members: cloud.members.length, invitations: cloud.invitations.length, error: syncError });
+})()
+----
+A
+# The two inventories are apart, and the group one says it is running out
+# expect "mine":["Mi catalizador secreto"]
+# expect "group":["Tolueno"]
+# expect "notice":"⚠ 1 se están acabando
+# expect "lowBadge":1
+(async () => {
+  showView('view-inventory');
+  await new Promise(r => setTimeout(r, 600));
+  const place = document.getElementById('inventory-place');
+  const names = () => [...document.querySelectorAll('#inventory-list .card-header strong')].map(e => e.textContent);
+  place.value = '';
+  place.dispatchEvent(new Event('change'));
+  const mine = names();
+  const options = [...place.options].map(o => o.textContent);
+  place.value = 'nb-grupo';
+  place.dispatchEvent(new Event('change'));
+  await new Promise(r => setTimeout(r, 300));
+  return JSON.stringify({
+    mine, group: names(), options,
+    notice: document.getElementById('inventory-low-notice').textContent,
+    lowBadge: document.querySelectorAll('#inventory-list .badge-low').length,
+  });
+})()
+----
+A
+# The notice works as a filter, and clearing the filters undoes it
+# expect "whileFiltering":["Tolueno"]
+# expect "after":["Tolueno"]
+(async () => {
+  const names = () => [...document.querySelectorAll('#inventory-list .card-header strong')].map(e => e.textContent);
+  document.getElementById('inventory-low-notice').click();
+  await new Promise(r => setTimeout(r, 200));
+  const whileFiltering = names();
+  const text = document.getElementById('inventory-low-notice').textContent;
+  document.getElementById('btn-clear-inventory-filters').click();
+  await new Promise(r => setTimeout(r, 200));
+  return JSON.stringify({ whileFiltering, text, after: names() });
+})()
+----
+B
+# Ben, member of the notebook, accepts the invitation
+# expect B sembrado
+(async () => {
+  localStorage.clear();
+  localStorage.setItem('mock-session', JSON.stringify({ user: { id: 'u-ben', email: 'ben@lab.dk' } }));
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-splash', 'no');
+  setTimeout(() => location.reload(), 50);
+  return 'B sembrado';
+})()
+----
+B
+# Ben accepts the invitation and is in the notebook
+# expect "roles":{"nb-grupo":"member"}
+(async () => {
+  await new Promise(r => setTimeout(r, 4000));
+  document.querySelector('#sidebar-invitation-list .btn-primary').click();
+  await new Promise(r => setTimeout(r, 3000));
+  return JSON.stringify({ roles: syncState.roles, nbs: notebooks.map(n => n.name) });
+})()
+----
+B
+# Ben sees the inventory of the group, and NOT Ana's personal one
+# expect "group":["Tolueno"]
+# expect "mine":[]
+# expect "addedBy":true
+(async () => {
+  await new Promise(r => setTimeout(r, 4000));
+  showView('view-inventory');
+  await new Promise(r => setTimeout(r, 600));
+  const place = document.getElementById('inventory-place');
+  const names = () => [...document.querySelectorAll('#inventory-list .card-header strong')].map(e => e.textContent);
+  place.value = '';
+  place.dispatchEvent(new Event('change'));
+  const mine = names();
+  place.value = 'nb-grupo';
+  place.dispatchEvent(new Event('change'));
+  await new Promise(r => setTimeout(r, 300));
+  return JSON.stringify({
+    mine, group: names(),
+    addedBy: document.getElementById('inventory-list').innerText.includes('apuntado por'),
+    all: inventory.map(i => i.name),
+  });
+})()
+----
+B
+# Ben refills Ana’s bottle: a member may change a shared bottle
+# expect "saved":true
+# expect "amount":"800"
+# expect "error":""
+(async () => {
+  const bottle = inventory.find(i => i.id === 'inv-tol');
+  openInventoryDialog(bottle);
+  await new Promise(r => setTimeout(r, 300));
+  const readOnly = inventoryForm.elements.amount.readOnly;
+  inventoryForm.elements.amount.value = '800';
+  const saved = saveInventoryItem();
+  document.getElementById('inventory-dialog').close();
+  await new Promise(r => setTimeout(r, 3000));
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  const row = cloud.items.find(i => i.kind === 'inventory' && i.id === 'inv-tol');
+  return JSON.stringify({ readOnly, saved, amount: row?.data.amount, owner: row?.user_id, error: syncError });
+})()
+----
+A
+# Ana sees on her device that there are 800 mL left, written by Ben
+# expect "amount":"800"
+# expect "lowBadge":0
+(async () => {
+  await new Promise(r => setTimeout(r, 4000));
+  showView('view-inventory');
+  await new Promise(r => setTimeout(r, 600));
+  return JSON.stringify({
+    amount: inventory.find(i => i.id === 'inv-tol')?.amount,
+    lowBadge: document.querySelectorAll('#inventory-list .badge-low').length,
+    notice: document.getElementById('inventory-low-notice').hidden,
+  });
+})()
+----
+A
+# Ana makes Ben a reader: now he only looks at the group inventory
+# expect "role":"reader"
+(async () => {
+  openShareDialog(findNotebook('nb-grupo'));
+  await new Promise(r => setTimeout(r, 800));
+  const select = document.querySelector('#member-list select');
+  select.value = 'reader';
+  select.dispatchEvent(new Event('change'));
+  await new Promise(r => setTimeout(r, 2000));
+  document.getElementById('btn-close-share').click();
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({ role: cloud.members.find(m => m.user_id === 'u-ben')?.role });
+})()
+----
+B
+# As a reader: no "+ Add compound", the window is locked and the cloud refuses
+# expect "addHidden":true
+# expect "readOnly":true
+# expect "saveHidden":true
+# expect "cloudAmount":"800"
+(async () => {
+  await new Promise(r => setTimeout(r, 4000));
+  showView('view-inventory');
+  await new Promise(r => setTimeout(r, 600));
+  const addHidden = document.getElementById('btn-new-inventory').hidden;
+  const bottle = inventory.find(i => i.id === 'inv-tol');
+  openInventoryDialog(bottle);
+  await new Promise(r => setTimeout(r, 300));
+  const readOnly = inventoryForm.elements.amount.readOnly;
+  const saveHidden = inventoryForm.querySelector('[type="submit"]').hidden;
+  const status = document.getElementById('inventory-status').textContent;
+  document.getElementById('inventory-dialog').close();
+  // even forcing it by hand, the cloud does not let it through
+  bottle.amount = '1';
+  bottle.modified = new Date().toISOString();
+  saveInventory();
+  await new Promise(r => setTimeout(r, 3000));
+  const cloud = await (await fetch('/__cloud?x=' + Math.random())).json();
+  return JSON.stringify({
+    addHidden, readOnly, saveHidden, status: status.slice(0, 30),
+    cloudAmount: cloud.items.find(i => i.kind === 'inventory' && i.id === 'inv-tol')?.data.amount,
+  });
+})()

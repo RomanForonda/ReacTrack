@@ -59,6 +59,10 @@ Live version: https://romanforonda.github.io/ReacTrack/
 - **Send feedback**: report a problem or ask for something from inside the app.
 - **Privacy**: a plain note in ⚙️ Settings saying what is kept, where and who
   sees it, and a button to **erase the account and all its data**.
+- **Group inventory**: besides your own, one inventory per shared notebook.
+  Everybody in the group writes it down (a reader only looks), so whoever
+  takes the last 20 mL says so. Each bottle can warn when it is **running
+  out**, and a reaction can **subtract what it used** from the inventory.
 
 ## Version history
 
@@ -151,6 +155,16 @@ Live version: https://romanforonda.github.io/ReacTrack/
   European Union), who can see it and what is sent to PubChem, and a button
   **“Delete my account and my data”** that really erases everything from the
   cloud (it offers a backup first and asks you to type your e-mail).
+- **v0.20** – The inventory can now be **of the group**: besides “Mine (only
+  me)” there is one inventory per shared notebook, and everybody in it writes
+  it down, not only whoever bought the bottle (a reader only looks). Each
+  bottle can say **“warn me below …”**, and the ones that are running out are
+  shown with a notice that works as a filter. In the ⋯ menu of a reaction,
+  **“Subtract from inventory”** takes out of each bottle what that reaction
+  used (mg → g, mL → L), finding it by CAS number, name or structure.
+  And every empty list (notebook, inventory, search) now has an **empty
+  screen** that says what that place is for and offers the button that fills
+  it, instead of one grey line.
 
 ## Cloud sync (one-time setup)
 
@@ -275,6 +289,17 @@ and with it go its notebooks, reactions, inventory, reports and files. Until
 the file is run the button says that it is not set up yet, and the inventory
 stays only in each device.
 
+### The inventory of a group (one more step)
+
+9. **SQL Editor → New query**: paste all of `supabase-group-inventory.sql`
+   and press **Run**. From then on, an entry of the inventory that belongs to
+   a shared notebook can be changed by **everybody in that notebook** except
+   the reader — not only by the person who wrote it down. That is what a
+   shared bottle needs: whoever takes the last 20 mL writes it down.
+
+Reactions are **not** affected: a member still edits only the reactions he or
+she wrote. Only `kind = 'inventory'` has this wider rule.
+
 ### Automatic product (no setup)
 
 In the **Reaction scheme** section there is a field **Reaction type**. Write
@@ -303,8 +328,21 @@ so filtering is instant and works offline.
 
 Without an account the inventory stays **on the device** (and inside the full
 backup). With an account it goes up to the cloud like the notebooks, so the
-same list is on the computer and on the phone. It is **yours**, not the
-group's: sharing one inventory between several people is the next step.
+same list is on the computer and on the phone.
+
+At the top there is a selector: **“Mine (only me)”** or **“Group of …”**, one
+per shared notebook. A bottle of a group is seen by everybody in that notebook,
+and everybody but the reader can change it — including the amount left of a
+bottle somebody else wrote down. Each entry can also say **“warn me below …”**:
+when what is left goes under that number, the card says **“running out”** and
+the view shows **“⚠ 3 running out”**, which is also a filter.
+
+To write down what a reaction spent, open it and use **⋯ → Subtract from
+inventory**. It looks for each reagent (by CAS number, then by name, then by
+structure), works out how much was used **in the unit of the bottle** (121 mg
+of a bottle in g → −0.12 g; 5 mL of a bottle in L → −0.01 L), shows the whole
+list and changes nothing until you accept. Products are never subtracted, and
+if you do it twice on the same reaction it warns you first.
 
 > Before storing unpublished results in the cloud, check your institution's
 > data policy (where the server is, who can access it).
@@ -335,6 +373,7 @@ group's: sharing one inventory between several people is the next step.
 | `splash.js`      | The **welcome screen** when the app opens                    |
 | `feedback.js`    | **Send feedback**: report a problem or ask for something     |
 | `account.js`     | **Privacy note** and **delete my account and my data**       |
+| `empty.js`       | The **empty screens**: what each empty list says and offers  |
 | `jsme.html`, `jsme-frame.js` | The structure editor in its own frame (security)  |
 | `tests/`         | **Automatic tests** (see `tests/README.md`)                  |
 | `config.js`      | Address and public key of your Supabase project              |
@@ -349,6 +388,7 @@ group's: sharing one inventory between several people is the next step.
 | `supabase-sharing.sql` | Shared notebooks in Supabase (run once, after the setup) |
 | `supabase-feedback.sql` | Table of the messages of "Send feedback" (run once)     |
 | `supabase-inventory-and-account.sql` | The **inventory** in the cloud and the function that **erases an account** (run once) |
+| `supabase-group-inventory.sql` | The inventory **of a group**: who may change a shared bottle (run once) |
 | `lib/`           | Third-party libraries: no need to touch them (see below)     |
 | `logo.svg`       | The **logo** (vector drawing, editable as text)              |
 | `icons/icon-source.svg`, `tools/make-icons.ps1` | The **icon of the app** and the script that makes its `.png` (`pwsh tools/make-icons.ps1`) |
@@ -398,5 +438,6 @@ If something fails, press **F12 → Console** in the browser: errors show up the
 - [x] Automatic product from the name of the reaction (Suzuki, amide coupling…).
 - [x] Inventory of chemicals with filters by structure, synced between devices.
 - [x] Privacy note and "delete my account and my data" (GDPR).
-- [ ] Inventory shared with the group through the cloud.
+- [x] Inventory shared with the group, with low-stock warning and automatic
+      subtraction of what a reaction used.
 - [ ] **v1.0** – Play Store.

@@ -23,7 +23,11 @@
     const canWrite = nb => nb == null ? true
       : shared(nb) ? ['owner', 'member'].includes(role(nb))
       : !c.items.some(x => x.kind === 'notebook' && x.id === nb && x.user_id !== uid);
-    const maySave = r => r.kind === 'notebook'
+    // (v0.20) a bottle of the inventory of a group: owner and member write
+    // it, whoever wrote it down first (supabase-group-inventory.sql)
+    const groupBottle = r => r.kind === 'inventory' && nbOf(r) != null && shared(nbOf(r))
+      && ['owner', 'member'].includes(role(nbOf(r)));
+    const maySave = r => groupBottle(r) ? true : r.kind === 'notebook'
       ? (r.user_id === uid && (!shared(r.id) || role(r.id) === 'owner'))
       // (v0.14) the owner of the notebook only for a person who is or was in it
       : ((r.user_id === uid && canWrite(nbOf(r))) || (role(nbOf(r)) === 'owner'
@@ -36,7 +40,7 @@
     // Public reaction (v0.13): status done, in a notebook with visibility public
     const isPublic = (exp, owner) => c.items.some(i => i.kind === 'experiment' && i.id === exp && i.user_id === owner && !i.deleted && i.data?.status === 'done'
       && c.items.some(n => n.kind === 'notebook' && n.id === nbOf(i) && n.user_id === i.user_id && !n.deleted && n.data?.visibility === 'public'));
-    return { nbOf, role, shared, canWrite, maySave, readable, canShare, seesReaction, isPublic };
+    return { nbOf, role, shared, canWrite, maySave, groupBottle, readable, canShare, seesReaction, isPublic };
   }
 
   function run(table, s) {
@@ -89,7 +93,7 @@
           return { error: { code: '23505', message: 'duplicate notebook id' } };
         }
         const existing = rows.find(x => x.user_id === row.user_id && x.kind === row.kind && x.id === row.id);
-        if (existing && !(H.readable(existing) && (existing.user_id === uid || H.role(H.nbOf(existing)) === 'owner'))) return { error: deny };
+        if (existing && !(H.readable(existing) && (existing.user_id === uid || H.role(H.nbOf(existing)) === 'owner' || H.groupBottle(existing)))) return { error: deny };
         if (!H.maySave(row)) return { error: deny };
       }
       for (const row of s.payload) {

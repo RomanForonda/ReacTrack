@@ -188,10 +188,9 @@
 
       <!-- app.js fills this list with one "card" per experiment -->
       <ul class="card-list" id="experiment-list"></ul>
-      <p id="no-matches" class="muted" hidden data-i18n="notebook.noMatches">No reaction matches these filters.</p>
-      <p id="empty-message" class="muted" data-i18n="notebook.empty">
-        This notebook has no reactions yet. Tap “+ New reaction” to create the first one.
-      </p>
+      <!-- (v0.20) empty.js fills these two: icon, what it is for and a button -->
+      <div id="no-matches" class="empty-state" hidden></div>
+      <div id="empty-message" class="empty-state"></div>
     </section>
 
     <!-- ===================== VIEW 2: ALL NOTEBOOKS ===================== -->
@@ -260,6 +259,8 @@
       </div>
       <!-- search.js fills this list -->
       <ul class="card-list" id="search-results"></ul>
+      <!-- (v0.20) before typing anything: what can be searched here (empty.js) -->
+      <div class="empty-state" id="search-empty"></div>
     </section>
 
     <!-- ===================== VIEW: INVENTORY (inventory.js) =====================
@@ -277,7 +278,16 @@
         </div>
       </div>
 
+      <!-- (v0.20) Which inventory: mine alone, or the one of a group
+           (a shared notebook). inventory.js fills the list. -->
+      <label class="inventory-place"><span data-i18n="inventory.place">Inventory</span>
+        <select id="inventory-place"></select>
+      </label>
+
       <input type="search" id="inventory-search" data-i18n-placeholder="inventory.searchPlaceholder">
+
+      <!-- (v0.20) "3 bottles are running out" → tap to see only those -->
+      <button type="button" class="notice-row" id="inventory-low-notice" hidden></button>
 
       <!-- Filters by structure. Folded until they are needed. -->
       <details class="substructure" id="inventory-filters">
@@ -323,8 +333,9 @@
       <p class="muted" id="inventory-summary"></p>
       <!-- inventory.js fills this list -->
       <ul class="card-list" id="inventory-list"></ul>
-      <p class="muted" id="inventory-no-matches" hidden data-i18n="inventory.noMatches"></p>
-      <p class="muted" id="inventory-empty" data-i18n="inventory.empty"></p>
+      <!-- (v0.20) empty.js fills these two -->
+      <div class="empty-state" id="inventory-no-matches" hidden></div>
+      <div class="empty-state" id="inventory-empty"></div>
     </section>
 
     <!-- ===================== VIEW: DISCOVER (discover.js) ===================== -->
@@ -646,6 +657,8 @@
               <button type="button" role="menuitem" id="btn-labels" data-i18n="editor.labels">Vial labels</button>
               <!-- Share this one reaction, read only, with someone outside (sharing.js) -->
               <button type="button" role="menuitem" id="btn-share-reaction" hidden data-i18n="reactionShare.button">Share reaction</button>
+              <!-- (v0.20) Take what this reaction used out of the inventory (inventory.js) -->
+              <button type="button" role="menuitem" id="btn-use-inventory" data-i18n="inventory.useHere">Subtract from inventory</button>
               <!-- Report a problem of the app, from where it was noticed (feedback.js) -->
               <button type="button" role="menuitem" id="btn-report-problem" data-i18n="feedback.reportHere">Report a problem</button>
               <!-- Last and in red, apart from the others -->
@@ -763,6 +776,10 @@
   <dialog id="inventory-dialog">
     <form method="dialog" id="inventory-form">
       <h2 id="inventory-dialog-title"></h2>
+      <!-- (v0.20) Whose bottle is it: mine alone, or the group's -->
+      <label><span data-i18n="inventory.belongsTo">Belongs to</span>
+        <select name="notebookId" id="inventory-belongs"></select>
+      </label>
       <div class="grid">
         <label><span data-i18n="inventory.name">Name</span>
           <input name="name" data-i18n-placeholder="inventory.namePlaceholder" autocomplete="off">
@@ -802,6 +819,11 @@
               <option value="units" data-i18n="unit.units">units</option>
             </select>
           </span>
+        </label>
+        <!-- (v0.20) Warn when the bottle is running out. Same unit as the amount. -->
+        <label><span data-i18n="inventory.minAmount">Warn me below</span>
+          <input name="minAmount" inputmode="decimal" autocomplete="off"
+            data-i18n-placeholder="inventory.minAmountPlaceholder">
         </label>
         <label><span data-i18n="inventory.location">Place</span>
           <input name="location" data-i18n-placeholder="inventory.locationPlaceholder" autocomplete="off">
@@ -1056,6 +1078,7 @@
   <script src="editor-bar.js"></script>
   <script src="splash.js"></script>
   <script src="feedback.js"></script>
+  <script src="empty.js"></script>
   <script src="account.js"></script>
   <script src="app.js"></script>
 </body>

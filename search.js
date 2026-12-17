@@ -74,6 +74,11 @@ async function paintSearch() {
   if (found.length > MAX_RESULTS) {
     summary += t('search.tooMany', { max: MAX_RESULTS });
   }
+  // Nothing asked for yet (no words, no filters): instead of "0 reactions",
+  // the empty screen explains what can be searched here (empty.js)
+  const askedForSomething = words.length > 0 || filterNotebook.value || filterStatus.value
+    || document.getElementById('substructure-query').value.trim();
+  document.getElementById('search-empty').hidden = Boolean(askedForSomething) || found.length > 0;
   searchSummary.textContent = summary;
   document.getElementById('si-actions').hidden = found.length === 0;
 

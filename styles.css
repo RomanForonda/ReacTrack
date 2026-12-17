@@ -2841,3 +2841,92 @@ fieldset[data-section] > .help-icon > summary {
 .small {
   font-size: 0.8rem;
 }
+
+/* ---------- Inventory: mine or the group's, and running out (v0.20) ---------- */
+
+/* The selector "Mine / Group of …" at the top of the inventory */
+.inventory-place {
+  display: block;
+  margin-bottom: 0.6rem;
+}
+
+.inventory-place select {
+  width: 100%;
+}
+
+/* "⚠ 3 running out": a whole-width notice that works as a switch */
+.notice-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #f59e0b;
+  border-radius: var(--radius);
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.9rem;
+}
+
+.notice-row:hover {
+  background: #fef3c7;
+}
+
+/* A bottle that is running out */
+.badge-low {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+[data-theme="dark"] .notice-row {
+  background: #3f2d10;
+  border-color: #b45309;
+  color: #fde68a;
+}
+
+[data-theme="dark"] .notice-row:hover {
+  background: #4a3614;
+}
+
+[data-theme="dark"] .badge-low {
+  background: #45320f;
+  color: #fde68a;
+}
+
+/* ---------- Empty screens (empty.js, v0.20) ----------
+   An empty list does not show a grey line any more: it says what that
+   place is for and offers the button that fills it. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  padding: 2rem 1rem;
+  margin: 0.5rem 0;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  color: var(--color-muted);
+}
+
+.empty-state h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.empty-state p {
+  margin: 0;
+  max-width: 34rem;
+  line-height: 1.5;
+}
+
+.empty-state-icon {
+  width: 2rem;
+  height: 2rem;
+  color: var(--color-primary);
+  opacity: 0.8;
+}
+
+.empty-state .btn-primary {
+  margin-top: 0.4rem;
+}

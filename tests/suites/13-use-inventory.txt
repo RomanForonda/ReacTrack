@@ -1,0 +1,98 @@
+A
+# v0.20: a reaction and the bottles it uses (no account: everything is mine)
+# expect A sembrado
+(async () => {
+  localStorage.clear();
+  const now = new Date().toISOString();
+  localStorage.setItem('reactrack-language', 'es');
+  localStorage.setItem('reactrack-splash', 'no');
+  localStorage.setItem('reactrack-notebooks', JSON.stringify([{ id: 'nb-1', name: 'Acoplamientos', prefix: 'ACO', description: '', created: now, modified: now }]));
+  localStorage.setItem('reactrack-current-notebook', 'nb-1');
+  // 1 mmol of boronic acid (121.93 mg), 1.1 eq of bromide and 5 mL of toluene
+  localStorage.setItem('reactrack-experiments', JSON.stringify([{ id: 'exp-1', notebookId: 'nb-1', code: 'ACO-001', title: 'Suzuki', date: '2026-12-16', status: 'running',
+    components: [
+      { role: 'reactant', name: 'ácido fenilborónico', cas: '98-80-6', smiles: 'OB(O)c1ccccc1', mw: '121.93', mmol: '1', mass: '121.93', source: 'mmol', limiting: true },
+      { role: 'reactant', name: '4-bromotolueno', cas: '106-38-7', smiles: 'Brc1ccc(C)cc1', mw: '171.03', equiv: '1.1', mmol: '1.1', mass: '188.13', source: 'equiv' },
+      { role: 'solvent', name: 'Tolueno', cas: '108-88-3', smiles: 'Cc1ccccc1', volume: '5', source: 'volume' },
+      { role: 'product', name: '4-metilbifenilo', smiles: 'Cc1ccc(-c2ccccc2)cc1', mw: '168.23', mass: '150' },
+    ], attachments: [], created: now, modified: now }]));
+  localStorage.setItem('reactrack-inventory', JSON.stringify([
+    { id: 'inv-boro', name: 'Ácido fenilborónico', cas: '98-80-6', smiles: 'OB(O)c1ccccc1', amount: '5', unit: 'g', location: 'Armario A', created: now, modified: now },
+    { id: 'inv-brom', name: 'Otro nombre distinto', cas: '106-38-7', amount: '10', unit: 'g', location: 'Armario B', created: now, modified: now },
+    { id: 'inv-tol', name: 'Tolueno', cas: '108-88-3', amount: '1', minAmount: '0.995', unit: 'L', location: 'Disolventes', created: now, modified: now },
+    { id: 'inv-prod', name: '4-metilbifenilo', smiles: 'Cc1ccc(-c2ccccc2)cc1', amount: '1', unit: 'g', location: 'Productos', created: now, modified: now },
+  ]));
+  setTimeout(() => location.reload(), 50);
+  return 'A sembrado';
+})()
+----
+A
+# It says exactly what it will take out, and nothing changes until you accept
+# expect "boro":"5
+# expect Ácido fenilborónico: 5 → 4.88 g
+# expect Tolueno: 1 → 0.99 L
+# expect "noProduct":true
+(async () => {
+  await new Promise(r => setTimeout(r, 1200));
+  openEditor(structuredClone(experiments[0]));
+  await new Promise(r => setTimeout(r, 800));
+  let asked = '';
+  const oldConfirm = window.confirm;
+  window.confirm = (text) => { asked = text; return false; }; // "Cancel"
+  document.getElementById('btn-use-inventory').click();
+  await new Promise(r => setTimeout(r, 300));
+  window.confirm = oldConfirm;
+  return JSON.stringify({
+    asked,
+    boro: inventory.find(i => i.id === 'inv-boro').amount, // untouched
+    tol: inventory.find(i => i.id === 'inv-tol').amount,
+    noProduct: !asked.includes('4-metilbifenilo'),
+  });
+})()
+----
+A
+# Accepting: mg → g, mL → L, by CAS even with another name, and the product untouched
+# expect "boro":"4.88"
+# expect "brom":"9.81"
+# expect "tol":"0.99"
+# expect "prod":"1"
+# expect "done":"3 botes actualizados
+# expect "low":true
+(async () => {
+  let said = '';
+  const oldConfirm = window.confirm; const oldAlert = window.alert;
+  window.confirm = () => true;
+  window.alert = (text) => { said = text; };
+  document.getElementById('btn-use-inventory').click();
+  await new Promise(r => setTimeout(r, 500));
+  window.confirm = oldConfirm; window.alert = oldAlert;
+  const of = (id) => inventory.find(i => i.id === id).amount;
+  return JSON.stringify({
+    done: said,
+    boro: of('inv-boro'), brom: of('inv-brom'), tol: of('inv-tol'), prod: of('inv-prod'),
+    low: said.includes('se están acabando'),
+    written: Boolean(experiments.find(e => e.id === 'exp-1').inventoryUsed),
+  });
+})()
+----
+A
+# Doing it twice warns first, and the bottle that runs out is shown as such
+# expect "warned":true
+# expect "lowBadge":1
+(async () => {
+  let asked = '';
+  const oldConfirm = window.confirm;
+  window.confirm = (text) => { asked = text; return false; };
+  document.getElementById('btn-use-inventory').click();
+  await new Promise(r => setTimeout(r, 300));
+  window.confirm = oldConfirm;
+  document.getElementById('btn-back').click();
+  await new Promise(r => setTimeout(r, 400));
+  showView('view-inventory');
+  await new Promise(r => setTimeout(r, 600));
+  return JSON.stringify({
+    warned: asked.includes('ya se descontó'),
+    lowBadge: document.querySelectorAll('#inventory-list .badge-low').length,
+    list: document.getElementById('inventory-list').innerText.replace(/\n/g, ' | ').slice(0, 200),
+  });
+})()

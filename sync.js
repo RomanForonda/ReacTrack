@@ -125,8 +125,9 @@ const syncKey = (kind, id) => `${kind}:${id}`;
 const filePath = (id, ownerId) => `${ownerId || syncUser.id}/${id}`;
 
 // The three kinds of thing that travel to the cloud, and where each one
-// lives on this device. The inventory (v0.19) has no notebook: it belongs
-// to the account, so only its owner sees it.
+// lives on this device. A bottle of the inventory (v0.19) belongs to the
+// account; if it carries a notebookId it is the inventory of that group,
+// and everybody in the notebook sees it (v0.20, inventory.js).
 const SYNC_KINDS = ['notebook', 'experiment', 'inventory'];
 
 function listOf(kind) {
@@ -363,10 +364,10 @@ async function pushChanges() {
       if (!item.modified) item.modified = item.created || new Date().toISOString(); // older data
       if (syncState.synced[syncKey(kind, item.id)] === item.modified) continue;
       // Someone else's reaction that I may not change: it is not pushed
-      // (sharing.js). An inventory entry has no notebook: only its own
-      // account writes it, so it is enough that it is mine.
+      // (sharing.js). A bottle of the inventory is mine, or of a group:
+      // in a group everybody but the reader writes it (inventory.js).
       const mayPush = kind === 'notebook' ? canEditNotebook(item)
-        : kind === 'inventory' ? isMine(item)
+        : kind === 'inventory' ? canEditInventoryItem(item)
         : canEdit(item);
       if (!mayPush) continue;
       if (!item.ownerId) item.ownerId = syncUser.id; // created by me

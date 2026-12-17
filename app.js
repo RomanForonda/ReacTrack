@@ -208,6 +208,7 @@ for (const menu of [mainMenu, bottomNav]) {
 // After changing the language (i18n.js): redraw the texts written by
 // JavaScript. Unsaved changes in the editor are kept.
 function refreshTexts() {
+  paintEmptyStates();         // the empty screens (empty.js)
   paintReactionSuggestions(); // names of the reactions (reactions.js)
   paintTimers();    // (timers.js)
   paintSyncPanel(); // (sync.js)
@@ -1139,6 +1140,7 @@ window.addEventListener('popstate', () => {
 // -------------------------------------------------------------
 prepareNotebooks(); // (notebooks.js)
 paintReactionSuggestions(); // the reactions it knows how to draw (reactions.js)
+paintEmptyStates(); // what an empty list says and offers (empty.js)
 document.getElementById('app-version').textContent = t('settings.version', { version: APP_VERSION });
 showView('view-notebook');
 startSplash(); // welcome screen (splash.js)

@@ -24,8 +24,18 @@
 //  "reactrack-inventory"), inside the full backup and, with an account,
 //  in the cloud as well: the bottles written down on the phone are on the
 //  computer too (v0.19; it needs supabase-inventory-and-account.sql).
-//  The inventory belongs to the ACCOUNT, not to a notebook: nobody else
-//  sees it. Sharing one inventory with the whole group is the next step.
+//
+//  MINE OR THE GROUP'S (v0.20): an entry with no "notebookId" is yours and
+//  only yours. An entry that carries the id of a SHARED notebook is the
+//  inventory of that group: everybody in it sees it, and everybody but
+//  the reader may change it (also the bottles written down by somebody
+//  else — whoever takes the last 20 mL writes it down). The selector at
+//  the top of the view chooses which inventory is being looked at. The
+//  real protection is in the cloud: supabase-group-inventory.sql.
+//
+//  RUNNING OUT (v0.20): each entry may have a "minAmount". When what is
+//  left goes to or below it, the card shows "running out" and the view
+//  says how many bottles are in that state.
 // =============================================================
 
 const INVENTORY_KEY = 'reactrack-inventory';
@@ -34,6 +44,107 @@ let inventory = loadList(INVENTORY_KEY);
 function saveInventory() {
   saveList(INVENTORY_KEY, inventory);
   scheduleSync(); // copy to the cloud in a few seconds, if signed in (sync.js)
+}
+
+
+// -------------------------------------------------------------
+// WHOSE BOTTLE IS IT: MINE, OR THE GROUP'S  (v0.20)
+// -------------------------------------------------------------
+
+// Which inventory is open: '' = mine alone, or the id of a notebook
+// (= the group of that notebook). Remembered between visits.
+const INVENTORY_PLACE_KEY = 'reactrack-inventory-place';
+let inventoryPlace = localStorage.getItem(INVENTORY_PLACE_KEY) ?? '';
+
+// Where an entry lives ('' = my own inventory)
+const placeOf = (item) => item.notebookId ?? '';
+
+// The entries of the inventory that is open
+const inventoryHere = () => inventory.filter(item => placeOf(item) === inventoryPlace);
+
+// May I change this entry?
+//   mine (no notebook)    → yes
+//   inventory of a group  → everybody in it except the reader
+function canEditInventoryItem(item) {
+  const notebook = placeOf(item);
+  if (!notebook) return isMine(item);  // (sharing.js)
+  const role = notebookRole(notebook); // (sharing.js)
+  return role ? role !== 'reader' : isMine(item);
+}
+
+// May I add a bottle to the inventory that is open?
+function canAddInventoryHere() {
+  const role = inventoryPlace ? notebookRole(inventoryPlace) : null;
+  return role ? role !== 'reader' : true;
+}
+
+// Name of an inventory, for the selector and for the cards
+function inventoryPlaceName(notebookId) {
+  if (!notebookId) return t('inventory.placeMine');
+  const notebook = findNotebook(notebookId); // (notebooks.js)
+  return t('inventory.placeNotebook', { name: notebook?.name ?? '?' });
+}
+
+const inventoryPlaceSelect = document.getElementById('inventory-place');
+const inventoryBelongs = document.getElementById('inventory-belongs');
+
+// Fills the two selectors (the one of the view and the one of the window)
+// with: "My inventory" + one line per notebook.
+function paintInventoryPlaces() {
+  const places = ['', ...notebooks.map(notebook => notebook.id)];
+  // The chosen inventory no longer exists (the notebook was deleted): back to mine
+  if (!places.includes(inventoryPlace)) inventoryPlace = '';
+  for (const select of [inventoryPlaceSelect, inventoryBelongs]) {
+    const chosen = select.value;
+    select.innerHTML = '';
+    for (const place of places) {
+      const option = create('option', '', inventoryPlaceName(place));
+      option.value = place;
+      select.append(option);
+    }
+    select.value = places.includes(chosen) ? chosen : '';
+  }
+  inventoryPlaceSelect.value = inventoryPlace;
+}
+
+inventoryPlaceSelect.addEventListener('change', () => {
+  inventoryPlace = inventoryPlaceSelect.value;
+  localStorage.setItem(INVENTORY_PLACE_KEY, inventoryPlace);
+  paintInventory();
+});
+
+
+// -------------------------------------------------------------
+// WHAT IS LEFT, AND WHEN IT IS RUNNING OUT  (v0.20)
+// -------------------------------------------------------------
+
+// Each unit, with the family it belongs to and how much of the base unit
+// it is worth. Base units: mg (mass), mL (volume) and mmol (amount).
+// They are used to take away from a bottle what a reaction has used.
+const UNITS = {
+  mg: { family: 'mass', base: 1 }, g: { family: 'mass', base: 1000 }, kg: { family: 'mass', base: 1e6 },
+  mL: { family: 'volume', base: 1 }, L: { family: 'volume', base: 1000 },
+  mmol: { family: 'amount', base: 1 }, mol: { family: 'amount', base: 1000 },
+  units: { family: 'units', base: 1 },
+};
+
+const unitFamily = (unit) => UNITS[unit]?.family ?? null;
+
+// "2.5" + "L" → 2500 (mL). null if there is no number.
+function inBaseUnits(value, unit) {
+  const number = parseFloat(value);
+  if (!Number.isFinite(number) || !UNITS[unit]) return null;
+  return number * UNITS[unit].base;
+}
+
+// The other way round: 2500 mL → 2.5 if the unit is "L"
+const fromBaseUnits = (value, unit) => value / (UNITS[unit]?.base ?? 1);
+
+// Is this bottle running out? (only if a minimum was written)
+function isLowStock(item) {
+  const left = parseFloat(item.amount);
+  const least = parseFloat(item.minAmount);
+  return Number.isFinite(left) && Number.isFinite(least) && left <= least;
 }
 
 // Units offered for the amount (their names are in i18n.js: unit.g…)
@@ -159,6 +270,9 @@ async function updateInventoryProperties() {
 // State of the group buttons: id → 'yes' (must have) or 'no' (must not have)
 const groupFilters = new Map();
 
+// "Only the ones that are running out" (v0.20), switched on by the notice
+let lowStockOnly = false;
+
 const inventorySearch = document.getElementById('inventory-search');
 const inventoryList = document.getElementById('inventory-list');
 const groupFilterBox = document.getElementById('inventory-groups');
@@ -178,6 +292,7 @@ function insideRange(value, min, max) {
 
 // Does one entry pass all the filters?
 function matchesInventoryFilters(item) {
+  if (lowStockOnly && !isLowStock(item)) return false;
   const text = inventorySearch.value.trim().toLowerCase();
   if (text) {
     const haystack = [item.name, item.cas, item.location, item.formula, item.supplier, item.notes]
@@ -230,6 +345,7 @@ function paintGroupFilters() {
 // "Clear filters"
 function clearInventoryFilters() {
   inventorySearch.value = '';
+  lowStockOnly = false;
   for (const name of ['carbons', 'sp3', 'sp2', 'sp']) {
     for (const end of ['min', 'max']) document.getElementById(`filter-${name}-${end}`).value = '';
   }
@@ -254,8 +370,11 @@ function paintInventory() {
   // when this file loads, because they use create(), which is in app.js;
   // this also puts them in the right language after a change of language)
   paintGroupFilters();
+  paintInventoryPlaces();      // mine / of each group (v0.20)
   updateInventoryProperties(); // works out what is missing, in the background
-  const found = inventory
+
+  const here = inventoryHere();
+  const found = here
     .filter(matchesInventoryFilters)
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
 
@@ -263,12 +382,31 @@ function paintInventory() {
   for (const item of found) {
     inventoryList.append(createInventoryCard(item));
   }
-  document.getElementById('inventory-empty').hidden = inventory.length > 0;
-  document.getElementById('inventory-no-matches').hidden = inventory.length === 0 || found.length > 0;
-  document.getElementById('inventory-summary').textContent = inventory.length
-    ? t('inventory.summary', { found: found.length, total: inventory.length })
+
+  // A reader of a shared notebook only looks at it
+  document.getElementById('btn-new-inventory').hidden = !canAddInventoryHere();
+
+  // "3 bottles are running out": only when there are some, and it is a
+  // button, so one tap shows just those (v0.20)
+  const low = here.filter(isLowStock).length;
+  const notice = document.getElementById('inventory-low-notice');
+  notice.hidden = low === 0;
+  notice.textContent = lowStockOnly
+    ? t('inventory.lowShowingAll')
+    : t('inventory.lowNotice', { count: low });
+
+  document.getElementById('inventory-empty').hidden = here.length > 0;
+  document.getElementById('inventory-no-matches').hidden = here.length === 0 || found.length > 0;
+  document.getElementById('inventory-summary').textContent = here.length
+    ? t('inventory.summary', { found: found.length, total: here.length })
     : '';
 }
+
+// The notice of what is running out works as a filter switch
+document.getElementById('inventory-low-notice').addEventListener('click', () => {
+  lowStockOnly = !lowStockOnly;
+  paintInventory();
+});
 
 function createInventoryCard(item) {
   const header = create('div', 'card-header');
@@ -276,6 +414,8 @@ function createInventoryCard(item) {
   const badges = create('span', 'card-status');
   const amount = amountText(item);
   if (amount) badges.append(create('span', 'status-badge badge-amount', amount));
+  // Running out (v0.20): the amount left is at or below the minimum written
+  if (isLowStock(item)) badges.append(create('span', 'status-badge badge-low', t('inventory.low')));
   header.append(badges);
 
   // Second line: place, CAS and formula
@@ -284,6 +424,10 @@ function createInventoryCard(item) {
   if (item.cas) details.push('CAS ' + item.cas);
   if (item.formula) details.push(item.formula);
   if (item.supplier) details.push(item.supplier);
+  // In the inventory of a group: who wrote this bottle down
+  if (placeOf(item) && !isMine(item)) {
+    details.push(t('inventory.addedBy', { who: authorLabel(item) })); // (sharing.js)
+  }
 
   const card = create('li', 'card');
   card.append(header, joinParts(create('div', 'muted'), details));
@@ -326,13 +470,36 @@ function openInventoryDialog(item = null) {
   editingInventoryItem = item;
   document.getElementById('inventory-dialog-title').textContent =
     t(item ? 'inventory.editTitle' : 'inventory.newTitle');
-  for (const field of ['name', 'cas', 'smiles', 'formula', 'mw', 'amount', 'location', 'supplier', 'notes']) {
+  for (const field of ['name', 'cas', 'smiles', 'formula', 'mw', 'amount', 'minAmount', 'location', 'supplier', 'notes']) {
     inventoryForm.elements[field].value = item?.[field] ?? '';
   }
   inventoryForm.elements.unit.value = item?.unit ?? 'g';
-  document.getElementById('btn-delete-inventory').hidden = !item;
-  inventoryStatus.textContent = '';
+  // Mine or the group's: a new bottle goes to the inventory that is open
+  paintInventoryPlaces();
+  inventoryForm.elements.notebookId.value = item ? placeOf(item) : inventoryPlace;
+
+  // A reader (or somebody else's personal entry): it can be looked at, not changed
+  const mayEdit = item ? canEditInventoryItem(item) : canAddInventoryHere();
+  setInventoryFormReadOnly(!mayEdit);
+  // Only the person who wrote a bottle down moves it from one inventory to
+  // another: if somebody else took it out of the group, its author would be
+  // the only one able to change it, and nobody would see it any more.
+  if (mayEdit) inventoryForm.elements.notebookId.disabled = Boolean(item) && !isMine(item);
+  document.getElementById('btn-delete-inventory').hidden = !item || !mayEdit;
+  inventoryStatus.textContent = mayEdit ? '' : t('inventory.readOnly');
   inventoryDialog.showModal();
+}
+
+// Looking without touching: the fields are locked and Save disappears
+function setInventoryFormReadOnly(readOnly) {
+  for (const element of inventoryForm.elements) {
+    if (element.type === 'submit' || element.type === 'button') continue;
+    if (element.tagName === 'SELECT') element.disabled = readOnly;
+    else element.readOnly = readOnly;
+  }
+  inventoryForm.querySelector('[type="submit"]').hidden = readOnly;
+  document.getElementById('btn-inventory-lookup').disabled = readOnly;
+  document.getElementById('btn-inventory-draw').disabled = readOnly;
 }
 
 // "Look up": fills in name, structure, formula and MW from PubChem.
@@ -371,9 +538,13 @@ async function lookUpInventoryCompound() {
 // Reads the window and saves the entry
 function saveInventoryItem() {
   const data = {};
-  for (const field of ['name', 'cas', 'smiles', 'formula', 'mw', 'amount', 'unit', 'location', 'supplier', 'notes']) {
+  for (const field of ['name', 'cas', 'smiles', 'formula', 'mw', 'amount', 'minAmount', 'unit', 'location', 'supplier', 'notes']) {
     data[field] = inventoryForm.elements[field].value.trim();
   }
+  // Which inventory it belongs to: mine ('' → the key is not written) or a group
+  const belongsTo = inventoryForm.elements.notebookId.value;
+  if (belongsTo) data.notebookId = belongsTo;
+  else if (editingInventoryItem) delete editingInventoryItem.notebookId;
   if (!data.name && !data.cas && !data.smiles) {
     inventoryStatus.textContent = t('inventory.needsSomething');
     return false;
@@ -395,6 +566,11 @@ function saveInventoryItem() {
     Object.assign(editingInventoryItem, data);
   } else {
     inventory.push({ id: newId(), created: new Date().toISOString(), ...data });
+  }
+  // It was moved to another inventory: that one is shown, so it is not "lost"
+  if (belongsTo !== inventoryPlace) {
+    inventoryPlace = belongsTo;
+    localStorage.setItem(INVENTORY_PLACE_KEY, inventoryPlace);
   }
   saveInventory();
   paintInventory();
@@ -455,3 +631,113 @@ function inventorySuggestions(typedText) {
     .map(item => item.name)
     .slice(0, 5);
 }
+
+
+// -------------------------------------------------------------
+// TAKING OUT OF THE INVENTORY WHAT A REACTION USED  (v0.20)
+//
+// In the ⋯ menu of a reaction: "Subtract from inventory". For each
+// compound of the table it looks for its bottle (first by CAS, then by
+// name, then by structure), works out how much was used IN THE UNIT OF
+// THE BOTTLE and takes it away. Products are not touched: they are made,
+// not spent.
+//
+// It always shows first what it is going to do, bottle by bottle, and
+// nothing is changed until you accept.
+// -------------------------------------------------------------
+
+// The bottles this reaction may use: mine, and the ones of its group
+const inventoryFor = (notebookId) =>
+  inventory.filter(item => !placeOf(item) || placeOf(item) === notebookId);
+
+// The bottle of a compound: the CAS number is the surest, then the name,
+// then the structure.
+function findInInventory(component, notebookId) {
+  const here = inventoryFor(notebookId);
+  const cas = (component.cas || '').trim();
+  const name = (component.name || '').trim().toLowerCase();
+  const smiles = (component.smiles || '').trim();
+  return (cas && here.find(item => (item.cas || '').trim() === cas))
+    || (name && here.find(item => (item.name || '').trim().toLowerCase() === name))
+    || (smiles && here.find(item => (item.smiles || '').trim() === smiles))
+    || null;
+}
+
+// How much of THIS bottle the compound used, in the unit of the bottle.
+// A bottle in g or mg → the mass; in mL or L → the volume; in mol or mmol
+// → the mmol. A bottle counted in "units" cannot be worked out.
+function amountUsed(component, item) {
+  const family = unitFamily(item.unit);
+  const base = family === 'mass' ? parseFloat(component.mass)
+    : family === 'volume' ? parseFloat(component.volume)
+    : family === 'amount' ? parseFloat(component.mmol)
+    : NaN;
+  if (!Number.isFinite(base) || base <= 0) return null;
+  return fromBaseUnits(base, item.unit);
+}
+
+// What would be taken from each bottle: [{ item, used, left }]
+function inventoryUsedBy(experiment) {
+  const lines = [];
+  for (const component of experiment.components ?? []) {
+    if (component.role === 'product') continue; // a product is made, not spent
+    const item = findInInventory(component, experiment.notebookId);
+    if (!item || !canEditInventoryItem(item)) continue;
+    const used = amountUsed(component, item);
+    if (used === null) continue;
+    const have = parseFloat(item.amount);
+    const line = lines.find(l => l.item === item);
+    if (line) line.used += used; // the same bottle twice in one reaction
+    else lines.push({ item, used, have: Number.isFinite(have) ? have : null });
+  }
+  // Two decimals are enough for a bottle, and they avoid 0.30000000000004
+  for (const line of lines) {
+    line.used = Math.round(line.used * 100) / 100;
+    line.left = line.have === null ? null : Math.round((line.have - line.used) * 100) / 100;
+  }
+  return lines.filter(line => line.used > 0);
+}
+
+function useInventoryForCurrent() {
+  if (!current) return;
+  // What is on screen right now, even if it has not been saved yet
+  const lines = inventoryUsedBy({ ...current, components: readComponents() }); // (components.js)
+  if (!lines.length) {
+    alert(t('inventory.useNothing'));
+    return;
+  }
+
+  const unitName = (item) => INVENTORY_UNITS.includes(item.unit) ? t('unit.' + item.unit) : (item.unit ?? '');
+  const text = lines.map(line => line.left === null
+    ? t('inventory.useLineUnknown', { name: line.item.name, used: line.used, unit: unitName(line.item) })
+    : t('inventory.useLine', {
+      name: line.item.name, used: line.used, unit: unitName(line.item),
+      have: line.have, left: line.left,
+    })).join('\n');
+
+  // It was already done once for this reaction: say so, do not forbid it
+  const again = current.inventoryUsed
+    ? t('inventory.useAgain', { date: formatDateTime(current.inventoryUsed) }) + '\n\n'
+    : '';
+  if (!confirm(again + t('inventory.useConfirm') + '\n\n' + text)) return;
+
+  for (const line of lines) {
+    if (line.left === null) continue; // the bottle has no amount written: nothing to take away
+    line.item.amount = String(Math.max(0, line.left));
+    line.item.modified = new Date().toISOString();
+  }
+  saveInventory();
+  paintInventory();
+
+  // Written down in the reaction, so next time it warns (and the other
+  // devices of the group find out as well)
+  current.inventoryUsed = new Date().toISOString();
+  current.modified = current.inventoryUsed;
+  putInList(current);   // (app.js)
+  saveExperiments();    // (app.js)
+
+  const low = lines.filter(line => isLowStock(line.item)).length;
+  alert(t('inventory.useDone', { count: lines.length }) + (low ? '\n' + t('inventory.useDoneLow', { count: low }) : ''));
+}
+
+document.getElementById('btn-use-inventory').addEventListener('click', useInventoryForCurrent);
