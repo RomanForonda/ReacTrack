@@ -9,14 +9,14 @@
 //  with "Sign in" and "Create account", and Supabase checks it with
 //  Cloudflare before letting anybody in.
 //
-//  HOW TO SWITCH IT ON (once; "Captcha" in README.md, step by step):
+//  HOW TO SWITCH IT ON (once; "Captcha" in SETUP.md, step by step):
 //   1. Cloudflare → Turnstile → Add widget: domain romanforonda.github.io
 //      → it gives a "site key" (public) and a "secret key".
 //   2. Supabase → Authentication → Attack Protection → Captcha:
 //      provider Turnstile, paste the SECRET key.
 //   3. Paste the SITE key in config.js (CAPTCHA_CONFIG.siteKey).
 //  Steps 2 and 3 go together: with only one of them, nobody can sign in.
-//  (README.md, steps 11 and 12)
+//  (SETUP.md, steps 11 and 12)
 //
 //  While siteKey is empty, nothing changes: no captcha, nothing loaded.
 // =============================================================

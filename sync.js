@@ -18,7 +18,7 @@
 //     down too, and I only push what my role allows me to change.
 //
 //  The project address and its public key go in config.js.
-//  How to create the Supabase project: README.md → "Cloud sync".
+//  How to create the Supabase project: SETUP.md → "Cloud sync".
 // =============================================================
 
 const SYNC_STATE_KEY = 'reactrack-sync';

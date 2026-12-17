@@ -4,7 +4,7 @@
 //
 //  Sync uses Supabase (https://supabase.com), a free cloud database.
 //  While these two values are empty, the app works exactly as before,
-//  only on this device. To turn sync on, follow "Cloud sync" in README.md
+//  only on this device. To turn sync on, follow "Cloud sync" in SETUP.md
 //  and paste here the two values of YOUR Supabase project
 //  (Project Settings → API):
 //
@@ -30,7 +30,7 @@ const SYNC_CONFIG = {
 };
 
 // CAPTCHA against robots (v0.22, captcha.js). Empty = switched off.
-// To switch it on, follow "Captcha" in README.md: the SITE key of
+// To switch it on, follow "Captcha" in SETUP.md: the SITE key of
 // Cloudflare Turnstile goes here (it is public, like the anon key), and
 // its SECRET key goes ONLY into Supabase, never here.
 const CAPTCHA_CONFIG = {
